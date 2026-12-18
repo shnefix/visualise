@@ -17,6 +17,10 @@ Each number on screen is computed live by the page's own simulation, and you can
 ![Narration](https://img.shields.io/badge/narration-Kokoro%20TTS%20(local)-f472b6?style=flat-square&labelColor=0b0d10)
 ![Built with](https://img.shields.io/badge/built%20with-Claude%20Code-d97757?style=flat-square&labelColor=0b0d10)
 
+### [▶&nbsp; Open the live gallery](https://shnefix.github.io/visualise/ml-viz/)
+
+<sub>Runs in your browser: nothing to install. Best on a desktop with WebGL.</sub>
+
 <br>
 
 <img src="docs/screenshots/gradient-descent.png" alt="Gradient descent explainer: a ball rolls down a 3D loss surface, with the fitted line and loss curve in side panels" width="860">
@@ -31,6 +35,7 @@ Each number on screen is computed live by the page's own simulation, and you can
 
 - [The idea](#the-idea)
 - [Gallery](#gallery)
+- [Every HTML example](#every-html-example)
 - [Inside the player](#inside-the-player)
 - [Quick start](#quick-start)
 - [Make your own](#make-your-own)
@@ -63,14 +68,15 @@ These explainers follow the same rules:
 
 ## Gallery
 
-All six explainers live in [`ml-viz/`](ml-viz). Open [`ml-viz/index.html`](ml-viz/index.html) for a launcher page.
+All six explainers live in [`ml-viz/`](ml-viz) and are hosted on GitHub Pages, so every **▶ Play it** link opens the running explainer in your browser. The [launcher page](https://shnefix.github.io/visualise/ml-viz/) lists them all, and [every HTML file](#every-html-example) is listed further down.
 
 <table>
 <tr>
 <td width="50%" valign="top">
 
-### 📉 [Gradient descent](ml-viz/v2/gradient-descent.html)
-**3D · 30 beats · ~5 min**
+### 📉 [Gradient descent](https://shnefix.github.io/visualise/ml-viz/v2/gradient-descent.html)
+**3D · 30 beats · ~5 min**<br>
+[**▶ Play it**](https://shnefix.github.io/visualise/ml-viz/v2/gradient-descent.html) · [view source](ml-viz/v2/gradient-descent.html)
 
 Three points and a terrible line. Grid search is too slow, so the grid dots lift into a loss surface and a ball walks downhill. Then you see η = 0.9 overshoot, η = 1.2 blow up and η = 0.02 crawl.
 
@@ -91,8 +97,9 @@ Three points and a terrible line. Grid search is too slow, so the grid dots lift
 </td>
 <td width="50%" valign="top">
 
-### 🔍 [Attention](ml-viz/attention.html)
-**3D · 31 beats · ~7 min · 🔊 narrated**
+### 🔍 [Attention](https://shnefix.github.io/visualise/ml-viz/attention.html)
+**3D · 31 beats · ~7 min · 🔊 narrated**<br>
+[**▶ Play it**](https://shnefix.github.io/visualise/ml-viz/attention.html) · [view source](ml-viz/attention.html)
 
 *"the muddy river bank"*: is it a riverbank or a money bank? Watch bank's query score every key, see softmax bend the ramp into weights (river 49%), and the value vectors chain head to tail until bank turns from 45° to 26° and leans toward water.
 
@@ -101,8 +108,9 @@ Three points and a terrible line. Grid search is too slow, so the grid dots lift
 <tr>
 <td width="50%" valign="top">
 
-### 🧱 [Convolution](ml-viz/cnn.html)
-**2D · 24 beats · ~4 min**
+### 🧱 [Convolution](https://shnefix.github.io/visualise/ml-viz/cnn.html)
+**2D · 24 beats · ~4 min**<br>
+[**▶ Play it**](https://shnefix.github.io/visualise/ml-viz/cnn.html) · [view source](ml-viz/cnn.html)
 
 A dense neuron learns a template for a vertical stroke and scores **0** the moment the stroke moves. Nine shared weights fix it: the kernel slides, the feature map peaks at 6, and the peak follows the stroke wherever it goes (translation equivariance).
 
@@ -121,8 +129,9 @@ A dense neuron learns a template for a vertical stroke and scores **0** the mome
 </td>
 <td width="50%" valign="top">
 
-### 📚 [Retrieval-augmented generation](ml-viz/rag.html)
-**3D · 29 beats · ~5 min**
+### 📚 [Retrieval-augmented generation](https://shnefix.github.io/visualise/ml-viz/rag.html)
+**3D · 29 beats · ~5 min**<br>
+[**▶ Play it**](https://shnefix.github.io/visualise/ml-viz/rag.html) · [view source](ml-viz/rag.html)
 
 *"I opened my laptop 3 weeks ago. Can I still return it?"* Keyword matching fails ("return" ≠ "refunds"). Words become arrows, chunks land on a sphere, and a top‑k cone catches exactly the two chunks the answer needs. Then you find out why a fixed k is a guess.
 
@@ -140,8 +149,9 @@ A two-episode series built around a real internship project (PFE): answering que
 
 <img src="docs/screenshots/pfe-rag-pipeline.png" alt="Episode 1: From yearbooks to answers">
 
-#### Episode 1 · [From yearbooks to answers](ml-viz/pfe-rag-pipeline.html)
-**3D · 33 beats · ~7 min · 🔊 narrated**
+#### Episode 1 · [From yearbooks to answers](https://shnefix.github.io/visualise/ml-viz/pfe-rag-pipeline.html)
+**3D · 33 beats · ~7 min · 🔊 narrated**<br>
+[**▶ Play it**](https://shnefix.github.io/visualise/ml-viz/pfe-rag-pipeline.html) · [view source](ml-viz/pfe-rag-pipeline.html)
 
 Parse, harmonise and merge five inconsistent yearbooks into one SQL grid with full lineage. Embed chunks for search, route the question to SQL for exact figures, and let the LLM write the sentence without ever typing a digit itself. Includes a chunk-size experiment you can drive.
 
@@ -150,8 +160,9 @@ Parse, harmonise and merge five inconsistent yearbooks into one SQL grid with fu
 
 <img src="docs/screenshots/pfe-search-labels-finetune.png" alt="Episode 2: Find, match, teach">
 
-#### Episode 2 · [Find, match, teach](ml-viz/pfe-search-labels-finetune.html)
-**3D · 31 beats · ~8 min · 🔊 narrated**
+#### Episode 2 · [Find, match, teach](https://shnefix.github.io/visualise/ml-viz/pfe-search-labels-finetune.html)
+**3D · 31 beats · ~8 min · 🔊 narrated**<br>
+[**▶ Play it**](https://shnefix.github.io/visualise/ml-viz/pfe-search-labels-finetune.html) · [view source](ml-viz/pfe-search-labels-finetune.html)
 
 Embeddings against BM25, merged with reciprocal rank fusion. Label matching with a confidence threshold you set. Rebasing a price index, contrastive fine-tuning on analyst jargon, and why LoRA trains 0.39% of the weights.
 
@@ -161,6 +172,46 @@ Embeddings against BM25, merged with reciprocal rank fusion. Label matching with
 
 > [!NOTE]
 > The narrated explainers are ~4 MB because the voice-over is baked in as MP3 clips, so the file still plays offline. The silent ones are under 100 KB.
+
+<br>
+
+## Every HTML example
+
+Every page made in this project, playable live. Each one is a single self-contained HTML file: open it, and that's the whole app.
+
+#### The explainers
+
+| | Explainer | Stage | Size | |
+|---|---|---|---|---|
+| 📉 | **Gradient descent** (v2, the quality bar) | 3D | 68 KB | [▶ Play](https://shnefix.github.io/visualise/ml-viz/v2/gradient-descent.html) · [source](ml-viz/v2/gradient-descent.html) |
+| 🔍 | **Attention** 🔊 | 3D | 3.7 MB | [▶ Play](https://shnefix.github.io/visualise/ml-viz/attention.html) · [source](ml-viz/attention.html) |
+| 🧱 | **Convolution** | 2D | 68 KB | [▶ Play](https://shnefix.github.io/visualise/ml-viz/cnn.html) · [source](ml-viz/cnn.html) |
+| 📚 | **Retrieval-augmented generation** | 3D | 84 KB | [▶ Play](https://shnefix.github.io/visualise/ml-viz/rag.html) · [source](ml-viz/rag.html) |
+| 🎓 | **PFE ep. 1: From yearbooks to answers** 🔊 | 3D | 3.7 MB | [▶ Play](https://shnefix.github.io/visualise/ml-viz/pfe-rag-pipeline.html) · [source](ml-viz/pfe-rag-pipeline.html) |
+| 🎓 | **PFE ep. 2: Find, match, teach** 🔊 | 3D | 4.0 MB | [▶ Play](https://shnefix.github.io/visualise/ml-viz/pfe-search-labels-finetune.html) · [source](ml-viz/pfe-search-labels-finetune.html) |
+| 🗂️ | **Launcher page** for all of the above | | 4 KB | [▶ Open](https://shnefix.github.io/visualise/ml-viz/) · [source](ml-viz/index.html) |
+
+#### Earlier work
+
+Kept for comparison. These are the scrolling, lesson-style pages that came before the video-style player (see [From v1 to v2](#from-v1-to-v2)).
+
+| | Page | What it is | |
+|---|---|---|---|
+| 🕰️ | **Gradient descent & optimizers (v1)** | The first attempt: 9 sections, SGD/Momentum/RMSProp/Adam racing on 3D surfaces | [▶ Open](https://shnefix.github.io/visualise/ml-viz/v1/gradient-descent.html) · [source](ml-viz/v1/gradient-descent.html) |
+| 🧪 | **Eval review** | Every eval output below, side by side, with grades | [▶ Open](https://shnefix.github.io/visualise/ml-visualizer-workspace/review-iteration-1.html) · [source](ml-visualizer-workspace/review-iteration-1.html) |
+
+#### Eval outputs: with the skill vs. without
+
+The same three prompts built twice, once with the (lesson-style) skill and once by plain Claude Code. See [Evaluation](#evaluation) for the scores.
+
+| Prompt | With skill | Without skill |
+|---|---|---|
+| **Activation functions** (quick) | [▶ ReLU vs Sigmoid vs Tanh](https://shnefix.github.io/visualise/ml-visualizer-workspace/iteration-1/activation-functions-quick/with_skill/outputs/activation-functions.html) | [▶ Activation Functions](https://shnefix.github.io/visualise/ml-visualizer-workspace/iteration-1/activation-functions-quick/without_skill/outputs/activation-functions.html) |
+| **k-means clustering** | [▶ k-means clustering](https://shnefix.github.io/visualise/ml-visualizer-workspace/iteration-1/kmeans-clustering/with_skill/outputs/kmeans-clustering.html) | [▶ K-Means Step by Step](https://shnefix.github.io/visualise/ml-visualizer-workspace/iteration-1/kmeans-clustering/without_skill/outputs/kmeans-demo.html) |
+| **Self-attention (Q, K, V)** | [▶ Self-Attention, Step by Step](https://shnefix.github.io/visualise/ml-visualizer-workspace/iteration-1/self-attention-qkv/with_skill/outputs/self-attention.html) | [▶ Self-Attention, Step by Step](https://shnefix.github.io/visualise/ml-visualizer-workspace/iteration-1/self-attention-qkv/without_skill/outputs/self-attention.html) |
+
+> [!TIP]
+> GitHub shows `.html` files as source code. Use the **▶** links to run them, or clone the repo and open any file locally.
 
 <br>
 
@@ -202,7 +253,7 @@ Every explainer shares the same engine, so the controls work the same way in all
 
 ## Quick start
 
-Nothing to install or build. Clone the repo and open a file:
+The quickest way is the **[live gallery](https://shnefix.github.io/visualise/ml-viz/)**: nothing to install. To run them locally, clone the repo and open a file:
 
 ```bash
 git clone --recurse-submodules https://github.com/shnefix/visualise.git
@@ -286,6 +337,7 @@ Nothing ships until it passes automatic checks in headless Chromium:
 
 ```
 visualise/
+├── index.html                      ← site root (redirects to ml-viz/)
 ├── ml-viz/                         ← the explainers (open these)
 │   ├── index.html                    launcher page
 │   ├── attention.html                🔊 narrated
