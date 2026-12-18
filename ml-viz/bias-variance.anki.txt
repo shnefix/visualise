@@ -1,0 +1,19 @@
+#separator:Tab
+#html:true
+#notetype:Basic
+#deck:ML explainers::Bias and variance
+#tags:ml-explainer bias-variance
+#columns:Front	Back
+State the bias–variance decomposition at a point \(x_0\) for squared error, and name each term.	\(\mathbb{E}[(Y-\hat f_D(x_0))^2]=(\bar f(x_0)-f(x_0))^2+\mathbb{E}_D[(\hat f_D(x_0)-\bar f(x_0))^2]+\sigma^2\)<br>bias² + variance + noise, with \(\bar f=\mathbb{E}_D[\hat f_D]\), the average model over training sets.
+What is <b>bias</b>, in words and as a formula?	How far the <i>average</i> model (over many training sets) sits from the truth: \(\mathrm{Bias}(x_0)=\mathbb{E}_D[\hat f_D(x_0)]-f(x_0)\).<br>Example: straight line at \(x_0=0.5\): average 0.477, truth 1.00, bias −0.523.
+What is <b>variance</b> of a model? (Not of the data!)	How much the fitted prediction changes when the training set changes: \(\mathbb{E}_D[(\hat f_D(x_0)-\bar f(x_0))^2]\).<br>The y values vary by 0.601; the degree-1 model at \(x_0\) varies by only 0.0046.
+Derivation: why does \(\mathbb{E}[2\varepsilon(f-\hat f)]=0\)? When does it fail?	The new point's noise \(\varepsilon\) is independent of the training set D, so the expectation factors: \(\mathbb{E}[\varepsilon]\,\mathbb{E}[f-\hat f]=0\).<br>It fails when you evaluate on the training points: the model has already fitted their noise.
+Derivation: why is \(\mathbb{E}_D[2(f-\bar f)(\bar f-\hat f)]=0\), exactly?	\(f-\bar f\) is a constant (not random over D), and deviations from a mean average to zero: \(\mathbb{E}_D[\bar f-\hat f]=0\). It holds exactly, even for a finite set of runs.
+Error against the <i>truth</i> vs error against a <i>noisy measurement</i>: what's the difference?	\(\mathbb{E}[(f-\hat f)^2]=\text{bias}^2+\text{variance}\).<br>\(\mathbb{E}[(Y-\hat f)^2]\) adds \(\sigma^2\) on top: the floor no model can beat.
+Degree 15 on 18 points: training error 0.0043, expected test error 2195.6. Which term dominates, and why?	Variance (2161.1). With 16 coefficients and 18 points, each fit chases its own dataset's noise, so the curves swing wildly, especially near the edges.
+Going from n = 18 to n = 200: what happens to degree 1's bias² and degree 15's variance?	Bias² stays 0.2034: more data can't make a line bend. Variance falls to 0.0039: more data pins the flexible model down.
+Raising σ from 0.2 to 0.5 (degree 5): what happens to each term?	Noise 0.04 → 0.25. Variance 0.016 → 0.099, exactly 6.25× = (0.5/0.2)², because a least-squares fit is linear in y. Bias² barely moves.
+k-NN: which end of k is flexible? Give the bias/variance numbers.	Small k. k = 1: bias² 0.0016, variance 0.046. k = 9: bias² 0.084, variance 0.0062. Averaging more neighbours raises bias and lowers variance.
+Why does bagging help a deep tree but not a straight line?	Averaging many fits cuts variance, not bias. Full tree: variance 0.046 → 0.022 bagged (bias² 0.0054). A line's error is mostly bias (0.2034), and averaging lines is still a line.
+Is the test-error-vs-complexity curve always a clean U?	No. Here degree 2 is worse than degree 1 (0.252 vs 0.249), and degrees 3 and 5 nearly tie (0.055 vs 0.056). Over-parameterised models can even show double descent. The decomposition is an identity; the U is a tendency.
+Monte Carlo trap: the estimated bias² of degree 15 was 34.48 with 200 runs. Why, and what fixes it?	\(\bar f\) is itself estimated from T runs, so the bias² estimate carries roughly variance/T of extra error, and degree 15's variance is huge. With T = 2000 it drops to 1.61.

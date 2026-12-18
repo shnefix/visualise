@@ -185,6 +185,7 @@ Every page made in this project, playable live. Each one is a single self-contai
 |---|---|---|---|---|
 | 📉 | **Gradient descent** (v2, the quality bar) | 3D | 68 KB | [▶ Play](https://shnefix.github.io/visualise/ml-viz/v2/gradient-descent.html) · [source](ml-viz/v2/gradient-descent.html) |
 | 🔁 | **Backpropagation** (+ study notes, lab, Anki cards) | 3D | 90 KB | [▶ Play](https://shnefix.github.io/visualise/ml-viz/backprop.html) · [source](ml-viz/backprop.html) · [notes](ml-viz/backprop.study.md) · [lab](ml-viz/backprop.lab.py) · [cards](ml-viz/backprop.anki.txt) |
+| 🎯 | **Bias and variance** (+ study notes, lab, Anki cards) | 2D | 116 KB | [▶ Play](https://shnefix.github.io/visualise/ml-viz/bias-variance.html) · [source](ml-viz/bias-variance.html) · [notes](ml-viz/bias-variance.study.md) · [lab](ml-viz/bias-variance.lab.py) · [cards](ml-viz/bias-variance.anki.txt) |
 | 🔍 | **Attention** 🔊 | 3D | 3.7 MB | [▶ Play](https://shnefix.github.io/visualise/ml-viz/attention.html) · [source](ml-viz/attention.html) |
 | 🧱 | **Convolution** | 2D | 68 KB | [▶ Play](https://shnefix.github.io/visualise/ml-viz/cnn.html) · [source](ml-viz/cnn.html) |
 | 📚 | **Retrieval-augmented generation** | 3D | 84 KB | [▶ Play](https://shnefix.github.io/visualise/ml-viz/rag.html) · [source](ml-viz/rag.html) |
@@ -351,6 +352,7 @@ visualise/
 │   ├── index.html                    launcher page
 │   ├── attention.html                🔊 narrated
 │   ├── backprop.html                 + backprop.study.md, .lab.py, .anki.txt (the companion)
+│   ├── bias-variance.html            + bias-variance.study.md, .lab.py, .anki.txt
 │   ├── cnn.html
 │   ├── rag.html
 │   ├── pfe-rag-pipeline.html         🔊 series ep. 1

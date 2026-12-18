@@ -1,0 +1,1480 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bias and Variance</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+<script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+<style>
+/* @engine:core */
+/* ml-explainer engine CSS: player chrome shared by every explainer. Edit here, then run scripts/sync-engine.mjs. */
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);
+  font:15px/1.45 Inter,system-ui,sans-serif;overflow:hidden;-webkit-font-smoothing:antialiased}
+#app{position:fixed;inset:0}
+svg text{font-family:Inter,sans-serif}
+svg .mono{font-family:"JetBrains Mono",monospace}
+
+/* stage-anchored HTML labels (also the morph into the equation) */
+#labels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.lab{position:absolute;left:0;top:0;white-space:nowrap;font-size:12px;color:var(--dim);
+  transform:translate(-50%,-50%);will-change:transform,opacity;text-shadow:0 1px 3px #000}
+.lab.big{font-size:19px;font-weight:600}
+.lab.tag{background:rgba(11,13,16,.75);border:1px solid var(--line);padding:3px 8px;border-radius:6px;color:var(--fg)}
+.lab .katex{font-size:1.15em}
+.lab small{display:block;text-align:center;font-size:11px;opacity:.9}
+
+/* panels and cards */
+.panel,.card{position:absolute;background:var(--panel);border:1px solid var(--line);border-radius:12px;
+  backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.card{top:16px;left:16px;max-width:min(470px,calc(100vw - 32px));padding:14px 18px;pointer-events:auto}
+.card h4{margin:0 0 6px;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--dim);font-weight:600}
+.card .row{margin:5px 0}
+#recap{left:50%;top:44%;transform:translate(-50%,-50%);max-width:min(620px,calc(100vw - 32px));padding:22px 26px}
+#recap ol{margin:0;padding-left:22px} #recap li{margin:8px 0;font-size:17px}
+#title{position:absolute;left:50%;top:42%;transform:translate(-50%,-50%);text-align:center;pointer-events:none;width:calc(100% - 32px)}
+#title h1{font-size:clamp(30px,5vw,54px);margin:0;font-weight:700;letter-spacing:-.02em}
+#title p{color:var(--dim);font-size:clamp(15px,2vw,19px);margin:10px 0 0}
+
+/* predict + tweak */
+#predict{width:100%;max-width:min(540px,calc(100vw - 32px))}
+#predict .q{font-weight:600;margin-bottom:10px}
+.opts{display:flex;flex-direction:column;gap:8px}
+button{font:inherit;color:inherit}
+.opt{background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:8px;padding:9px 12px;text-align:left;cursor:pointer}
+.opt:hover:not(:disabled){border-color:var(--grad)}
+.opt.right{border-color:#83C167;background:rgba(131,193,103,.12)}
+.opt.wrong{border-color:var(--loss);background:rgba(252,98,85,.10)}
+.opt:disabled{cursor:default}
+.fb{margin-top:10px;color:var(--dim);min-height:1em}
+.btn{background:rgba(255,255,255,.07);border:1px solid var(--line);border-radius:8px;padding:7px 12px;cursor:pointer}
+.btn:hover{background:rgba(255,255,255,.13)}
+.btn.primary{border-color:var(--grad);color:var(--grad)}
+#tweak{width:340px}
+#tweak label{display:flex;justify-content:space-between;font-size:13px;color:var(--dim)}
+#tweak input[type=range]{width:100%;accent-color:var(--step)}
+#tweak .res{font-size:13px;margin:8px 0 10px;min-height:2.8em}
+#tweak .row{display:flex;gap:8px}
+
+/* caption */
+#caption{position:absolute;left:50%;bottom:78px;transform:translateX(-50%);width:min(880px,calc(100% - 32px));
+  text-align:center;pointer-events:none}
+#chapname{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--dim);margin-bottom:4px}
+#captext{display:inline-block;font-size:clamp(15px,1.7vw,19px);line-height:1.5;background:rgba(11,13,16,.75);
+  padding:8px 16px;border-radius:10px;transition:opacity .35s}
+#captext.fade{opacity:0}
+#captext:empty{display:none}
+body.nocap #caption{opacity:0}
+#voicestart{position:absolute;left:50%;top:58%;transform:translate(-50%,-50%);font-size:17px;padding:12px 22px;display:none;z-index:5;background:var(--panel)}
+#voicestart.show{display:block}   /* transcript hidden: the chapter map still names the chapter */
+
+/* control bar + chapter map */
+#bar{position:absolute;left:0;right:0;bottom:0;height:66px;display:flex;align-items:center;gap:10px;padding:0 16px;
+  background:linear-gradient(transparent,rgba(0,0,0,.75))}
+.ib{width:36px;height:36px;border-radius:50%;border:1px solid var(--line);background:rgba(255,255,255,.06);
+  display:grid;place-items:center;cursor:pointer;flex:none}
+.ib:hover{background:rgba(255,255,255,.14)}
+.ib svg{width:16px;height:16px;fill:currentColor}
+.ib.on{color:var(--grad);border-color:var(--grad)}
+#track{flex:1;position:relative;height:44px;cursor:pointer;min-width:80px}
+#segs{position:absolute;left:0;right:0;bottom:12px;height:6px;display:flex;gap:4px}
+.seg{position:relative;height:100%;background:rgba(255,255,255,.14);border-radius:3px}
+.seg i{position:absolute;inset:0;width:0;background:var(--fg);border-radius:3px}
+.seg .tick{position:absolute;top:0;bottom:0;width:1px;background:rgba(0,0,0,.6)}
+.seg span{position:absolute;bottom:12px;left:0;font-size:11px;color:var(--dim);white-space:nowrap;pointer-events:none;
+  overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.seg.cur span{color:var(--fg)}
+#time{font:12px "JetBrains Mono",monospace;color:var(--dim);flex:none;min-width:84px;text-align:right}
+#speed{background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:8px;color:var(--fg);padding:5px;font:12px Inter;flex:none}
+
+/* series: next-episode button on the last beat */
+#nextep{position:absolute;right:16px;bottom:84px;z-index:4;text-decoration:none;color:var(--grad);display:none}
+#nextep.show{display:inline-block}
+
+/* code panel */
+#code{position:absolute;top:16px;right:16px;bottom:84px;width:min(460px,calc(100vw - 32px));z-index:5;
+  background:rgba(10,12,16,.95);border:1px solid var(--line);border-radius:12px;padding:16px;
+  transform:translateX(calc(100% + 24px));transition:transform .35s ease;overflow:auto}
+#code.open{transform:none}
+#code h4{margin:0 0 4px;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--dim)}
+#code p{color:var(--dim);font-size:13px;margin:0 0 10px}
+#code pre{margin:0;font:13px/1.6 "JetBrains Mono",monospace;white-space:pre;color:#d7dae0}
+#code .cm{color:#6b7480} #code .kw{color:#c792ea} #code .nu{color:#f78c6c}
+
+#tooltip{position:fixed;pointer-events:none;background:rgba(10,12,16,.95);border:1px solid var(--line);border-radius:8px;
+  padding:7px 10px;font:12px/1.5 "JetBrains Mono",monospace;opacity:0;transition:opacity .12s;z-index:10;white-space:nowrap}
+#hint{position:absolute;left:16px;bottom:74px;font-size:12px;color:var(--dim);pointer-events:none;transition:opacity .4s}
+#err{position:absolute;inset:auto 16px 90px 16px;color:var(--loss);font:13px monospace;display:none}
+.hidden{visibility:hidden}
+
+@media (max-width:760px){
+  .card{max-width:calc(100vw - 20px);left:10px;top:10px;padding:10px 12px;font-size:13px}
+  .seg span{display:none}
+  #time{display:none} #speed{display:none}
+  #caption{bottom:70px}
+  #tweak{width:calc(100vw - 20px)}
+  #bar{gap:6px;padding:0 10px}
+  #hint{display:none}
+  #recap{padding:14px 16px} #recap li{font-size:14px;margin:5px 0}
+}
+@media (prefers-reduced-motion:reduce){
+  #captext,#code,#tooltip,#hint{transition:none}
+}
+/* @end:core */
+/* ---------- [TOPIC] CSS: colour tokens, stage, this topic's card positions ---------- */
+:root{
+  --bg:#0b0d10; --fg:#e6e8eb; --dim:#8b95a3; --faint:#454d58;
+  --panel:rgba(15,18,23,.9); --line:rgba(255,255,255,.09);
+  /* one meaning per colour, shared by stage, overlays, maths and code */
+  --truth:#83C167;                                   /* the true function f(x) */
+  --m1:#58C4DD; --m5:#F4D345; --m15:#D147BD;          /* degree 1 / 5 / 15 */
+  --bias:#FF9F43; --var:#c792ea; --noise:#94a3b8;     /* bias², variance, irreducible noise σ² */
+  --loss:#FC6255; --grad:#F4D345; --step:#FF9F43;     /* expected test error / misses; engine accents */
+  --knn:#5CD0B3; --tree:#E07A5F;                      /* other model families (zoom out) */
+}
+#stage{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none;cursor:grab}
+#stage.drag{cursor:grabbing}
+.ct{color:var(--truth)} .c1{color:var(--m1)} .c5{color:var(--m5)} .c15{color:var(--m15)} .cb{color:var(--bias)} .cv{color:var(--var)}
+.cn{color:var(--noise)} .cl{color:var(--loss)} .ck{color:var(--knn)} .cr{color:var(--tree)}
+b.ct,b.c1,b.c5,b.c15,b.cb,b.cv,b.cn,b.cl,b.ck,b.cr{font-weight:600}
+.lab.big{font-size:21px}
+.card{max-width:min(480px,calc(100vw - 32px))}
+#eq{left:50%;top:auto;bottom:168px;transform:translateX(-50%);max-width:calc(100vw - 32px)}
+#eq .katex-display{margin:.2em 0}
+#eq .katex{font-size:1.35em}
+#eq .where{font-size:13px;color:var(--dim);text-align:center;margin-top:2px}
+#arith .katex{font-size:1.02em}
+#arith .row{margin:7px 0}
+#arith .note{font-size:12.5px;color:var(--dim);margin:2px 0 6px 2px}
+#table table{border-collapse:collapse;font-size:14px}
+#table td,#table th{padding:4px 10px;text-align:right;font-family:"JetBrains Mono",monospace;font-weight:500}
+#table th{font-family:Inter;font-size:12px;color:var(--dim);font-weight:600}
+#table td:first-child{text-align:left;font-family:Inter}
+#table .note{font-size:12px;color:var(--dim);margin-top:6px}
+#xo{left:auto;right:16px;width:290px;font-size:13.5px}
+#xo .r{display:flex;justify-content:space-between;margin:3px 0}
+#xo .r b{font-family:"JetBrains Mono",monospace;font-weight:500}
+#xo hr{border:0;border-top:1px solid var(--line);margin:7px 0}
+#xo .note{font-size:11.5px;color:var(--dim);margin-top:4px}
+#tweak{width:350px;max-height:calc(100vh - 110px);overflow:auto}
+#tweak label.sl{display:flex;justify-content:space-between;font-size:13px;color:var(--dim);margin-top:6px}
+#tweak label.sl b{color:var(--fg);font-family:"JetBrains Mono",monospace;font-weight:500}
+#tweak input[type=range]{accent-color:#e6e8eb;margin:2px 0}
+#tweak .res{min-height:5.6em;font-size:13px;margin:8px 0 10px}
+#tweak .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+#tweak .chk{font-size:12.5px;color:var(--dim)} #tweak .chk label{display:flex;gap:5px;align-items:center;cursor:pointer}
+#tweak .hintx{font-size:12px;color:var(--dim);margin-top:6px}
+#hint{left:auto;right:16px}
+@media (max-width:760px){
+  #recap{top:12px;transform:translateX(-50%)}
+  #eq{bottom:206px} #eq .katex{font-size:.86em}
+  #arith .katex{font-size:.84em}
+  #arith.low{top:27vh}   /* derivation steps: sit under the graph, not on it */
+  .lab.big{font-size:12px}   /* the graph is ~4x smaller on a phone: keep the symbols at its scale */
+  #tweak{top:auto;bottom:66px;max-height:52vh;z-index:6;background:#0f1216}   /* the lab sits low (over the caption), so the graph and chart above it stay visible */
+  #xo{display:none}
+  #table table{font-size:12px} #table td,#table th{padding:3px 6px}
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <svg id="stage" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid meet" tabindex="0"
+       aria-label="A graph of noisy measurements, fitted curves and their spread, plus an error-versus-complexity chart. Scroll to zoom, drag to pan.">
+    <defs>
+      <clipPath id="plotclip"><rect x="130" y="72" width="1240" height="676"/></clipPath>
+    </defs>
+    <g id="world">
+      <g id="plot"></g>
+      <g id="bridgeG"></g>
+      <g id="chartG"></g>
+    </g>
+  </svg>
+  <div id="labels"></div>
+
+  <div id="title"><h1>Bias and Variance</h1><p>Why a curve that fits every point can predict badly</p></div>
+
+  <div id="eq" class="card"><div id="eqbody"></div><div class="where" id="eqwhere"></div></div>
+  <div id="arith" class="card"><h4 id="arithh"></h4><div id="arithbody"></div></div>
+  <div id="table" class="card"><h4>200 training sets per model (n = 18, σ = 0.2)</h4><div id="tablebody"></div></div>
+  <div id="xo" class="card"><h4 id="xoh">Inspect x₀</h4><div id="xobody"></div></div>
+  <div id="recap" class="card">
+    <h4>Recap</h4>
+    <ol id="recapol"></ol>
+  </div>
+
+  <div id="tweak" class="card">
+    <h4>Your turn: the lab</h4>
+    <label class="sl"><span>polynomial degree <b>d</b></span><b id="vd">5</b></label>
+    <input id="sd" type="range" min="0" max="15" step="1" value="5" aria-label="polynomial degree">
+    <label class="sl"><span>training points <b>n</b></span><b id="vn">18</b></label>
+    <input id="sn" type="range" min="18" max="200" step="1" value="18" aria-label="training points">
+    <label class="sl"><span>noise <b>σ</b></span><b id="vs">0.20</b></label>
+    <input id="ss" type="range" min="0" max="0.6" step="0.01" value="0.2" aria-label="noise standard deviation">
+    <label class="sl"><span>ridge penalty <b>λ</b></span><b id="vl">0</b></label>
+    <input id="sl" type="range" min="0" max="9" step="1" value="0" aria-label="ridge penalty">
+    <label class="sl"><span>Monte Carlo runs <b>T</b></span><b id="vt">200</b></label>
+    <input id="st" type="range" min="20" max="500" step="10" value="200" aria-label="Monte Carlo runs">
+    <div class="row"><button class="btn" id="bres">↻ New training set</button><button class="btn" id="bbatch">↻ New batch of T runs</button></div>
+    <div class="row chk"><label><input type="checkbox" id="cfan" checked> all T fits</label><label><input type="checkbox" id="cone" checked> this set's fit</label><label><input type="checkbox" id="cband"> mean ± sd</label></div>
+    <div class="hintx">Click the graph to move x₀. Hover any column of the chart.</div>
+    <div class="res" id="tres"></div>
+    <div class="row"><button class="btn" id="treset">↺ Defaults</button><button class="btn primary" id="tnext">Continue ▸</button></div>
+  </div>
+  <div id="hint">scroll / pinch to zoom · drag to pan · hover any number</div>
+<!-- @engine:chrome -->
+  <!-- ml-explainer engine HTML: caption, code panel, control bar. Edit here, then run scripts/sync-engine.mjs. -->
+  <div id="predict" class="card"></div>
+  <aside id="code" aria-label="Code for this scene"><h4>The code for this scene</h4><p id="codenote"></p><pre id="codepre"></pre></aside>
+  <div id="caption" aria-live="polite"><div id="chapname"></div><div id="captext"></div></div>
+  <a id="nextep" class="btn primary" href="#">Next episode ▸</a>
+  <div id="err"></div>
+  <button id="voicestart" class="btn primary">▶ Play with narration</button>
+  <div id="bar">
+    <button class="ib" id="prev" title="Previous beat (←)" aria-label="Previous beat"><svg viewBox="0 0 16 16"><path d="M3 2h2v12H3zM14 2v12L6 8z"/></svg></button>
+    <button class="ib" id="play" title="Play / pause (space)" aria-label="Play"><svg viewBox="0 0 16 16" id="playicon"><path d="M4 2l10 6-10 6z"/></svg></button>
+    <button class="ib" id="next" title="Next beat (→)" aria-label="Next beat"><svg viewBox="0 0 16 16"><path d="M11 2h2v12h-2zM2 2v12l8-6z"/></svg></button>
+    <div id="track" role="slider" aria-label="Timeline" tabindex="0"><div id="segs"></div></div>
+    <div id="time">0:00 / 0:00</div>
+    <select id="speed" aria-label="Playback speed"><option value="0.75">0.75×</option><option value="1" selected>1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="2">2×</option></select>
+    <button class="ib" id="voicebtn" title="Turn on narration (V)" aria-label="Narration" aria-pressed="false"><svg viewBox="0 0 16 16" id="voiceicon"></svg></button>
+    <button class="ib on" id="capbtn" title="Hide transcript (T)" aria-label="Transcript" aria-pressed="true"><svg viewBox="0 0 16 16"><path d="M2 3h12a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H2a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zm.5 1.5v7h11v-7zM7 6.6l-.9.6A1.2 1.2 0 0 0 5 6.6a1.4 1.4 0 0 0 0 2.8 1.2 1.2 0 0 0 1.1-.6l.9.6A2.3 2.3 0 0 1 5 10.5a2.5 2.5 0 0 1 0-5 2.3 2.3 0 0 1 2 1.1zm5 0l-.9.6a1.2 1.2 0 0 0-1.1-.6 1.4 1.4 0 0 0 0 2.8 1.2 1.2 0 0 0 1.1-.6l.9.6a2.3 2.3 0 0 1-2 1.1 2.5 2.5 0 0 1 0-5 2.3 2.3 0 0 1 2 1.1z"/></svg></button>
+    <button class="ib" id="codebtn" title="Show code (C)" aria-label="Show code"><svg viewBox="0 0 16 16"><path d="M5.5 3.5L1 8l4.5 4.5 1.1-1.1L2.2 8l3.4-3.4zM10.5 3.5L9.4 4.6 12.8 8l-3.4 3.4 1.1 1.1L15 8z"/></svg></button>
+    <button class="ib" id="viewbtn" title="Reset view to the script (R)" aria-label="Reset view"><svg viewBox="0 0 16 16"><path d="M8 2a6 6 0 1 0 6 6h-2a4 4 0 1 1-1.2-2.8L8.5 7.5H14V2l-1.8 1.8A6 6 0 0 0 8 2z"/></svg></button>
+  </div>
+  <div id="tooltip"></div>
+<!-- @end:chrome -->
+</div>
+
+<script>
+/* =====================================================================
+   1. [TOPIC] THE RUNNING EXAMPLE. y = sin(πx) + noise, polynomial least squares,
+      repeated over many independently drawn training sets. Every curve, bar,
+      caption and code comment is computed from these lines. The lab
+      (bias-variance.lab.py) uses the same generator and reproduces them.
+   ===================================================================== */
+const SEED = 2024, N0 = 18, SIG0 = 0.2, T0 = 200, XQ = 0.5, DMAX = 15, NTEST = 40;
+const MOD = [1, 5, 15];                                  // the three representative models
+const LAMS = [0, 1e-4, 1e-3, 1e-2, 0.03, 0.1, 0.3, 1, 3, 10];   // ridge penalties
+
+// a tiny seeded generator (mulberry32), identical in the lab, so every "random" number here is reproducible
+function mulberry32(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const seedFor = (base, k) => (base ^ Math.imul(k + 1, 0x9E3779B1)) >>> 0;   // training set k gets its own stream
+const gauss = r => { const u1 = 1 - r(), u2 = r(); return Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2); };   // Box–Muller
+const f = x => Math.sin(Math.PI * x);                    // the true function (hidden from the models)
+const clampv = (v, a, b) => Math.max(a, Math.min(b, v)), mixv = (a, b, t) => a + (b - a) * t;
+
+// training set k: one x per equal-width slot of [-1, 1] (stratified), then y = f(x) + σ·ε
+function makeData(k, n = N0, sigma = SIG0, base = SEED) {
+  const r = mulberry32(seedFor(base, k)), x = [], e = [];
+  for (let i = 0; i < n; i++) x.push(-1 + (i + r()) * 2 / n);
+  for (let i = 0; i < n; i++) e.push(gauss(r));
+  return { x, e, y: x.map((xi, i) => f(xi) + sigma * e[i]), n, sigma };
+}
+// the unseen inputs: a grid over [-1, 1]. Test error = average over this grid (≈ x uniform on [-1, 1])
+const G = 101, GRID = Array.from({ length: G }, (_, i) => -1 + i * 0.02);
+const gIdx = x => clampv(Math.round((x + 1) / 0.02), 0, G - 1);
+const XQI = gIdx(XQ);
+
+// polynomial in the Legendre basis P0..Pd: same functions as 1, x, …, x^d, but numerically stable on [-1, 1]
+function legendre(x, d) { const p = [1]; if (d >= 1) p.push(x); for (let k = 2; k <= d; k++) p.push(((2 * k - 1) * x * p[k - 1] - (k - 1) * p[k - 2]) / k); return p; }
+// least squares: minimise Σ(y − A c)² + λ Σ_{j≥1} c_j², solved by Householder QR (no normal equations)
+function fitPoly(x, y, d, lam = 0) {
+  const p = d + 1, rows = x.map((xi, i) => [...legendre(xi, d), y[i]]);
+  if (lam > 0) for (let j = 1; j < p; j++) { const r = new Array(p + 1).fill(0); r[j] = Math.sqrt(lam); rows.push(r); }
+  const m = rows.length;
+  for (let k = 0; k < p; k++) {
+    let nrm = 0; for (let i = k; i < m; i++) nrm += rows[i][k] ** 2; nrm = Math.sqrt(nrm); if (nrm === 0) continue;
+    const alpha = rows[k][k] > 0 ? -nrm : nrm, v = []; for (let i = k; i < m; i++) v.push(rows[i][k]); v[0] -= alpha;
+    let vn = 0; for (const q of v) vn += q * q; if (vn === 0) continue;
+    for (let j = k; j <= p; j++) { let s = 0; for (let i = k; i < m; i++) s += v[i - k] * rows[i][j]; s = 2 * s / vn; for (let i = k; i < m; i++) rows[i][j] -= s * v[i - k]; }
+  }
+  const c = new Array(p).fill(0);
+  for (let k = p - 1; k >= 0; k--) { let s = rows[k][p]; for (let j = k + 1; j < p; j++) s -= rows[k][j] * c[j]; c[k] = s / rows[k][k]; }
+  return c;
+}
+const evalC = (c, x) => { const P = legendre(x, c.length - 1); let s = 0; for (let j = 0; j < c.length; j++) s += c[j] * P[j]; return s; };
+
+// other model families, for the zoom-out: k nearest neighbours, a regression tree, bagged trees
+function knnModel(x, y, k) { return q => { const idx = x.map((xi, i) => [Math.abs(xi - q), i]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).slice(0, k); return idx.reduce((s, [, i]) => s + y[i], 0) / k; }; }
+function treeModel(x, y, depth) {
+  const sse = A => { const mu = A.reduce((t, i) => t + y[i], 0) / A.length; return A.reduce((t, i) => t + (y[i] - mu) ** 2, 0); };
+  const build = (ix, dep) => {
+    const m = ix.reduce((s, i) => s + y[i], 0) / ix.length; if (dep === 0 || ix.length < 2) return { v: m };
+    const s = [...ix].sort((a, b) => x[a] - x[b]); let best = null;
+    for (let j = 1; j < s.length; j++) { if (x[s[j]] === x[s[j - 1]]) continue; const L = s.slice(0, j), R = s.slice(j), e = sse(L) + sse(R);
+      if (!best || e < best.e - 1e-12) best = { e, thr: (x[s[j]] + x[s[j - 1]]) / 2, L, R }; }
+    return best ? { thr: best.thr, l: build(best.L, dep - 1), r: build(best.R, dep - 1) } : { v: m };
+  };
+  const root = build(x.map((_, i) => i), depth);
+  return q => { let nd = root; while (nd.v === undefined) nd = q < nd.thr ? nd.l : nd.r; return nd.v; };
+}
+function bagModel(x, y, B, seed) {
+  const r = mulberry32(seed), trees = [];
+  for (let b = 0; b < B; b++) { const ix = x.map(() => Math.floor(r() * x.length)); trees.push(treeModel(ix.map(i => x[i]), ix.map(i => y[i]), 99)); }
+  return q => trees.reduce((s, t) => s + t(q), 0) / B;
+}
+
+// fresh noise for "measured directly" test error: run k is scored on new noisy points y = f + σ·ε_new on the grid
+const NOISE = new Map();
+function freshNoise(base, k) { const key = base + ':' + k; if (!NOISE.has(key)) { const r = mulberry32(seedFor((base ^ 0x5BD1E995) >>> 0, k)); NOISE.set(key, GRID.map(() => gauss(r))); } return NOISE.get(key); }
+
+// THE EXPERIMENT: T independent training sets → T fitted models → their predictions on the grid
+function runMC(spec) {
+  const { fam = 'poly', d = 1, lam = 0, k: kk = 1, depth = 99, n = N0, sigma = SIG0, T = T0, base = SEED } = spec;
+  const preds = new Float64Array(T * G), train = new Float64Array(T), direct = new Float64Array(T);
+  for (let k = 0; k < T; k++) {
+    const D = makeData(k, n, sigma, base);
+    const h = fam === 'poly' ? (c => q => evalC(c, q))(fitPoly(D.x, D.y, d, lam)) : fam === 'knn' ? knnModel(D.x, D.y, kk)
+      : fam === 'tree' ? treeModel(D.x, D.y, depth) : bagModel(D.x, D.y, 50, seedFor(777, k));
+    let tr = 0; for (let i = 0; i < n; i++) tr += (h(D.x[i]) - D.y[i]) ** 2; train[k] = tr / n;
+    const eN = freshNoise(base, k); let dt = 0;
+    for (let g = 0; g < G; g++) { const p = h(GRID[g]); preds[k * G + g] = p; dt += (f(GRID[g]) + sigma * eN[g] - p) ** 2; }
+    direct[k] = dt / G;
+  }
+  const mean = new Float64Array(G), varr = new Float64Array(G);
+  for (let g = 0; g < G; g++) { let s = 0; for (let k = 0; k < T; k++) s += preds[k * G + g]; mean[g] = s / T;
+    let v = 0; for (let k = 0; k < T; k++) v += (preds[k * G + g] - mean[g]) ** 2; varr[g] = v / T; }
+  const avg = a => { let s = 0; for (const q of a) s += q; return s / a.length; };
+  const b2 = avg(GRID.map((x, g) => (mean[g] - f(x)) ** 2)), variance = avg(varr);
+  return { spec: { fam, d, lam, k: kk, depth, n, sigma, T, base }, preds, train: avg(train), directRuns: direct, direct: avg(direct),
+    mean, varr, b2, variance, noise: sigma * sigma, test: b2 + variance + sigma * sigma };
+}
+// pointwise view at grid index gi: mean prediction, bias, variance, and the error measured on fresh noisy Y
+function at(R, gi) {
+  const { T, sigma, base } = R.spec, ft = f(GRID[gi]); let dsum = 0, c1 = 0, c2 = 0, nn = 0;
+  for (let k = 0; k < T; k++) { const p = R.preds[k * G + gi], E = freshNoise(base, k);   // run k meets G fresh noisy observations at x
+    c2 += 2 * (ft - R.mean[gi]) * (R.mean[gi] - p);
+    for (let j = 0; j < G; j++) { const eps = sigma * E[j]; dsum += (ft + eps - p) ** 2; c1 += 2 * eps * (ft - p); nn += eps * eps; } }
+  const bias = R.mean[gi] - ft;
+  return { x: GRID[gi], ft, mean: R.mean[gi], bias, b2: bias * bias, v: R.varr[gi], sd: Math.sqrt(R.varr[gi]), noise: sigma * sigma,
+    total: bias * bias + R.varr[gi] + sigma * sigma, direct: dsum / (T * G), cross1: c1 / (T * G), cross2: c2 / T, noiseHat: nn / (T * G) };
+}
+
+/* ---- the numbers the story uses (all computed here, at load) ---- */
+const POLY = (d, o = {}) => ({ fam: 'poly', d, ...o });
+const BASE = Array.from({ length: DMAX + 1 }, (_, d) => runMC(POLY(d)));            // n = 18, σ = 0.2, 200 runs, degrees 0..15
+const N50 = Array.from({ length: DMAX + 1 }, (_, d) => runMC(POLY(d, { n: 50 })));
+const N200 = Array.from({ length: DMAX + 1 }, (_, d) => runMC(POLY(d, { n: 200 })));
+const SIG5 = Array.from({ length: DMAX + 1 }, (_, d) => runMC(POLY(d, { sigma: 0.5 })));
+const RIDGE = LAMS.map(lam => runMC(POLY(15, { lam })));
+const KNN = [1, 9].map(k => runMC({ fam: 'knn', k })), TREE1 = runMC({ fam: 'tree', depth: 1 });
+const TREE = [runMC({ fam: 'tree', depth: 99 }), runMC({ fam: 'bag' })];
+const B15_2000 = runMC(POLY(15, { T: 2000 }));
+const QS = BASE.map(R => at(R, XQI));                                               // every degree, at x₀ = 0.5
+const BEST = BASE.reduce((b, R, d) => R.test < BASE[b].test ? d : b, 0);
+const LBEST = RIDGE.reduce((b, R, i) => R.test < RIDGE[b].test ? i : b, 0), LI03 = LAMS.indexOf(0.3);
+
+// the one dataset of chapter 1, its fits, and 40 new test measurements from their own stream
+const DS0 = makeData(0);
+const FIT0 = MOD.map(d => fitPoly(DS0.x, DS0.y, d));
+const TS = (() => { const r = mulberry32(seedFor(SEED, -1)), x = [], y = []; for (let i = 0; i < NTEST; i++) x.push(-1 + 2 * r()); for (let i = 0; i < NTEST; i++) y.push(f(x[i]) + SIG0 * gauss(r)); return { x, y }; })();
+const mse = (c, X, Y) => X.reduce((a, x, i) => a + (evalC(c, x) - Y[i]) ** 2, 0) / X.length;
+const TR0 = MOD.map((_, i) => mse(FIT0[i], DS0.x, DS0.y)), TE0 = MOD.map((_, i) => mse(FIT0[i], TS.x, TS.y));
+const P0 = MOD.map((_, i) => evalC(FIT0[i], XQ));
+const DATA_VAR = (() => { const m = DS0.y.reduce((a, b) => a + b, 0) / N0; return DS0.y.reduce((a, b) => a + (b - m) ** 2, 0) / N0; })();
+// the bridge: 5 runs' predictions at x₀, for degree 1 (group A) and degree 15 (group B)
+const grp = R => { const v = [0, 1, 2, 3, 4].map(k => R.preds[k * G + XQI]), m = v.reduce((a, b) => a + b) / 5;
+  return { v, m, dev: v.map(q => q - m), var: v.reduce((a, q) => a + (q - m) ** 2, 0) / 5 }; };
+const GA = grp(BASE[1]), GB = grp(BASE[15]);
+const H1 = (() => { const v = Array.from({ length: T0 }, (_, k) => BASE[1].preds[k * G + XQI]); return { lo: Math.min(...v), hi: Math.max(...v) }; })();
+// the decomposition, shown on one run of the straight line: the run whose prediction wanders furthest among the first 20
+const DECK = (() => { let b = 0; for (let k = 0; k < 20; k++) if (Math.abs(BASE[1].preds[k * G + XQI] - QS[1].mean) > Math.abs(BASE[1].preds[b * G + XQI] - QS[1].mean)) b = k; return b; })();
+const DEC = (() => { const fh = BASE[1].preds[DECK * G + XQI], eps = SIG0 * freshNoise(SEED, DECK)[XQI], ft = f(XQ);
+  return { fh, eps, Y: ft + eps, ft, fbar: QS[1].mean, miss: ft + eps - fh }; })();
+
+const fmt = (v, d = 2) => (v < -0.5 * 10 ** -d ? '−' : '') + Math.abs(v).toFixed(d);
+const f1 = v => fmt(v, 1), f2 = v => fmt(v, 2), f3 = v => fmt(v, 3), f4 = v => fmt(v, 4);
+const a2 = v => v.toFixed(2), a3 = v => v.toFixed(3), a4 = v => v.toFixed(4), a1 = v => v.toFixed(1);   // plain ASCII for code comments
+const sd = R => Math.sqrt(R);
+
+/* World mapping: the graph lives in x ∈ [-1, 1], y ∈ [-1.45, 1.45] → stage pixels */
+const PX = x => 750 + 620 * x, PY = y => 410 - 230 * y;
+const CH = { x0: 1760, x1: 3040, top: 96, bot: 456, sTop: 540, sBot: 724, lmin: -4, lmax: 4 };   // the error chart (right of the graph)
+const CXd = d => CH.x0 + 70 + d * (CH.x1 - CH.x0 - 120) / DMAX;
+const CYl = v => CH.bot - (clampv(Math.log10(Math.max(v, 1e-12)), CH.lmin, CH.lmax) - CH.lmin) / (CH.lmax - CH.lmin) * (CH.bot - CH.top);
+const BR = { x0: 340, s: 440, yA: 1090, yB: 1500 };          // the bridge's number lines (below the graph)
+const BX = v => BR.x0 + BR.s * v;
+
+/* =====================================================================
+   2. [TOPIC] THE SCRIPT. Each beat declares END values; the player
+      interpolates. The scene is a pure function of time.
+   ===================================================================== */
+const V2 = {   // cameras: centre (cx, cy) and zoom z (1 = whole 1600×900 stage)
+  plot:   { cx: 750, cy: 436, z: 1.18 },
+  plotR:  { cx: 430, cy: 420, z: 0.82 },
+  x0:     { cx: 990, cy: 350, z: 1.45 },
+  bridge: { cx: 760, cy: 1280, z: 1.25 },
+  chart:  { cx: 2400, cy: 420, z: 1.04 },
+  chartT: { cx: 2400, cy: 300, z: 1.2 },    // the top (log) panel alone, before the share bars arrive
+  both:   { cx: 1585, cy: 420, z: 0.52 },
+  dec:    { cx: 1060, cy: 360, z: 1.45 },
+  lab:    { cx: 760, cy: 790, z: 0.6 },
+  chartR: { cx: 2130, cy: 430, z: 0.75 },
+};
+const CHAPTERS = ['Fit and predict', 'Bias', 'Variance', 'The trade-off', 'Where the formula comes from', 'Data, noise, a leash', 'Zoom out'];
+const BEATS = [
+  { ch: 0, dur: 4.5, T: 1, set: { titleOp: 1, cam: V2.plot }, cap: '' },
+  { ch: 0, T: 2, set: { titleOp: 0, axesOp: 1, ptsOp: 1 }, code: 'data',
+    cap: () => `${N0} measurements. Each dot is an input x and a noisy output y. Some rule made them, but all we get are the dots. The goal: predict y at x's we haven't seen.` },
+  { ch: 0, T: 2.5, set: { mFOp: 1, fm: 0, sqOp: 1 }, code: 'fit',
+    cap: () => `Fit a straight line by least squares: the line whose <b class="cl">red squares</b> (squared misses) have the smallest total area. Their average area is the training error: ${f3(TR0[0])}.` },
+  { ch: 0, T: 2.5, set: { fm: 1 },
+    cap: () => `More freedom: a <b class="c5">degree-5</b> polynomial, 6 coefficients. It bends with the dots and the squares shrink. Training error: ${f3(TR0[1])}.` },
+  { ch: 0, T: 2.5, set: { fm: 2 },
+    cap: () => `<b class="c15">Degree 15</b>: 16 coefficients for ${N0} points. It threads almost every dot: training error ${f3(TR0[2])}. Between the outer dots it swings far off the chart.` },
+  { ch: 0, T: 2, set: { sqOp: 0, mFOp: 0, m1Op: 1, m5Op: 1, m15Op: 1 },
+    cap: `Three models, one dataset: <b class="c1">degree 1</b>, <b class="c5">degree 5</b>, <b class="c15">degree 15</b>. Now new measurements arrive from the same process.`,
+    predict: { q: 'Which curve will predict the new measurements best?',
+      options: ['Degree 15: it has the smallest training error', 'Degree 5', 'Degree 1: the simplest model is the safest'], correct: 1,
+      explain: `Degree 5. Fitting the old dots closely isn't the goal; predicting new ones is. Degree 15's tiny training error came from copying noise.` } },
+  { ch: 0, T: 2, set: { testOp: 1, tsqOp: 1 },
+    cap: () => `${NTEST} new measurements (rings). Test error: <b class="c1">${f3(TE0[0])}</b>, <b class="c5">${f3(TE0[1])}</b>, <b class="c15">${f1(TE0[2])}</b>. In red, degree 15's squared misses on them: near the edges it has shot off.` },
+  { ch: 0, T: 2.5, set: { truthOp: 1, bandOp: 1, tsqOp: 0 },
+    cap: () => `The rule behind the dots: <b class="ct">f(x) = sin(πx)</b>, plus Gaussian noise with σ = ${f1(SIG0)} (the band is ±σ). Degree 1 can't bend: <b>underfitting</b>. Degree 15 copies the noise: <b>overfitting</b>.` },
+  { ch: 0, T: 1.5, set: { m5Op: 0.55, m1Op: 0.55 }, role: 'limit',
+    cap: () => `Training error: how well you fit the data you saw. Test error: how well you predict data you didn't (degree 15: ${f3(TR0[2])} vs ${f1(TE0[2])}). But this was one dataset. Was degree 15 just unlucky?` },
+
+  { ch: 1, T: 2.5, set: { testOp: 0, m5Op: 0, m15Op: 0, m1Op: 1, bandOp: 0.8, x0Op: 1, cam: V2.x0 }, code: 'bias',
+    cap: () => `Take the straight line and one input, x₀ = ${f1(XQ)}. Truth: f(x₀) = ${f2(f(XQ))}. This line predicts ${f2(P0[0])}. Is that miss bad luck with this dataset, or built into the model?` },
+  { ch: 1, T: 6, set: { m1Op: 0, mFOp: 1, fm: 0, ds: 3, cam: V2.plot }, code: 'resample', role: 'bridge',
+    cap: `So rerun the whole experiment: same rule, same noise, ${N0} fresh points, fit again. Each training set D is a random draw, so each gives a new line and a new prediction at x₀.` },
+  { ch: 1, T: 8, set: { fanOp: 1, fanSet: 'deg', fanPos: 1, fanN: T0, histOp: 1, ptsOp: 0.2, mFOp: 0, cam: V2.x0 },
+    cap: () => `Now ${T0} independent training sets, ${T0} lines. Each line's prediction at x₀ drops into the histogram. They pile up between ${f2(H1.lo)} and ${f2(H1.hi)}.` },
+  { ch: 1, T: 2, set: { x0MeanOp: 1, biasBrOp: 1 },
+    cap: () => `Their average is ${f3(QS[1].mean)}; the truth is ${f2(f(XQ))}. The average itself misses by ${f3(QS[1].bias)}: that's the <b class="cb">bias</b> at x₀. No number of reruns fixes it. A line can't bend.` },
+  { ch: 1, T: 2, set: { eqOp: 1, eqKey: 'bias' }, role: 'derive',
+    cap: () => `In symbols: the average over training sets, minus the truth. 𝔼<sub>D</sub> means "average over every training set the process could produce". Our ${T0} runs estimate that average.` },
+  { ch: 1, T: 3, set: { eqOp: 0, meanCurveOp: 1, biasAreaOp: 1, histOp: 0.25, x0MeanOp: 0.4, cam: V2.plot },
+    cap: () => `Do it at every x: the dashed curve is the average line, the <b class="cb">orange gap</b> is the bias. Squared and averaged over x: bias² = ${f4(BASE[1].b2)}. Not a distance to any one dot: an error the model makes on average.` },
+
+  { ch: 2, T: 2.5, set: { bridgeOp: 1, arithOp: 1, arithKey: 'groups', cam: V2.bridge }, code: 'variance', role: 'bridge',
+    cap: () => `One tool first. <b class="c1">Group A</b>: 5 straight lines' predictions at x₀. <b class="c15">Group B</b>: 5 degree-15 predictions. Averages ${f2(GA.m)} and ${f2(GB.m)}. Now look at the spread around each group's own average.` },
+  { ch: 2, T: 2.5, set: { sqBrOp: 1 }, role: 'derive',
+    cap: () => `Variance = average squared distance from the mean: the average area of these <b class="cv">squares</b>. A: ${f4(GA.var)}. B: ${f3(GB.var)}. Squaring keeps misses above and below from cancelling.` },
+  { ch: 2, T: 2.5, set: { bridgeOp: 0, arithOp: 0, sqBrOp: 0, sdBandOp: 1, sdBrOp: 1, biasBrOp: 0, x0MeanOp: 1, biasAreaOp: 0.35, histOp: 1, cam: V2.x0 },
+    cap: () => `Back to the ${T0} straight lines. At x₀ their predictions have a standard deviation of only ${f3(QS[1].sd)}: variance ${f4(QS[1].v)}. The <b class="cv">lilac band</b>, mean ± 1 sd, is thin everywhere.` },
+  { ch: 2, T: 2, set: { fanOp: 0, fanPos: 15, fanN: 0, histOp: 0, sdBandOp: 0, sdBrOp: 0, x0MeanOp: 0, biasAreaOp: 0, meanCurveOp: 0 },
+    cap: `Now the same experiment with degree 15.`,
+    predict: { q: 'Train degree 15 on ten independent training sets from the same process. Are the ten curves the same?',
+      options: ['Yes: same algorithm, same rule, same noise level', 'No: they differ, most of all between and beyond the dots', 'They differ, but only by about σ everywhere'], correct: 1,
+      explain: `They differ wildly. Each fit copies its own dataset's noise, and with 16 coefficients little pins it down between and beyond the points.` } },
+  { ch: 2, T: 8, set: { fanOp: 1, fanN: T0, histOp: 1, x0MeanOp: 1, sdBrOp: 1, meanCurveOp: 1, sdBandOp: 0.7 },
+    cap: () => `Not even close. At x₀ the spread is sd ${f3(QS[15].sd)}: variance ${f3(QS[15].v)}, ${f1(QS[15].v / QS[1].v)}× the line's. Near the edges the curves leave the chart entirely.` },
+  { ch: 2, T: 2, set: { eqOp: 1, eqKey: 'var' }, role: 'derive',
+    cap: () => `Variance at x₀: the average squared distance between one run's prediction and the average prediction. It's spread across training sets, not the spread of the y values (${f3(DATA_VAR)}).` },
+  { ch: 2, T: 2.5, set: { eqOp: 0, biasBrOp: 1, hist2Op: 1 },
+    cap: () => `Both at once, <b class="c1">degree 1</b> left, <b class="c15">degree 15</b> right. <b class="cb">Bias</b>: is the average in the right place? <b class="cv">Variance</b>: how far does one run wander? The line: wrong place, tight. Degree 15: bias ${f3(QS[15].bias)}, loose.` },
+
+  { ch: 3, T: 2.5, set: { hist2Op: 0, biasBrOp: 0, sdBrOp: 0, x0MeanOp: 0, histOp: 0, x0Op: 0, sdBandOp: 0.6, biasAreaOp: 1, fanPos: 0, chartOp: 1, chartN: 0, cam: V2.both }, code: 'sweep',
+    cap: `Now sweep the model's flexibility. For every degree from 0 to 15: ${T0} training sets, ${T0} fits, then average over all x.` },
+  { ch: 3, T: 10, set: { fanPos: 15, chartN: 16 },
+    cap: `Watch the fan and the chart together. As the degree rises, the <b class="cb">orange gap</b> between average and truth closes, and the <b class="cv">lilac spread</b> grows.` },
+  { ch: 3, T: 2, set: { cam: V2.chartT, fanOp: 0.5 },
+    cap: () => `Log scale. <b>Training error</b> (white) falls at every step, to ${f4(BASE[15].train)}. <b class="cl">Expected test error</b> bottoms out at degree ${BEST} (${f3(BASE[BEST].test)}, degree 5 close behind at ${f3(BASE[5].test)}), then climbs to ${f1(BASE[15].test)}. The shaded gap is what training error can't see.` },
+  { ch: 3, T: 2, set: { shareOp: 1, cam: V2.chart },
+    cap: () => `Each column splits test error into <b class="cb">bias²</b>, <b class="cv">variance</b> and <b class="cn">noise σ²</b>. Left: bias dominates. Right: variance. In between, most of it is noise, σ² = ${f2(SIG0 ** 2)}, which no model removes.` },
+  { ch: 3, T: 2, set: { tableOp: 1, hiDeg: 1, fanOp: 0, cam: V2.chartR }, role: 'limit',
+    cap: () => `Not a clean U. Degree 2 is worse than degree 1 (${f3(BASE[2].test)} vs ${f3(BASE[1].test)}): sin(πx) is odd, so an x² term adds variance and removes no bias. Red dots: error measured directly on fresh data.` },
+  { ch: 3, T: 2, set: { tableOp: 0, hiDeg: 0, hi15: 1, cam: V2.chart }, role: 'limit',
+    cap: () => `One more wrinkle: bias² seems to rise to ${f2(BASE[15].b2)} at degree 15. That's Monte Carlo error: ${T0} wild curves can't pin down their own average. With 2000 runs it drops to ${f2(B15_2000.b2)}.` },
+
+  { ch: 4, T: 3, set: { hi15: 0, chartOp: 0, shareOp: 0, fanPos: 1, fanOp: 0.3, sdBandOp: 0, biasAreaOp: 0, meanCurveOp: 0.6, x0Op: 1, x0MeanOp: 1, decOp: 1, decStep: 1, cam: V2.dec }, code: 'decomp',
+    cap: () => `Where does the split come from? Back to the line at x₀. A new noisy observation Y = ${f3(DEC.Y)} arrives; run #${DECK + 1}'s line predicts ${f3(DEC.fh)}. The miss: <b class="cl">Y − f̂ = ${f3(DEC.miss)}</b>.` },
+  { ch: 4, T: 2, set: { decStep: 2, arithOp: 1, arithKey: 'sub' }, role: 'derive',
+    cap: `Step 1: substitute Y = f(x₀) + ε. The miss splits into the <b class="cn">noise ε</b> and the model's miss of the truth, f − f̂. Squaring gives two squares and a cross term.` },
+  { ch: 4, T: 1.5, set: { arithKey: 'cross' }, role: 'derive',
+    cap: () => `Step 2: the new ε is independent of the training set and averages 0, so the cross term averages 0. Over ${T0} runs × ${G} fresh Y's: ${f3(QS[1].cross1)}. Left over: σ² + 𝔼[(f − f̂)²].` },
+  { ch: 4, T: 2, set: { decStep: 3, arithKey: 'split' }, role: 'derive',
+    cap: `Step 3: add and subtract the average prediction f̄. The model's miss splits into <b class="cb">bias</b> f − f̄ (the same for every run) and this run's <b class="cv">wander</b> f̄ − f̂, which averages to 0.` },
+  { ch: 4, T: 3, set: { arithOp: 0, eqOp: 1, eqKey: 'dec', morph: 1 }, role: 'derive',
+    cap: () => `What's left is the decomposition. At x₀ for the line: ${f3(QS[1].b2)} + ${f4(QS[1].v)} + ${f2(QS[1].noise)} = ${f3(QS[1].total)}. Measured directly on fresh noisy points: ${f3(QS[1].direct)}.` },
+  { ch: 4, T: 2, set: { decBarsOp: 1 }, role: 'limit',
+    cap: `The bars: the same three parts for all three models at x₀. Against the true f instead of a noisy Y, σ² drops out. And this clean split is for squared error; 0–1 classification loss doesn't split like this.` },
+
+  { ch: 5, T: 2, set: { eqOp: 0, decOp: 0, decBarsOp: 0, x0Op: 0, x0MeanOp: 0, meanCurveOp: 0, fanOp: 1, fanSet: 'n15', fanPos: 0, ptsOp: 0.6, cam: V2.plot }, code: 'ndata',
+    cap: () => `Back to degree 15 with ${N0} points: variance ${f1(BASE[15].variance)}, averaged over x. Same model class, more data.`,
+    predict: { q: 'Keep degree 15 and raise n from 18 to 200 training points. What happens to its variance?',
+      options: ['Nothing: variance belongs to the model, not the data', 'It collapses', 'It grows: more points for the curve to chase'], correct: 1,
+      explain: `It collapses. With more points per coefficient, one dataset's noise averages out, so different training sets give nearly the same curve.` } },
+  { ch: 5, T: 6, set: { fanPos: 2 },
+    cap: () => `It collapses: variance ${f1(BASE[15].variance)} at n = ${N0}, ${f3(N50[15].variance)} at 50, ${f4(N200[15].variance)} at 200. More points pin the curve down, even near the edges.` },
+  { ch: 5, T: 3, set: { fanSet: 'n1', fanPos: 2, x0Op: 1, x0MeanOp: 1, biasBrOp: 1, meanCurveOp: 1, biasAreaOp: 1 }, role: 'limit',
+    cap: () => `Now the straight line with 200 points: a tight bundle, still wrong. bias² ${f4(BASE[1].b2)} at n = ${N0}, ${f4(N200[1].b2)} at 200. More data shrinks variance; it can't teach a line to bend.` },
+  { ch: 5, T: 2, set: { fanSet: 'sig5', fanPos: 0, biasBrOp: 0, x0Op: 0, x0MeanOp: 0, biasAreaOp: 0, meanCurveOp: 0, bandOp: 1, ptsOp: 1 }, code: 'noise',
+    cap: () => `Degree 5, ${N0} points, σ = ${f1(SIG0)}. Now make every measurement noisier while the rule stays the same.`,
+    predict: { q: 'Raise the noise σ from 0.2 to 0.5. Which part of the expected error must grow?',
+      options: ['Bias²: the model gets worse at the shape', 'The noise term σ², and the variance with it', 'Nothing: degree 5 still finds the shape'], correct: 1,
+      explain: `σ² grows by definition, and the fits wobble more, so variance grows too. The average fit is still sin(πx), so bias² doesn't move.` } },
+  { ch: 5, T: 4, set: { fanPos: 1, chartOp: 1, chartA: 'base', chartB: 'sig5', chartMix: 1, chartN: 16, shareOp: 0, cam: V2.both },
+    cap: () => `σ² goes ${f2(BASE[5].noise)} → ${f2(SIG5[5].noise)}; variance ${f3(BASE[5].variance)} → ${f3(SIG5[5].variance)}; bias² stays ≈ 0. The whole test-error curve lifts with it: σ² is a floor no degree goes under.` },
+  { ch: 5, T: 6, set: { chartOp: 0, chartMix: 0, fanSet: 'lam', fanPos: LI03, bandOp: 0.8, cam: V2.plot }, code: 'ridge',
+    cap: () => `A third knob: keep degree 15 but add λ × (sum of squared coefficients) to the training loss: ridge. At λ = ${f1(0.3)}: variance ${f1(RIDGE[0].variance)} → ${f3(RIDGE[LI03].variance)}, bias² ${f4(RIDGE[LI03].b2)}.` },
+  { ch: 5, T: 4, set: { fanPos: LAMS.length - 1 }, role: 'limit',
+    cap: () => `Test error at λ = ${f1(0.3)}: ${f3(RIDGE[LI03].test)}, close to degree 5. Too much leash, λ = 10, flattens it: bias² ${f3(RIDGE[LAMS.length - 1].b2)}. A complex model isn't bad in itself; unchecked freedom is.` },
+  { ch: 5, T: 2, set: { fanSet: 'user', fanPos: 0, chartOp: 1, chartA: 'user', chartB: 'user', chartBelow: 1, shareOp: 0, x0Op: 1, x0MeanOp: 1, biasBrOp: 1, sdBrOp: 1, histOp: 1, xoOp: 1, cam: V2.lab }, tweak: true,
+    cap: `Your turn. Every slider reruns the whole experiment. Find the best degree for n = 18, then n = 200. Push σ up and watch the floor. Rein in degree 15 with λ.` },
+
+  { ch: 6, T: 3, set: { chartOp: 0, chartBelow: 0, xoOp: 0, histOp: 0, sdBrOp: 0, biasBrOp: 0, x0MeanOp: 0, x0Op: 0, fanSet: 'knn', fanPos: 0, ptsOp: 0.5, bandOp: 0.7, cam: V2.plot }, code: 'knn', role: 'transfer',
+    cap: () => `Not just polynomials. <b class="ck">k-nearest neighbours</b> predicts the average y of the k closest points. k = 1 copies each dataset: bias² ${f4(KNN[0].b2)}, variance ${f3(KNN[0].variance)}.` },
+  { ch: 6, T: 4, set: { fanPos: 1 }, role: 'transfer',
+    cap: () => `k = 9 averages away the noise, and the sharp bends with it: bias² ${f3(KNN[1].b2)}, variance ${f4(KNN[1].variance)}. Flexibility here is 1/k. Same trade-off, no polynomial in sight.` },
+  { ch: 6, T: 2, set: { fanSet: 'tree', fanPos: 0 }, code: 'tree', role: 'transfer',
+    cap: () => `A fully grown <b class="cr">regression tree</b> splits until each leaf holds one point: variance ${f3(TREE[0].variance)}. Pruning it to one split (depth 1) swings the other way: bias² ${f3(TREE1.b2)}.` },
+  { ch: 6, T: 4, set: { fanPos: 1 }, role: 'transfer',
+    cap: () => `Bagging, the core of a random forest: average 50 trees, each grown on a resample of the data. Variance ${f3(TREE[0].variance)} → ${f3(TREE[1].variance)}, bias² still small (${f4(TREE[1].b2)}). Averaging cancels wander.` },
+  { ch: 6, T: 2, set: { fanSet: 'deg', fanPos: 15, fanOp: 0.4, chartOp: 1, chartA: 'base', chartB: 'base', shareOp: 1, cam: V2.both },
+    cap: `Neural nets: width and depth set flexibility; weight decay, dropout and early stopping are leashes; data cuts variance. A validation set (or cross-validation) estimates the red curve.` },
+  { ch: 6, dur: 16, T: 1.5, set: { chartOp: 0, shareOp: 0, fanOp: 0, ptsOp: 0, axesOp: 0, truthOp: 0, bandOp: 0, recapOp: 1, cam: V2.plot },
+    cap: `That's the bias–variance trade-off.` },
+];
+
+const DEFAULTS = {
+  cam: V2.plot, titleOp: 0, axesOp: 0, ptsOp: 0, ds: 0, testOp: 0, truthOp: 0, bandOp: 0,
+  mFOp: 0, fm: 0, sqOp: 0, tsqOp: 0, m1Op: 0, m5Op: 0, m15Op: 0,
+  fanOp: 0, fanSet: 'deg', fanPos: 1, fanN: 0, meanCurveOp: 0, biasAreaOp: 0, sdBandOp: 0,
+  x0Op: 0, histOp: 0, hist2Op: 0, x0MeanOp: 0, biasBrOp: 0, sdBrOp: 0,
+  bridgeOp: 0, sqBrOp: 0, decOp: 0, decStep: 0, decBarsOp: 0,
+  chartOp: 0, chartN: 16, chartA: 'base', chartB: 'base', chartMix: 0, chartBelow: 0, shareOp: 0, hiDeg: 0, hi15: 0,
+  eqOp: 0, eqKey: 'bias', morph: 0, arithOp: 0, arithKey: 'groups', tableOp: 0, xoOp: 0, recapOp: 0,
+};
+const LINEAR = new Set(['ds', 'fanN', 'chartN']);      // resampling and accumulating runs advance at a steady rate
+
+/* Code shown in the side panel (Python/NumPy). The same lines are in bias-variance.lab.py. */
+const CODE = {
+  data: ['The running example', `import numpy as np
+rng = Mulberry32(seed_for(2024, k=0))      # same generator as the page
+n, sigma = 18, 0.2
+# simplification: stratified x, one point in each of n equal slots.
+# Fully random x can leave gaps where degree 15 explodes even further.
+x = -1 + (np.arange(n) + rng.uniform(n)) * 2 / n   # one x per slot
+y = np.sin(np.pi * x) + sigma * rng.normal(n)      # y = f(x) + noise`],
+  fit: ['Least squares, in a stable basis', `from numpy.polynomial import legendre as L
+A = L.legvander(x, d)          # (18, d+1): Legendre P0..Pd of x
+c, *_ = np.linalg.lstsq(A, y, rcond=None)   # min sum (y - A c)^2
+train_mse = np.mean((A @ c - y) ** 2)
+# d=1: ${a3(TR0[0])}   d=5: ${a3(TR0[1])}   d=15: ${a3(TR0[2])}`],
+  resample: ['A fresh training set, a fresh fit', `def fit_run(k, d):
+    x, y = make_data(k)            # training set D_k: new x's, new noise
+    A = L.legvander(x, d)
+    return np.linalg.lstsq(A, y, rcond=None)[0]
+
+preds = [L.legval(0.5, fit_run(k, 1)) for k in range(4)]`],
+  bias: ['Bias at x0', `T = 200
+p = np.array([L.legval(0.5, fit_run(k, 1)) for k in range(T)])
+f0 = np.sin(np.pi * 0.5)       # 1.00, the truth at x0
+bias = p.mean() - f0           # ${a3(QS[1].mean)} - 1.00 = ${a3(QS[1].bias)}
+bias2_avg = np.mean((P.mean(0) - np.sin(np.pi * grid)) ** 2)  # ${a4(BASE[1].b2)}`],
+  variance: ['Variance: spread around the average', `A = p1[:5]                     # degree 1 at x0
+B = p15[:5]                    # degree 15 at x0
+A.var(), B.var()               # ${a4(GA.var)}, ${a3(GB.var)}  (mean of squared deviations)
+p1.var(), p15.var()            # ${a4(QS[1].v)}, ${a3(QS[15].v)}  over 200 runs
+y.var()                        # ${a3(DATA_VAR)}: NOT model variance`],
+  sweep: ['Error versus complexity', `for d in range(16):
+    P = np.array([L.legval(grid, fit_run(k, d)) for k in range(200)])
+    bias2 = np.mean((P.mean(0) - np.sin(np.pi * grid)) ** 2)
+    var   = np.mean(P.var(0))
+    test  = bias2 + var + sigma**2   # d=1: ${a3(BASE[1].test)}  d=5: ${a3(BASE[5].test)}  d=15: ${a1(BASE[15].test)}`],
+  decomp: ['The decomposition, checked on numbers', `eps = sigma * eps_new                # fresh noise, independent of D
+Y = f0 + eps
+direct = np.mean((Y - p) ** 2)       # ${a3(QS[1].direct)}
+cross = np.mean(2 * eps * (f0 - p))  # ${a3(QS[1].cross1)}  -> 0
+b2, v = (p.mean() - f0) ** 2, p.var()
+b2 + v + sigma**2                    # ${a3(QS[1].total)}`],
+  ndata: ['More training points', `for n in (18, 50, 200):
+    P = np.array([L.legval(grid, fit_run(k, 15, n=n)) for k in range(200)])
+    print(n, np.mean(P.var(0)))
+# 18: ${a1(BASE[15].variance)}   50: ${a3(N50[15].variance)}   200: ${a4(N200[15].variance)}`],
+  noise: ['More noise', `for sigma in (0.2, 0.5):
+    P = np.array([L.legval(grid, fit_run(k, 5, sigma=sigma)) for k in range(200)])
+    print(sigma**2, np.mean(P.var(0)))
+# 0.04: ${a3(BASE[5].variance)}   0.25: ${a3(SIG5[5].variance)}`],
+  ridge: ['Ridge: a penalty on big coefficients', `def ridge(x, y, d, lam):
+    A = L.legvander(x, d)
+    R = np.sqrt(lam) * np.eye(d + 1)[1:]      # penalise c1..cd, not c0
+    return np.linalg.lstsq(np.vstack([A, R]),
+                           np.r_[y, np.zeros(d)], rcond=None)[0]
+# d=15, lam=0.3: var ${a3(RIDGE[LI03].variance)}, bias2 ${a4(RIDGE[LI03].b2)}`],
+  knn: ['k-nearest neighbours', `def knn(x, y, k):
+    def h(q):
+        idx = np.argsort(np.abs(x - q), kind="stable")[:k]
+        return y[idx].mean()
+    return h
+# k=1: var ${a3(KNN[0].variance)}   k=9: bias2 ${a3(KNN[1].b2)}, var ${a4(KNN[1].variance)}`],
+  tree: ['Trees and bagging', `def bag(x, y, B=50):
+    trees = []
+    for b in range(B):
+        i = rng.integers(len(x))        # bootstrap resample
+        trees.append(tree(x[i], y[i]))
+    return lambda q: np.mean([t(q) for t in trees])
+# variance: one tree ${a3(TREE[0].variance)} -> bagged ${a3(TREE[1].variance)}`],
+};
+
+/* =====================================================================
+   3. [ENGINE] TIMELINE, DOM HELPERS, 2D STAGE. Shared by every explainer: edit assets/engine/*, then sync.
+   ===================================================================== */
+const STAGE = { w: 1600, h: 900, portraitW: 1460, portraitTop: 400, zoom: [0.25, 6] };
+/* @engine:timeline */
+/* ml-explainer engine: TIMELINE MATHS. The scene is a pure function of time.
+   Needs from the topic (declared earlier): BEATS, DEFAULTS. Optional: LINEAR (Set of keys that advance linearly).
+   Edit here, then run scripts/sync-engine.mjs. */
+const plain = c => String(typeof c === 'function' ? c() : c).replace(/<[^>]+>/g, '');
+// narration: per-beat audio baked in by scripts/voice.mjs (a JSON script element with id mlx-voice). Optional.
+const VOICE = (() => { try { const v = document.getElementById('mlx-voice'); return v ? JSON.parse(v.textContent) : null; } catch { return null; } })();
+const starts = []; let TOTAL = 0;
+// dur defaults to reading time: max(T + 2.5, characters / 16 + 1.5). With narration, a beat also lasts its clip + 0.9 s.
+BEATS.forEach((b, i) => {
+  b.T = b.T ?? 1.5; b.dur = b.dur ?? Math.round(Math.max(b.T + 2.5, plain(b.cap).length / 16 + 1.5));
+  const vd = VOICE && VOICE.clips[i] && VOICE.clips[i].dur; if (vd) b.dur = Math.max(b.dur, Math.ceil((vd + 0.9) * 2) / 2);
+  starts.push(TOTAL); TOTAL += b.dur;
+});
+const ends = []; {
+  let prev = { ...DEFAULTS };
+  BEATS.forEach((b, i) => { const e = { ...prev, ...b.set }; ends.push(e); prev = e; });
+}
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const ease = t => t < .5 ? 4*t*t*t : 1 - Math.pow(-2*t + 2, 3) / 2;
+const lerp = (a, b, t) => a + (b - a) * t;
+const LINEAR_KEYS = typeof LINEAR !== 'undefined' ? LINEAR : new Set();
+function beatAt(t) { let i = 0; while (i < BEATS.length - 1 && t >= starts[i + 1]) i++; return i; }
+
+// cameras are objects of numbers; 'z' (2D zoom) and 'dist' (3D distance) interpolate in log space so zooms feel even
+function lerpCam(a, b, q) {
+  const c = {};
+  for (const k in b) c[k] = (k === 'z' || k === 'dist') && a[k] > 0 && b[k] > 0 ? Math.exp(lerp(Math.log(a[k]), Math.log(b[k]), q)) : lerp(a[k] ?? b[k], b[k], q);
+  return c;
+}
+function stateAt(t) {
+  const i = beatAt(t), beat = BEATS[i], local = t - starts[i];
+  const from = i === 0 ? DEFAULTS : ends[i - 1], to = ends[i];
+  const ql = clamp(local / beat.T, 0, 1), q = ease(ql);
+  const S = { beat: i, local };
+  for (const k in to) {
+    const a = from[k], b = to[k];
+    if (k === 'cam') S.cam = lerpCam(a, b, q);
+    else if (typeof b === 'string' || typeof b === 'boolean') S[k] = b;
+    else if (k === 'pathN') S.pathN = lerp(from.pathKey === to.pathKey ? a : 0, b, ql);   // steps advance at a steady rate; a new path starts at 0
+    else if (LINEAR_KEYS.has(k)) S[k] = lerp(a, b, ql);
+    else S[k] = lerp(a, b, q);
+  }
+  return S;
+}
+/* @end:timeline */
+/* @engine:dom */
+/* ml-explainer engine: DOM + SVG helpers, tooltip, KaTeX, hero transform.
+   Edit here, then run scripts/sync-engine.mjs. */
+const $ = id => document.getElementById(id);
+const NS = 'http://www.w3.org/2000/svg';
+const svgEl = (tag, attrs, parent) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); parent && parent.appendChild(e); return e; };
+const attr = (e, a) => { for (const k in a) e.setAttribute(k, a[k]); return e; };
+function setOp(el, v) { el.style.opacity = v; el.classList.toggle('hidden', v < 0.01); }
+const tex = (src, opt = {}) => window.katex ? katex.renderToString(src, { throwOnError: false, ...opt }) : src;
+const REDUCED = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+
+const tooltip = $('tooltip');
+function showTip(html, x, y) {
+  tooltip.innerHTML = html; tooltip.style.opacity = 1;
+  tooltip.style.left = Math.max(8, Math.min(x + 14, innerWidth - tooltip.offsetWidth - 8)) + 'px';
+  tooltip.style.top = Math.min(y + 14, innerHeight - tooltip.offsetHeight - 8) + 'px';
+}
+function hideTip() { tooltip.style.opacity = 0; }
+
+/* a panel can fly to the centre of the screen and back (h: 0 → 1) */
+function heroTransform(el, h) {
+  if (h < 0.001) { el.style.transform = ''; return; }
+  const W = innerWidth, Hh = innerHeight, w = el.offsetWidth, hh = el.offsetHeight, r = el.getBoundingClientRect();
+  const cur = new DOMMatrixReadOnly(getComputedStyle(el).transform === 'none' ? undefined : getComputedStyle(el).transform);
+  const left = r.left - cur.e, top = r.top - cur.f;   // untransformed position
+  const s = Math.min(2.3, (W * 0.72) / w, (Hh * 0.52) / hh);
+  const dx = W / 2 - s * w / 2 - left, dy = Hh * 0.40 - s * hh / 2 - top;
+  const e = ease(h); el.style.transform = `translate(${dx * e}px, ${dy * e}px) scale(${1 + (s - 1) * e})`;
+}
+/* @end:dom */
+/* @engine:stage2d */
+/* ml-explainer engine: 2D STAGE (SVG). viewBox camera with scroll/pinch zoom and drag pan, hand-off back to the
+   script on reset, hover tooltips on any SVG element, label projection, portrait detection.
+   Needs: <svg id="stage"> containing <g id="world">. Cameras are { cx, cy, z } (centre + zoom; z = 1 shows the whole stage).
+   Optional topic config, declared before this block: STAGE = { w, h, portraitW, portraitTop, zoom: [min, max] }.
+   Optional topic hook (function declaration): onStageClick(target, event) for clicks that were not drags.
+   Edit here, then run scripts/sync-engine.mjs. */
+const STAGE_CFG = { w: 1600, h: 900, portraitW: 910, portraitTop: 410, zoom: [0.45, 5], ...(typeof STAGE !== 'undefined' ? STAGE : {}) };
+const stage = $('stage'), world = $('world');
+const SPACES = { w: world };            // label/pick coordinate spaces; the topic can add more (e.g. SPACES.p = panelGroup)
+let portrait = false;
+let userCam = null, camBlend = null, curCam = { cx: STAGE_CFG.w / 2, cy: STAGE_CFG.h / 2, z: 1 };
+
+/* hover: tipOn(el, () => html) makes any SVG element show exact values */
+const tips = new WeakMap();
+const tipOn = (el, fn) => { tips.set(el, fn); el.style.cursor = 'help'; return el; };
+
+/* an arrow = line + head, set in stage coordinates */
+function mkArrow(parent, color, width = 3.2, head = 14) {
+  const g = svgEl('g', {}, parent);
+  const line = svgEl('line', { stroke: color, 'stroke-width': width, 'stroke-linecap': 'round' }, g);
+  const hd = svgEl('polygon', { fill: color }, g);
+  return { g, line, hd,
+    set(x1, y1, x2, y2) {
+      const dx = x2 - x1, dy = y2 - y1, L = Math.hypot(dx, dy);
+      if (L < 0.5) { g.style.display = 'none'; return; } g.style.display = '';
+      const ux = dx / L, uy = dy / L, h = Math.min(head, L * 0.45), bx = x2 - ux * h, by = y2 - uy * h;
+      attr(line, { x1, y1, x2: bx + ux * 1, y2: by + uy * 1 });
+      attr(hd, { points: `${x2},${y2} ${bx - uy * h * 0.5},${by + ux * h * 0.5} ${bx + uy * h * 0.5},${by - ux * h * 0.5}` });
+    },
+    color(c) { line.setAttribute('stroke', c); hd.setAttribute('fill', c); },
+    op(v) { setOp(g, v); } };
+}
+
+/* camera */
+function viewBoxFor(c) {
+  if (portrait) { const w = STAGE_CFG.portraitW / c.z, h = w * innerHeight / innerWidth; return [c.cx - w / 2, c.cy - STAGE_CFG.portraitTop / c.z, w, h]; }
+  const w = STAGE_CFG.w / c.z, h = STAGE_CFG.h / c.z; return [c.cx - w / 2, c.cy - h / 2, w, h];
+}
+function grabCam() { if (!userCam) { userCam = { ...curCam }; camBlend = null; $('viewbtn').classList.add('on'); const h = $('hint'); if (h) h.style.opacity = 0; } }
+function resetView() { if (!userCam) return; camBlend = REDUCED ? null : { from: { ...userCam }, t0: performance.now() }; userCam = null; $('viewbtn').classList.remove('on'); }
+function stageXY(e) { const p = stage.createSVGPoint(); p.x = e.clientX; p.y = e.clientY; return p.matrixTransform(world.getScreenCTM().inverse()); }
+function applyCam(scripted) {
+  let c = userCam || scripted || curCam;
+  if (!userCam && camBlend) {
+    const k = ease(clamp((performance.now() - camBlend.t0) / 900, 0, 1)), f = camBlend.from;
+    c = { cx: lerp(f.cx, c.cx, k), cy: lerp(f.cy, c.cy, k), z: Math.exp(lerp(Math.log(f.z), Math.log(c.z), k)) };
+    if (k >= 1) camBlend = null;
+  }
+  curCam = { ...c };
+  stage.setAttribute('viewBox', viewBoxFor(c).map(v => v.toFixed(2)).join(' '));
+}
+stage.addEventListener('wheel', e => {
+  e.preventDefault(); grabCam();
+  const before = stageXY(e);
+  userCam.z = clamp(userCam.z * Math.exp(-e.deltaY * 0.0015), STAGE_CFG.zoom[0], STAGE_CFG.zoom[1]);
+  applyCam(); const after = stageXY(e);
+  userCam.cx += before.x - after.x; userCam.cy += before.y - after.y;
+}, { passive: false });
+let drag = null;
+const pointers = new Map();
+stage.addEventListener('pointerdown', e => { pointers.set(e.pointerId, e); drag = { x: e.clientX, y: e.clientY, moved: false, d0: null }; stage.setPointerCapture(e.pointerId); });
+stage.addEventListener('pointermove', e => {
+  if (drag && e.buttons) {
+    const prev = pointers.get(e.pointerId); pointers.set(e.pointerId, e);
+    if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 5) drag.moved = true;
+    if (!drag.moved || !prev) return;
+    grabCam(); hideTip(); stage.classList.add('drag');
+    if (pointers.size === 2) {   // pinch
+      const [a, b] = [...pointers.values()], d = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+      if (drag.d0) userCam.z = clamp(userCam.z * d / drag.d0, STAGE_CFG.zoom[0], STAGE_CFG.zoom[1]); drag.d0 = d; return;
+    }
+    const m = world.getScreenCTM(); userCam.cx -= (e.clientX - prev.clientX) / m.a; userCam.cy -= (e.clientY - prev.clientY) / m.d;
+    return;
+  }
+  const fn = tips.get(e.target) || tips.get(e.target.parentNode);
+  if (fn && +getComputedStyle(e.target).opacity > 0 && !e.target.closest('.hidden')) showTip(fn(), e.clientX, e.clientY); else hideTip();
+});
+stage.addEventListener('pointerup', e => {
+  pointers.delete(e.pointerId); stage.classList.remove('drag');
+  if (drag && !drag.moved && typeof onStageClick === 'function') onStageClick(e.target, e);
+  drag = null;
+});
+stage.addEventListener('pointercancel', e => { pointers.delete(e.pointerId); drag = null; stage.classList.remove('drag'); });
+stage.addEventListener('pointerleave', hideTip);
+
+/* labels: posFn returns [x, y, space] in stage coordinates of SPACES[space] (default 'w' = world) */
+const ptS = stage.createSVGPoint();
+function labelScreen(p) {
+  ptS.x = p[0]; ptS.y = p[1]; const m = (SPACES[p[2] || 'w'] || world).getScreenCTM();
+  return m ? ptS.matrixTransform(m) : null;
+}
+
+function stageResize() { portrait = innerWidth / innerHeight < 1.05; }
+function stageRender() {}
+/* @end:stage2d */
+
+/* =====================================================================
+   4. [TOPIC] THE STAGE OBJECTS (toolkit: svgEl, attr, setOp, mkArrow, tipOn)
+   ===================================================================== */
+const gPlot = $('plot'), gBridge = $('bridgeG'), gChart = $('chartG');
+const COL = { truth: '#83C167', m1: '#58C4DD', m5: '#F4D345', m15: '#D147BD', bias: '#FF9F43', var: '#c792ea', noise: '#94a3b8',
+  loss: '#FC6255', knn: '#5CD0B3', tree: '#E07A5F', white: '#e6e8eb', dim: '#8b95a3' };
+const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+const mixHex = (a, b, t) => '#' + hex(a).map((v, i) => Math.round(mixv(v, hex(b)[i], t)).toString(16).padStart(2, '0')).join('');
+const degColor = d => d <= 1 ? COL.m1 : d <= 5 ? mixHex(COL.m1, COL.m5, (d - 1) / 4) : mixHex(COL.m5, COL.m15, Math.min(1, (d - 5) / 10));
+const YC = v => clampv(v, -6, 6);
+const pathOf = (xs, ys) => xs.map((x, i) => `${i ? 'L' : 'M'}${PX(x).toFixed(1)},${PY(YC(ys[i])).toFixed(1)}`).join('');
+
+/* ---------- graph frame ---------- */
+const gAxes = svgEl('g', {}, gPlot);
+svgEl('rect', { x: 130, y: 72, width: 1240, height: 676, fill: 'rgba(255,255,255,.018)', stroke: '#252b33', 'stroke-width': 1.5 }, gAxes);
+for (const x of [-1, -0.5, 0, 0.5, 1]) { svgEl('line', { x1: PX(x), y1: 72, x2: PX(x), y2: 748, stroke: x === 0 ? '#2c333c' : '#1a1f26', 'stroke-width': 1.2 }, gAxes);
+  svgEl('text', { x: PX(x), y: 776, fill: '#5b6470', 'font-size': 17, 'text-anchor': 'middle', class: 'mono' }, gAxes).textContent = String(x).replace('-', '−'); }
+for (const y of [-1, -0.5, 0, 0.5, 1]) { svgEl('line', { x1: 130, y1: PY(y), x2: 1370, y2: PY(y), stroke: y === 0 ? '#2c333c' : '#1a1f26', 'stroke-width': 1.2 }, gAxes);
+  svgEl('text', { x: 118, y: PY(y) + 6, fill: '#5b6470', 'font-size': 17, 'text-anchor': 'end', class: 'mono' }, gAxes).textContent = String(y).replace('-', '−'); }
+svgEl('text', { x: 1382, y: PY(0) + 6, fill: '#a7b0bc', 'font-size': 20, 'font-style': 'italic' }, gAxes).textContent = 'x';
+svgEl('text', { x: 130, y: 58, fill: '#a7b0bc', 'font-size': 20, 'font-style': 'italic' }, gAxes).textContent = 'y';
+
+const gClip = svgEl('g', { 'clip-path': 'url(#plotclip)' }, gPlot);
+/* noise band (±σ around the truth), the truth, the average curve and the bias gap */
+const bandPath = svgEl('path', { fill: COL.noise, 'fill-opacity': 0.2, stroke: 'none' }, gClip);
+const sdBand = svgEl('path', { fill: COL.var, 'fill-opacity': 0.30, stroke: 'none' }, gClip);
+const biasArea = svgEl('path', { fill: COL.bias, 'fill-opacity': 0.42, stroke: 'none' }, gClip);
+const gFan = svgEl('g', {}, gClip);
+const FANMAX = 500, fanPaths = Array.from({ length: FANMAX }, () => svgEl('path', { fill: 'none', 'stroke-width': 3.4, 'stroke-linejoin': 'round' }, gFan));
+const truthPath = svgEl('path', { fill: 'none', stroke: COL.truth, 'stroke-width': 6, 'stroke-linecap': 'round' }, gClip);
+const meanPath = svgEl('path', { fill: 'none', stroke: '#fff', 'stroke-width': 3.4, 'stroke-dasharray': '12 9' }, gClip);
+const FINE = Array.from({ length: 321 }, (_, i) => -1 + i * 2 / 320);
+truthPath.setAttribute('d', pathOf(FINE, FINE.map(f)));
+bandPath.setAttribute('d', pathOf(FINE, FINE.map(x => f(x) + SIG0)) + FINE.slice().reverse().map(x => `L${PX(x).toFixed(1)},${PY(f(x) - SIG0).toFixed(1)}`).join('') + 'Z');
+tipOn(truthPath, () => `<span class="ct">true function f(x) = sin(πx)</span><br>hidden from every model`);
+tipOn(bandPath, () => `f(x) ± σ: about 68% of measurements fall inside`);
+/* residual squares + single-dataset model curves */
+const gSq = svgEl('g', {}, gClip);
+const gTsq = svgEl('g', {}, gClip);   // degree 15's squared misses on the 40 test points (chapter 1)
+const sqRects = Array.from({ length: 200 }, () => svgEl('rect', { fill: COL.loss, 'fill-opacity': 0.34, stroke: COL.loss, 'stroke-width': 1.6 }, gSq));
+const curve = c => svgEl('path', { fill: 'none', stroke: c, 'stroke-width': 6, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }, gClip);
+const mPaths = MOD.map(d => curve(degColor(d))), mF = curve(COL.m1), mU = curve(COL.m5);
+mPaths.forEach((p, i) => tipOn(p, () => `<span style="color:${degColor(MOD[i])}">degree ${MOD[i]}</span>, this training set<br>training error ${a3(TR0[i])} · test error ${TE0[i] > 99 ? a1(TE0[i]) : a3(TE0[i])}`));
+/* test rings and training dots */
+const gTest = svgEl('g', {}, gPlot);
+TS.x.forEach((x, i) => { const p = evalC(FIT0[2], x), r = TS.y[i] - p, y1 = PY(TS.y[i]), y2 = PY(clampv(p, -40, 40)), side = Math.min(Math.abs(y1 - y2), 6000);
+  tipOn(svgEl('rect', { x: PX(x), y: Math.min(y1, y2), width: side, height: side, fill: COL.loss, 'fill-opacity': 0.12, stroke: COL.loss, 'stroke-width': 1.4, 'stroke-opacity': 0.6 }, gTsq),
+    () => `<span class="c15">degree 15</span> at x = ${f2(x)}: predicts ${Math.abs(p) > 99 ? f1(p) : f2(p)}, measured ${f2(TS.y[i])}<br><span class="cl">squared miss ${(r * r) > 99 ? f1(r * r) : f3(r * r)}</span>`); });
+TS.x.forEach((x, i) => tipOn(svgEl('circle', { cx: PX(x), cy: PY(TS.y[i]), r: 7, fill: 'none', stroke: '#fff', 'stroke-width': 2, opacity: 0.75 }, gTest),
+  () => `new measurement (not used to fit)<br>x = ${f3(x)}, y = ${f3(TS.y[i])}`));
+const gPts = svgEl('g', {}, gPlot);
+const dots = Array.from({ length: 200 }, (_, i) => { const c = svgEl('circle', { r: 8.5, fill: '#fff', stroke: '#0b0d10', 'stroke-width': 2 }, gPts);
+  tipOn(c, () => { const p = PTS_NOW[i]; return p ? `training point ${i + 1}<br>x = ${f3(p[0])}, y = ${f3(p[1])}${p[2] !== undefined ? `<br><span class="cl">miss ${f3(p[1] - p[2])}, squared ${f4((p[1] - p[2]) ** 2)}</span>` : ''}` : ''; }); return c; });
+let PTS_NOW = [];
+
+/* ---------- x₀: the line, the truth there, the histogram of predictions, brackets ---------- */
+const gX0 = svgEl('g', {}, gPlot);
+const x0Line = svgEl('line', { stroke: '#e6e8eb', 'stroke-width': 1.6, 'stroke-dasharray': '3 6', opacity: 0.8 }, gX0);
+const x0Txt = svgEl('text', { fill: '#e6e8eb', 'font-size': 22, 'font-weight': 600, 'text-anchor': 'middle' }, gX0);
+const gHist = svgEl('g', {}, gX0), gHist2 = svgEl('g', {}, gX0);
+const HB = 0.04, HN = Math.round(3.4 / HB), hy = b => -1.7 + b * HB;
+const histBars = Array.from({ length: HN }, (_, b) => tipOn(svgEl('rect', { fill: COL.m1, 'fill-opacity': 0.85, rx: 1.5 }, gHist), () => `${HIST.counts[b]} of ${HIST.N} runs predicted y in [${f2(hy(b))}, ${f2(hy(b + 1))})`));
+const hist2Bars = Array.from({ length: HN }, (_, b) => tipOn(svgEl('rect', { fill: COL.m1, 'fill-opacity': 0.8, rx: 1.5 }, gHist2), () => `degree 1: ${HIST2[b]} of ${T0} runs in [${f2(hy(b))}, ${f2(hy(b + 1))})`));
+let HIST = { counts: [], N: 0 }, HIST2 = [];
+{ const c = new Array(HN).fill(0); for (let k = 0; k < T0; k++) { const b = Math.floor((BASE[1].preds[k * G + XQI] + 1.7) / HB); if (b >= 0 && b < HN) c[b]++; } HIST2 = c; }
+const lastDot = svgEl('circle', { r: 7, fill: '#fff' }, gX0);
+const predDot = tipOn(svgEl('circle', { r: 9, fill: COL.m1, stroke: '#0b0d10', 'stroke-width': 2 }, gX0), () => `<span class="c1">this line predicts ${f3(P0[0])} at x₀</span>`);
+const meanTick = svgEl('line', { stroke: '#fff', 'stroke-width': 3.5 }, gX0);
+const meanTxt = svgEl('text', { fill: '#fff', 'font-size': 17, class: 'mono' }, gX0);
+const truthDot = tipOn(svgEl('circle', { r: 9, fill: COL.truth, stroke: '#0b0d10', 'stroke-width': 2 }, gX0), () => `<span class="ct">f(x₀) = ${f3(f(X0_NOW))}</span>`);
+const biasBr = svgEl('path', { fill: 'none', stroke: COL.bias, 'stroke-width': 5, 'stroke-linecap': 'round' }, gX0);
+const biasTxt = svgEl('text', { fill: COL.bias, 'font-size': 18, 'font-weight': 600, 'text-anchor': 'end' }, gX0);
+const sdBr = svgEl('path', { fill: 'none', stroke: COL.var, 'stroke-width': 5, 'stroke-linecap': 'round' }, gX0);
+const sdTxt = svgEl('text', { fill: COL.var, 'font-size': 18, 'font-weight': 600, 'text-anchor': 'end' }, gX0);
+tipOn(biasBr, () => `<span class="cb">bias(x₀) = mean − f(x₀) = ${f3(XS.bias)}</span><br>bias² = ${f4(XS.b2)}`);
+tipOn(sdBr, () => `<span class="cv">sd = ${f3(XS.sd)}, variance = ${f4(XS.v)}</span><br>over ${XS.N} runs`);
+tipOn(meanTick, () => `average prediction at x₀ = ${f3(XS.mean)}`);
+let XS = { bias: 0, b2: 0, sd: 0, v: 0, mean: 0, N: 0 }, X0_NOW = XQ;
+
+/* ---------- the decomposition at x₀: three coloured pieces of one miss ---------- */
+const gDec = svgEl('g', {}, gPlot);
+const decSeg = (c, w) => svgEl('line', { stroke: c, 'stroke-width': w, 'stroke-linecap': 'butt' }, gDec);
+const segTot = decSeg(COL.loss, 7), segNoise = decSeg(COL.noise, 7), segModel = decSeg(COL.m1, 7), segBias = decSeg(COL.bias, 7), segWand = decSeg(COL.var, 7);
+const decGuides = [0, 1, 2, 3].map(() => svgEl('line', { stroke: '#e6e8eb', 'stroke-width': 1.2, 'stroke-dasharray': '2 5', opacity: 0.55 }, gDec));
+const decY = svgEl('circle', { r: 9, fill: 'none', stroke: '#fff', 'stroke-width': 3 }, gDec);
+const decFh = svgEl('circle', { r: 8, fill: COL.m1, stroke: '#0b0d10', 'stroke-width': 2 }, gDec);
+const decLab = ['Y', 'f̂', 'f', 'f̄'].map(t => svgEl('text', { fill: '#e6e8eb', 'font-size': 19, 'font-style': 'italic', 'font-weight': 600 }, gDec));
+tipOn(segTot, () => `<span class="cl">Y − f̂ = ${f3(DEC.miss)}</span>`); tipOn(segNoise, () => `<span class="cn">ε = Y − f = ${f3(DEC.eps)}</span>`);
+tipOn(segBias, () => `<span class="cb">f − f̄ = ${f3(DEC.ft - DEC.fbar)}</span> (−bias)`); tipOn(segWand, () => `<span class="cv">f̄ − f̂ = ${f3(DEC.fbar - DEC.fh)}</span> (this run's wander)`);
+tipOn(segModel, () => `<span class="c1">f − f̂ = ${f3(DEC.ft - DEC.fh)}</span>`);
+// stacked bars: bias² + variance + σ² at x₀ for the three models
+const gBars = svgEl('g', {}, gPlot), BARS = MOD.map((d, i) => {
+  const q = QS[d], x = 1330 + i * 58, s = 560, parts = [[q.b2, COL.bias, 'bias²'], [q.v, COL.var, 'variance'], [q.noise, COL.noise, 'σ²']];
+  let y = 400;
+  parts.forEach(([v, c, name]) => { const h = v * s; tipOn(svgEl('rect', { x, y: y - h, width: 42, height: Math.max(h, 0.5), fill: c, 'fill-opacity': 0.9 }, gBars), () => `degree ${d} at x₀: ${name} = ${f4(v)}<br>total ${f3(q.total)} (measured ${f3(q.direct)})`); y -= h; });
+  svgEl('text', { x: x + 21, y: 426, fill: degColor(d), 'font-size': 17, 'font-weight': 600, 'text-anchor': 'middle' }, gBars).textContent = d;
+  svgEl('text', { x: x + 21, y: y - 10, fill: '#e6e8eb', 'font-size': 14, 'text-anchor': 'middle', class: 'mono' }, gBars).textContent = a3(q.total);
+});
+svgEl('text', { x: 1416, y: 452, fill: '#8b95a3', 'font-size': 14, 'text-anchor': 'middle' }, gBars).textContent = 'degree, at x₀';
+
+/* ---------- the bridge (below the graph): two groups of 5 numbers, deviations as squares ---------- */
+const gBrA = svgEl('g', {}, gBridge);
+[[GA, BR.yA, COL.m1, 'Group A · degree 1'], [GB, BR.yB, COL.m15, 'Group B · degree 15']].forEach(([g, y, c, name]) => {
+  svgEl('line', { x1: BX(0), y1: y, x2: BX(1.4), y2: y, stroke: '#3a424d', 'stroke-width': 2 }, gBridge);
+  for (const v of [0, 0.5, 1]) { svgEl('line', { x1: BX(v), y1: y, x2: BX(v), y2: y + 10, stroke: '#3a424d', 'stroke-width': 2 }, gBridge);
+    svgEl('text', { x: BX(v), y: y + 32, fill: '#5b6470', 'font-size': 17, 'text-anchor': 'middle', class: 'mono' }, gBridge).textContent = v.toFixed(1); }
+  svgEl('text', { x: BX(0) - 20, y: y - 14, fill: c, 'font-size': 21, 'font-weight': 600, 'text-anchor': 'end' }, gBridge).textContent = name;
+  const sq = svgEl('g', { class: 'sqbr' }, gBridge);
+  g.v.forEach((v, j) => { const side = Math.abs(v - g.m) * BR.s, x = Math.min(BX(v), BX(g.m));
+    tipOn(svgEl('rect', { x, y: y - side, width: side, height: side, fill: COL.var, 'fill-opacity': 0.28, stroke: COL.var, 'stroke-width': 1.6 }, sq), () => `(${f3(v)} − ${f3(g.m)})² = ${f4((v - g.m) ** 2)}`); });
+  const dev = svgEl('g', { class: 'devbr' }, gBridge);   // each run's distance from its own group's mean, stacked above the line
+  g.v.forEach((v, j) => tipOn(svgEl('rect', { x: Math.min(BX(v), BX(g.m)), y: y - 44 - 16 * j, width: Math.max(Math.abs(BX(v) - BX(g.m)), 2), height: 13, rx: 2, fill: c, 'fill-opacity': 0.75 }, dev),
+    () => `run ${j + 1}: ${f3(v)} − mean ${f3(g.m)} = ${v - g.m < 0 ? '−' : ''}${f3(Math.abs(v - g.m))}`));
+  svgEl('line', { x1: BX(g.m), y1: y - 22, x2: BX(g.m), y2: y + 22, stroke: '#fff', 'stroke-width': 4 }, gBridge);
+  g.v.forEach((v, j) => tipOn(svgEl('circle', { cx: BX(v), cy: y, r: 10, fill: c, stroke: '#0b0d10', 'stroke-width': 2 }, gBridge), () => `run ${j + 1}: prediction at x₀ = ${f3(v)}`));
+  svgEl('text', { x: BX(1.4) + 24, y: y + 7, fill: '#e6e8eb', 'font-size': 19, class: 'mono' }, gBridge).textContent = `mean ${a2(g.m)}`;
+});
+const sqBrEls = [...gBridge.querySelectorAll('.sqbr')], devBrEls = [...gBridge.querySelectorAll('.devbr')];
+
+/* ---------- the error chart: log MSE vs degree (top), shares of the test error (bottom) ---------- */
+const gCh = svgEl('g', {}, gChart);
+svgEl('rect', { x: CH.x0, y: CH.top - 26, width: CH.x1 - CH.x0, height: CH.sBot - CH.top + 76, fill: 'rgba(255,255,255,.018)', stroke: '#252b33', 'stroke-width': 1.5, rx: 6 }, gCh);
+for (let e = CH.lmin; e <= CH.lmax; e++) { const y = CYl(10 ** e);
+  svgEl('line', { x1: CH.x0 + 50, y1: y, x2: CH.x1 - 30, y2: y, stroke: e === 0 ? '#2c333c' : '#1a1f26', 'stroke-width': 1.2 }, gCh);
+  svgEl('text', { x: CH.x0 + 42, y: y + 5, fill: '#5b6470', 'font-size': 15, 'text-anchor': 'end', class: 'mono' }, gCh).textContent = e === 0 ? '1' : e > 0 ? '1e' + e : '1e−' + -e; }
+for (let d = 0; d <= DMAX; d++) svgEl('text', { x: CXd(d), y: CH.bot + 26, fill: '#5b6470', 'font-size': 15, 'text-anchor': 'middle', class: 'mono' }, gCh).textContent = d;
+svgEl('text', { x: (CH.x0 + CH.x1) / 2, y: CH.sBot + 34, fill: '#a7b0bc', 'font-size': 18, 'text-anchor': 'middle' }, gCh).textContent = 'polynomial degree (flexibility) →';
+svgEl('text', { x: CH.x0 + 16, y: CH.top - 34, fill: '#a7b0bc', 'font-size': 18 }, gCh).textContent = 'mean squared error, averaged over x (log scale)';
+const shareLab = svgEl('text', { x: CH.x0 + 16, y: CH.sTop - 10, fill: '#a7b0bc', 'font-size': 15 }, gCh); shareLab.textContent = 'share of expected test error';
+MOD.forEach(d => svgEl('polygon', { points: `${CXd(d) - 8},${CH.bot + 46} ${CXd(d) + 8},${CH.bot + 46} ${CXd(d)},${CH.bot + 36}`, fill: degColor(d) }, gCh));
+const chClipR = svgEl('rect', { x: CH.x0, y: 0, width: 0, height: 900 }, svgEl('clipPath', { id: 'chclip' }, $('stage').querySelector('defs')));
+const gChLines = svgEl('g', { 'clip-path': 'url(#chclip)' }, gCh);
+const gShare = svgEl('g', {}, gChLines);
+const shareRects = Array.from({ length: DMAX + 1 }, () => [COL.bias, COL.var, COL.noise].map(c => svgEl('rect', { fill: c, 'fill-opacity': 0.85, width: 52 }, gShare)));
+const LN = { noise: [COL.noise, 3, '8 7'], b2: [COL.bias, 5, ''], var: [COL.var, 5, ''], train: ['#e6e8eb', 4, '10 8'], test: [COL.loss, 7, ''] };
+const gapPath = tipOn(svgEl('path', { fill: COL.loss, 'fill-opacity': 0.16, stroke: 'none' }, gChLines),
+  () => `<span class="cl">the gap between training and test error</span><br>what the training set can't tell you about new data`);
+const chLine = {}; for (const k in LN) chLine[k] = svgEl('path', { fill: 'none', stroke: LN[k][0], 'stroke-width': LN[k][1], 'stroke-dasharray': LN[k][2], 'stroke-linejoin': 'round' }, gChLines);
+const directDots = Array.from({ length: DMAX + 1 }, () => svgEl('circle', { r: 6, fill: COL.loss, stroke: '#0b0d10', 'stroke-width': 2 }, gChLines));
+const bestLine = svgEl('line', { stroke: COL.loss, 'stroke-width': 2, 'stroke-dasharray': '4 6' }, gCh);
+const bestTxt = svgEl('text', { fill: COL.loss, 'font-size': 17, 'font-weight': 600, 'text-anchor': 'middle' }, gCh);
+const hiRect = svgEl('rect', { fill: 'none', stroke: '#fff', 'stroke-width': 2, rx: 6 }, gCh);
+const chLegend = svgEl('g', {}, gCh);
+{ let x = CH.x0 + 470; [['training', '#e6e8eb'], ['test (expected)', COL.loss], ['bias²', COL.bias], ['variance', COL.var], ['σ²', COL.noise]].forEach(([t, c]) => {
+  svgEl('rect', { x, y: CH.top - 42, width: 18, height: 5, fill: c }, chLegend);
+  svgEl('text', { x: x + 24, y: CH.top - 36, fill: c, 'font-size': 15 }, chLegend).textContent = t; x += 34 + t.length * 8.2; }); }
+const chCols = Array.from({ length: DMAX + 1 }, (_, d) => tipOn(svgEl('rect', { x: CXd(d) - 32, y: CH.top - 20, width: 64, height: CH.sBot - CH.top + 20, fill: 'transparent' }, gCh), () => colTip(d)));
+let CHART_NOW = null;
+function colTip(d) { const c = CHART_NOW; if (!c) return ''; const r = c.rows[d], tot = r.b2 + r.var + r.noise;
+  return `degree ${d} · ${c.label}<br>training error ${fmtE(r.train)}<br><span class="cl">expected test ${fmtE(r.test)}</span> (measured ${fmtE(r.direct)})<br>`
+    + `<span class="cb">bias² ${fmtE(r.b2)} (${(100 * r.b2 / tot).toFixed(0)}%)</span><br><span class="cv">variance ${fmtE(r.var)} (${(100 * r.var / tot).toFixed(0)}%)</span><br><span class="cn">σ² ${fmtE(r.noise)} (${(100 * r.noise / tot).toFixed(0)}%)</span>`; }
+const fmtE = v => v >= 100 ? v.toFixed(1) : v >= 0.001 || v === 0 ? v.toFixed(4) : v.toExponential(1);
+
+/* =====================================================================
+   5. LABELS anchored to stage points, and the morph into the equation.
+      [ENGINE] addLabel/morphLab/updateLabels; [TOPIC] the label declarations
+   ===================================================================== */
+/* @engine:labels */
+/* ml-explainer engine: LABELS anchored to stage points, and the morph into the equation.
+   Needs from the stage block: labelScreen(pos) → { x, y } in screen px, or null when off-screen/behind the camera.
+   addLabel(html, cls, posFn(S), opFn(S), { target: 'eq-id' }) — a label with a target flies into that DOM element as S.morph goes 0 → 1.
+   Edit here, then run scripts/sync-engine.mjs. */
+const labelsEl = $('labels');
+const labels = [];
+function addLabel(html, cls, pos, op, extra = {}) {
+  const el = document.createElement('div'); el.className = 'lab ' + (cls || ''); el.innerHTML = html; labelsEl.appendChild(el);
+  const L = { el, pos, op, ...extra }; labels.push(L); return L;
+}
+// a label that takes part in the morph: KaTeX symbol in its colour, optional value underneath (fades during flight)
+const morphLab = (src, color, val, pos, target, op) =>
+  addLabel(`<span style="color:${color}">${tex(src)}</span>${val ? `<small style="color:${color}">${val}</small>` : ''}`, 'big', pos, op, { target });
+let morphTerms = [];   // set by the topic: the equation elements (\htmlId) that appear when the morph lands
+function updateLabels(S) {
+  const m = ease(clamp(S.morph ?? 0, 0, 1));
+  for (const L of labels) {
+    let op = clamp(L.op(S), 0, 1);
+    if (L.target && m >= 0.995) op = 0;                       // the equation term has taken over
+    if (op < 0.01) { L.el.style.opacity = 0; continue; }
+    const p = labelScreen(L.pos(S));
+    if (!p) { L.el.style.opacity = 0; continue; }
+    let sx = p.x, sy = p.y;
+    if (L.target && m > 0) {
+      const el = document.getElementById(L.target);
+      if (el) { const r = el.getBoundingClientRect(); sx = lerp(sx, r.left + r.width / 2, m); sy = lerp(sy, r.top + r.height / 2, m); }
+      const sm = L.el.querySelector('small'); if (sm) sm.style.opacity = 1 - m;
+    }
+    L.el.style.opacity = op;
+    L.el.style.transform = `translate(${sx}px, ${sy}px) translate(-50%,-50%)`;
+  }
+  morphTerms.forEach(e => e.style.opacity = m >= 0.995 ? 1 : 0);
+}
+/* @end:labels */
+const K_ = tex;
+const decX = () => PX(XQ) - 70;
+morphLab('\\text{bias}^2', 'var(--bias)', '', () => [decX() - 56, PY((DEC.ft + DEC.fbar) / 2), 'w'], 'eq-b', S => S.decOp * (S.decStep >= 2.9 ? 1 : 0));
+morphLab('\\text{variance}', 'var(--var)', '', () => [decX() + 86, PY((DEC.fbar + DEC.fh) / 2) + 4, 'w'], 'eq-v', S => S.decOp * (S.decStep >= 2.9 ? 1 : 0));
+morphLab('\\sigma^2', 'var(--noise)', '', () => [decX() - 46, PY((DEC.Y + DEC.ft) / 2), 'w'], 'eq-n', S => S.decOp * (S.decStep >= 1.9 ? 1 : 0));
+addLabel(`<span style="color:var(--m1)">${tex('f - \\hat f')}</span>`, 'big', () => [decX() + 30, PY((DEC.ft + DEC.fh) / 2) - 60, 'w'], S => S.decOp * clampv(S.decStep - 1.5, 0, 1) * clampv(2.6 - S.decStep, 0, 1));
+addLabel(`<span style="color:var(--loss)">${tex('Y - \\hat f')}</span>`, 'big', () => [decX() - 150, PY((DEC.Y + DEC.fh) / 2), 'w'], S => S.decOp * clampv(1.8 - S.decStep, 0, 1) * clampv(S.decStep, 0, 1));
+
+/* =====================================================================
+   6. [TOPIC] OVERLAYS: card contents
+   ===================================================================== */
+const C = (c, s) => `\\textcolor{${c}}{${s}}`;
+const cb = s => C(COL.bias, s), cvv = s => C(COL.var, s), cn = s => C(COL.noise, s), ct = s => C(COL.truth, s), cl = s => C(COL.loss, s), c1 = s => C(COL.m1, s), c15 = s => C(COL.m15, s);
+const EQ = {
+  bias: [String.raw`${cb(String.raw`\text{Bias}(x_0)`)} = \mathbb{E}_D\big[\hat f_D(x_0)\big] - ${ct('f(x_0)')}`,
+    () => `average over training sets D of the prediction at x₀, minus the truth · here ${f3(QS[1].mean)} − ${f2(f(XQ))} = ${f3(QS[1].bias)}`],
+  var: [String.raw`${cvv(String.raw`\text{Var}(x_0)`)} = \mathbb{E}_D\Big[\big(\hat f_D(x_0) - \mathbb{E}_D[\hat f_D(x_0)]\big)^2\Big]`,
+    () => `average squared distance from the average prediction · degree 1: ${f4(QS[1].v)} · degree 15: ${f3(QS[15].v)}`],
+  dec: [String.raw`\mathbb{E}\big[${cl(String.raw`(Y-\hat f_D(x))^2`)}\big] = \htmlId{eq-b}{${cb(String.raw`\big(\mathbb{E}_D[\hat f_D(x)] - f(x)\big)^2`)}} + \htmlId{eq-v}{${cvv(String.raw`\mathbb{E}_D\big[(\hat f_D(x) - \mathbb{E}_D[\hat f_D(x)])^2\big]`)}} + \htmlId{eq-n}{${cn(String.raw`\sigma^2`)}}`,
+    () => `bias² + variance + irreducible noise · for squared error, with 𝔼[ε] = 0, Var(ε) = σ², and the new ε independent of D`],
+};
+let eqShown = '';
+function renderEq(key) {
+  if (eqShown === key) return; eqShown = key;
+  $('eqbody').innerHTML = K_(EQ[key][0], { displayMode: true, trust: true, strict: false });
+  $('eqwhere').textContent = EQ[key][1]();
+  morphTerms = key === 'dec' ? ['eq-b', 'eq-v', 'eq-n'].map(id => document.getElementById(id)).filter(Boolean) : [];
+}
+const q1 = QS[1], fb = DEC.fbar;
+const ARITH = {
+  groups: ['Two groups of predictions at x₀', [
+    String.raw`${c1('A')}: (${GA.v.map(a3).join(',\\,')}) \;\Rightarrow\; \bar a = ${a3(GA.m)}`,
+    String.raw`\text{Var}(A) = \tfrac15 \textstyle\sum (a_i - \bar a)^2 = ${cvv(a4(GA.var))}`,
+    String.raw`${c15('B')}: (${GB.v.map(a3).join(',\\,')}) \;\Rightarrow\; \bar b = ${a3(GB.m)}`,
+    String.raw`\text{Var}(B) = \tfrac15 \textstyle\sum (b_i - \bar b)^2 = ${cvv(a3(GB.var))}`]],
+  sub: ['Step 1 · substitute Y = f + ε', [
+    String.raw`Y - \hat f = (f + ${cn(String.raw`\varepsilon`)}) - \hat f = ${cn(String.raw`\varepsilon`)} + (f - \hat f)`,
+    String.raw`${a3(DEC.miss)} = ${cn(a3(DEC.eps))} + ${a3(DEC.ft - DEC.fh)}`,
+    String.raw`(Y - \hat f)^2 = ${cn(String.raw`\varepsilon^2`)} + 2${cn(String.raw`\varepsilon`)}(f - \hat f) + (f - \hat f)^2`]],
+  cross: ['Step 2 · the first cross term vanishes', [
+    String.raw`\mathbb{E}\big[2${cn(String.raw`\varepsilon`)}(f-\hat f)\big] = 2\,\mathbb{E}[${cn(String.raw`\varepsilon`)}]\;\mathbb{E}[f-\hat f] = 0`,
+    String.raw`\text{(new } \varepsilon \text{ independent of } D,\ \mathbb{E}[\varepsilon]=0)\quad \text{measured: } ${a3(q1.cross1)}`,
+    String.raw`\mathbb{E}[${cn(String.raw`\varepsilon^2`)}] = ${cn(String.raw`\sigma^2`)} = ${a2(SIG0 ** 2)} \quad(\text{measured } ${a3(q1.noiseHat)})`,
+    String.raw`\Rightarrow\ \mathbb{E}[(Y-\hat f)^2] = ${cn(String.raw`\sigma^2`)} + \mathbb{E}[(f-\hat f)^2]`]],
+  split: ['Step 3 · add and subtract the average f̄ = 𝔼_D[f̂]', [
+    String.raw`f - \hat f = ${cb(String.raw`(f - \bar f)`)} + ${cvv(String.raw`(\bar f - \hat f)`)}`,
+    String.raw`\mathbb{E}[(f-\hat f)^2] = ${cb(String.raw`(f-\bar f)^2`)} + 2${cb(String.raw`(f-\bar f)`)}\,\mathbb{E}[${cvv(String.raw`\bar f - \hat f`)}] + \mathbb{E}[${cvv(String.raw`(\bar f - \hat f)^2`)}]`,
+    String.raw`\mathbb{E}[\bar f - \hat f] = \bar f - \mathbb{E}[\hat f] = 0 \quad\text{measured: } ${a3(Math.abs(q1.cross2) < 5e-4 ? 0 : q1.cross2)}`,
+    String.raw`= ${cb(a3(q1.b2))} + ${cvv(a4(q1.v))} \quad (\text{bias}^2 + \text{variance})`]],
+};
+let arithShown = '';
+function renderArith(key) {
+  if (arithShown === key) return; arithShown = key;
+  $('arithh').textContent = ARITH[key][0];
+  $('arithbody').innerHTML = ARITH[key][1].map(s => `<div class="row">${K_(s)}</div>`).join('');
+}
+$('tablebody').innerHTML = `<table><tr><th></th>${MOD.map(d => `<th style="color:${degColor(d)}">degree ${d}</th>`).join('')}</tr>
+  ${[['bias²', 'b2', 'cb'], ['variance', 'variance', 'cv'], ['σ²', 'noise', 'cn'], ['expected test', 'test', 'cl'], ['measured test', 'direct', 'cl'], ['training', 'train', '']].map(([n, k, c]) =>
+    `<tr><td class="${c}">${n}</td>${MOD.map(d => `<td>${fmtE(BASE[d][k])}</td>`).join('')}</tr>`).join('')}</table>
+  <div class="note">Tendencies, not guarantees: these are this simulation's numbers, averaged over x.</div>`;
+$('recapol').innerHTML = [
+  `<b class="cb">Bias</b>: how far the <i>average</i> prediction, over many training sets, sits from the truth. Too simple a model is wrong on average: underfitting.`,
+  `<b class="cv">Variance</b>: how much one run's prediction wanders from that average when the training data changes. Too free a model copies noise: overfitting.`,
+  `Expected squared test error = <b class="cb">bias²</b> + <b class="cv">variance</b> + <b class="cn">σ²</b>. Flexibility trades the first two; more data cuts variance; regularisation buys variance with bias; σ² stays.`,
+].map(s => `<li>${s}</li>`).join('');
+
+/* =====================================================================
+   7. [ENGINE] PLAYER: timeline, chapter map, keys, predict, captions, code panel
+   ===================================================================== */
+/* @engine:player */
+/* ml-explainer engine: PLAYER. Timeline state, chapter map, transport + keys, pause-and-predict, captions, code panel.
+   Needs from the topic: BEATS, CHAPTERS, CODE. Optional (function declaration): rerunUser() for the tweak beat.
+   Edit here, then run scripts/sync-engine.mjs. */
+let t = 0, playing = false, speed = 1, lastBeat = -1, S_now = null;
+const answered = new Map();      // beat index → chosen option
+let userAnimStart = performance.now();   // the tweak beat's own clock (the viewer's run animates while paused)
+
+// chapter map: one segment per chapter sized by duration, a tick per beat; click or drag to scrub
+const segs = $('segs'); const chDur = CHAPTERS.map(() => 0), chStart = CHAPTERS.map(() => Infinity);
+BEATS.forEach((b, i) => { chDur[b.ch] += b.dur; chStart[b.ch] = Math.min(chStart[b.ch], starts[i]); });
+const segEls = CHAPTERS.map((name, c) => {
+  const s = document.createElement('div'); s.className = 'seg'; s.style.flex = chDur[c];
+  s.innerHTML = `<i></i><span>${name}</span>`;
+  BEATS.forEach((b, i) => { if (b.ch === c && starts[i] > chStart[c]) { const tk = document.createElement('div'); tk.className = 'tick'; tk.style.left = ((starts[i] - chStart[c]) / chDur[c] * 100) + '%'; s.appendChild(tk); } });
+  segs.appendChild(s); return s;
+});
+function timeFromX(clientX) {
+  for (let c = 0; c < segEls.length; c++) {
+    const r = segEls[c].getBoundingClientRect();
+    if (clientX <= r.right + 2 || c === segEls.length - 1) return clamp(chStart[c] + clamp((clientX - r.left) / r.width, 0, 1) * chDur[c], 0, TOTAL - 0.01);
+  }
+}
+let scrubbing = false;
+$('track').addEventListener('pointerdown', e => { scrubbing = true; $('track').setPointerCapture(e.pointerId); seek(timeFromX(e.clientX)); });
+$('track').addEventListener('pointermove', e => { if (scrubbing) seek(timeFromX(e.clientX)); });
+$('track').addEventListener('pointerup', () => scrubbing = false);
+$('track').addEventListener('keydown', e => { if (e.key === 'Home') seek(0); else if (e.key === 'End') seek(TOTAL); });
+
+function seek(nt) { t = clamp(nt, 0, TOTAL - 0.01); holdVoice = false; }
+function setPlaying(p) {
+  playing = p; if (p) { holdVoice = false; const vs = $('voicestart'); if (vs) vs.classList.remove('show'); }
+  $('playicon').innerHTML = p ? '<path d="M3 2h4v12H3zM9 2h4v12H9z"/>' : '<path d="M4 2l10 6-10 6z"/>';
+  $('play').setAttribute('aria-label', p ? 'Pause' : 'Play');
+}
+function gotoBeat(i) { i = clamp(i, 0, BEATS.length - 1); seek(starts[i] + 0.001); }
+$('play').onclick = () => { if (t >= TOTAL - 0.05) seek(0); setPlaying(!playing); };
+$('next').onclick = () => gotoBeat(beatAt(t) + 1);
+$('prev').onclick = () => { const i = beatAt(t); gotoBeat(t - starts[i] > 1.5 ? i : i - 1); };
+$('speed').onchange = e => speed = +e.target.value;
+$('codebtn').onclick = () => { $('code').classList.toggle('open'); $('codebtn').classList.toggle('on'); };
+$('viewbtn').onclick = () => resetView();
+// transcript on/off: remembered per viewer (storage can be blocked: then it just resets on reload)
+const store = { get(k) { try { return localStorage.getItem('mlx.' + k); } catch { return null; } }, set(k, v) { try { localStorage.setItem('mlx.' + k, v); } catch {} } };
+function setCaptions(on) {
+  document.body.classList.toggle('nocap', !on); const b = $('capbtn');
+  b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); b.title = on ? 'Hide transcript (T)' : 'Show transcript (T)';
+  store.set('captions', on ? '1' : '0');
+}
+$('capbtn').onclick = () => setCaptions(document.body.classList.contains('nocap'));
+setCaptions(store.get('captions') !== '0');
+
+// narration: one <audio> follows the timeline (seek, pause, speed). At a predict/tweak pause the sentence is allowed to finish.
+let holdVoice = false, voiceOn = !!VOICE && store.get('voice') !== '0', voiceStarting = false, voiceTried = false;
+const audio = new Audio(); audio.preload = 'auto';
+let audioBeat = -1;
+$('voicebtn').style.display = VOICE ? '' : 'none';
+function setVoice(on) {
+  voiceOn = on && !!VOICE; const b = $('voicebtn');
+  b.classList.toggle('on', voiceOn); b.setAttribute('aria-pressed', voiceOn); b.title = voiceOn ? 'Mute narration (V)' : 'Turn on narration (V)';
+  $('voiceicon').innerHTML = voiceOn ? '<path d="M2 6h3l4-3v10l-4-3H2zM11 5.2a4 4 0 0 1 0 5.6l-.9-.9a2.7 2.7 0 0 0 0-3.8zM12.8 3.4a6.5 6.5 0 0 1 0 9.2l-.9-.9a5.2 5.2 0 0 0 0-7.4z"/>'
+                                    : '<path d="M2 6h3l4-3v10l-4-3H2zM10.6 6.1l.9-.9L13 6.7l1.5-1.5.9.9L13.9 7.6l1.5 1.5-.9.9L13 8.5 11.5 10l-.9-.9 1.5-1.5z"/>';
+  if (VOICE) store.set('voice', voiceOn ? '1' : '0');
+  if (!voiceOn) audio.pause();
+}
+$('voicebtn').onclick = () => setVoice(!voiceOn);
+setVoice(voiceOn);
+$('voicestart').onclick = () => setPlaying(true);
+// test once at load whether this browser lets sound start before a click; if not, wait at the start with a big play button
+if (VOICE && voiceOn && !REDUCED) {
+  const probe = new Audio(VOICE.clips.find(Boolean).src); probe.volume = 0;
+  probe.play().then(() => { probe.pause(); voiceTried = true; }).catch(e => {
+    if (e.name !== 'NotAllowedError') return; voiceTried = true; seek(0); setPlaying(false); $('voicestart').classList.add('show'); });
+}
+function voiceTick(S) {
+  const clip = VOICE && VOICE.clips[S.beat];
+  if (!voiceOn || !clip) { if (!audio.paused) audio.pause(); return; }
+  if (audioBeat !== S.beat) { audio.pause(); audio.src = clip.src; audioBeat = S.beat; voiceStarting = false; }
+  if (playing) {
+    audio.playbackRate = speed;
+    if (S.local >= clip.dur - 0.05) return;
+    if (audio.paused) {
+      if (voiceStarting) return; voiceStarting = true;
+      const go = () => { try { audio.currentTime = S_now ? S_now.local : S.local; } catch {}
+        audio.play().then(() => { voiceStarting = false; voiceTried = true; }).catch(e => {
+          voiceStarting = false;
+          // the browser blocks sound until the viewer interacts: the first time, wait at the start with a big play button
+          if (e.name === 'NotAllowedError' && !voiceTried) { voiceTried = true; setPlaying(false); $('voicestart').classList.add('show'); }
+        }); };
+      audio.readyState >= 1 ? go() : audio.addEventListener('loadedmetadata', go, { once: true });
+    } else if (Math.abs(audio.currentTime - S.local) > 0.35 * Math.max(1, speed)) audio.currentTime = S.local;
+  } else if (!holdVoice && !audio.paused) audio.pause();
+}
+addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+  if (e.code === 'Space') { e.preventDefault(); $('play').click(); }
+  else if (e.code === 'ArrowRight') $('next').click();
+  else if (e.code === 'ArrowLeft') $('prev').click();
+  else if (e.key === 'c' || e.key === 'C') $('codebtn').click();
+  else if (e.key === 'r' || e.key === 'R') resetView();
+  else if (e.key === 't' || e.key === 'T') $('capbtn').click();
+  else if (e.key === 'v' || e.key === 'V') $('voicebtn').click();
+});
+if ($('tnext')) $('tnext').onclick = () => { gotoBeat(beatAt(t) + 1); setPlaying(true); };
+
+// pause-and-predict: the beat with `predict` asks; the next beat answers
+function renderPredict(i) {
+  const b = BEATS[i], p = b.predict, el = $('predict'), ans = answered.get(i);
+  el.innerHTML = `<div class="q">${p.q}</div><div class="opts">${p.options.map((o, j) =>
+    `<button class="opt ${ans !== undefined ? (j === p.correct ? 'right' : (j === ans ? 'wrong' : '')) : ''}" data-j="${j}" ${ans !== undefined ? 'disabled' : ''}>${o}</button>`).join('')}</div>
+    <div class="fb">${ans !== undefined ? (ans === p.correct ? '✓ ' : 'Not quite. ') + p.explain : 'Pick one. The video waits for you.'}</div>
+    ${ans !== undefined ? '<div style="margin-top:10px"><button class="btn primary" id="pcont">Show me ▸</button></div>' : ''}`;
+  el.querySelectorAll('.opt').forEach(btn => btn.onclick = () => { answered.set(i, +btn.dataset.j); renderPredict(i); });
+  const pc = $('pcont'); if (pc) pc.onclick = () => { gotoBeat(i + 1); setPlaying(true); };
+}
+
+// captions, chapter label and code follow the beat
+const capEl = $('captext'), chapEl = $('chapname');
+function onBeatChange(i) {
+  const b = BEATS[i];
+  const put = () => { capEl.innerHTML = typeof b.cap === 'function' ? b.cap() : b.cap; capEl.classList.remove('fade'); };
+  if (lastBeat === -1 || REDUCED) put(); else { capEl.classList.add('fade'); setTimeout(put, 220); }
+  chapEl.textContent = i === 0 ? '' : `${b.ch + 1} · ${CHAPTERS[b.ch]}`;
+  const code = CODE[b.code || codeFor(i)];
+  if (code) { $('codenote').textContent = code[0]; $('codepre').innerHTML = hl(code[1]); }
+  if (b.predict) renderPredict(i);
+  if (b.tweak) { userAnimStart = performance.now(); if (typeof rerunUser === 'function') rerunUser(); }
+  segEls.forEach((s, c) => s.classList.toggle('cur', c === b.ch));
+}
+function codeFor(i) { for (let j = i; j >= 0; j--) if (BEATS[j].code) return BEATS[j].code; return Object.keys(CODE)[0]; }
+function hl(src) {
+  const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  return src.split('\n').map(line => {
+    const ci = line.indexOf('#'); let code = ci >= 0 ? line.slice(0, ci) : line, cm = ci >= 0 ? line.slice(ci) : '';
+    code = esc(code).replace(/\b(import|from|as|def|return|for|in|if|else|print|range|lambda|class|while|not|and|or)\b/g, '<span class="kw">$1</span>')
+                    .replace(/(?<![\w.])(-?\d+\.?\d*(?:e-?\d+)?)/g, '<span class="nu">$1</span>');
+    return code + (cm ? `<span class="cm">${esc(cm)}</span>` : '');
+  }).join('\n');
+}
+
+// series: <link rel="next" href="02-....html" title="..."> in <head> shows a "Next episode" button on the last beat
+const nextLink = document.querySelector('link[rel=next]');
+if (nextLink) { $('nextep').href = nextLink.getAttribute('href'); $('nextep').textContent = `Next: ${nextLink.title || 'next episode'} ▸`; }
+
+// everything the engine draws itself: predict/tweak cards, chapter progress, clock, next-episode button
+const fmtClock = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+function applyChrome(S) {
+  const beat = BEATS[S.beat];
+  setOp($('predict'), beat.predict && S.local >= beat.T - 0.2 ? 1 : 0);
+  if ($('tweak')) setOp($('tweak'), beat.tweak && S.local >= beat.T * 0.6 ? 1 : 0);
+  segEls.forEach((s, c) => { s.firstChild.style.width = (clamp((t - chStart[c]) / chDur[c], 0, 1) * 100) + '%'; });
+  $('time').textContent = `${fmtClock(t)} / ${fmtClock(TOTAL)}`;
+  if (nextLink) $('nextep').classList.toggle('show', S.beat === BEATS.length - 1 && S.local > beat.T);
+}
+/* @end:player */
+
+/* =====================================================================
+   8. [TOPIC] the tweak card (rerunUser) and stage clicks
+   ===================================================================== */
+const user = { d: 5, n: N0, sigma: SIG0, li: 0, T: T0, ds: 0, batch: 0, x0: XQ, fan: true, one: true, band: false, R: null, chart: null, fit: null, data: null, best: BEST };
+const UI = { d: $('sd'), n: $('sn'), s: $('ss'), l: $('sl'), t: $('st') };
+let userTimer = 0, userKey = '';
+function userBase() { return (SEED + user.batch * 7919) >>> 0; }
+function rerunUser() {
+  user.d = +UI.d.value; user.n = +UI.n.value; user.sigma = +UI.s.value; user.li = +UI.l.value; user.T = +UI.t.value;
+  user.fan = $('cfan').checked; user.one = $('cone').checked; user.band = $('cband').checked;
+  $('vd').textContent = user.d; $('vn').textContent = user.n; $('vs').textContent = user.sigma.toFixed(2);
+  $('vl').textContent = LAMS[user.li]; $('vt').textContent = user.T;
+  const base = userBase(), lam = LAMS[user.li];
+  const key = [user.n, user.sigma, user.li, user.T, base].join('|');
+  if (key !== userKey) {   // the chart needs every degree: rerun all of them
+    userKey = key; const rows = [];
+    for (let d = 0; d <= DMAX; d++) { const R = runMC(POLY(d, { n: user.n, sigma: user.sigma, lam, T: user.T, base })); rows[d] = R; }
+    user.rows = rows; user.chart = chartRows(rows, `n = ${user.n}, σ = ${user.sigma.toFixed(2)}${lam ? ', λ = ' + lam : ''}, T = ${user.T}`);
+  }
+  user.R = user.rows[user.d];
+  user.data = makeData(user.ds, user.n, user.sigma, (SEED + 104729 * (user.ds + 1)) >>> 0);
+  user.fit = fitPoly(user.data.x, user.data.y, user.d, lam);
+  user.best = user.rows.reduce((b, R, d) => R.test < user.rows[b].test ? d : b, 0);
+  const R = user.R, red = R.b2 + R.variance, shareB = red > 0 ? R.b2 / red : 0;
+  const verdict0 = user.d < user.best && shareB > 0.5 ? `<b class="cb">underfitting</b>: bias² is ${(100 * shareB).toFixed(0)}% of the reducible error`
+    : user.d > user.best && shareB < 0.5 ? `<b class="cv">overfitting</b>: variance is ${(100 * (1 - shareB)).toFixed(0)}% of the reducible error`
+    : user.d === user.best ? `<b class="cl">the best degree</b> for these settings`
+    : `${user.d < user.best ? "less" : "more"} flexible than the best degree, ${R.test > user.rows[user.best].test * 1.05 ? "and worse" : "about as good"}`;
+  const near = user.d !== user.best && R.test <= 1.05 * user.rows[user.best].test;
+  const trS = user.data.x.reduce((a, x, i) => a + (evalC(user.fit, x) - user.data.y[i]) ** 2, 0) / user.n;
+  $('tres').innerHTML = `degree ${user.d}${lam ? `, λ = ${lam}` : ''} → ${near ? `<b class="cl">near the sweet spot</b>: within 5% of the best test error` : verdict0}. Best here: degree ${user.best}.<br>
+    <span style="color:var(--dim)">averaged over x and ${user.T} runs: <span class="cb">bias² ${fmtE(R.b2)}</span> · <span class="cv">var ${fmtE(R.variance)}</span> · <span class="cn">σ² ${fmtE(R.noise)}</span><br>
+    expected test ${fmtE(R.test)} (measured ${fmtE(R.direct)}) · this set's training error ${fmtE(trS)}</span>`;
+  fanSig = ''; chartSig = ''; xoSig = '';
+}
+function rerunSoon() { clearTimeout(userTimer); userTimer = setTimeout(rerunUser, 40); }
+Object.values(UI).forEach(i => i.addEventListener('input', rerunSoon));
+['cfan', 'cone', 'cband'].forEach(id => $(id).addEventListener('change', rerunUser));
+$('bres').onclick = () => { user.ds++; rerunUser(); };
+$('bbatch').onclick = () => { user.batch++; rerunUser(); };
+$('treset').onclick = () => { UI.d.value = 5; UI.n.value = N0; UI.s.value = SIG0; UI.l.value = 0; UI.t.value = T0; user.ds = 0; user.batch = 0; user.x0 = XQ; rerunUser(); };
+function onStageClick(target, e) {   // a click on the graph (not a drag) moves x₀, in the tweak beat
+  if (!S_now || !BEATS[S_now.beat].tweak) return;
+  const p = stageXY(e); const x = (p.x - 750) / 620;
+  if (p.y > 60 && p.y < 760 && x >= -1.02 && x <= 1.02) { user.x0 = GRID[gIdx(x)]; xoSig = ''; fanSig = ''; }
+}
+
+/* ---- chart rows from a list of MC results (one per degree) ---- */
+function chartRows(Rs, label) { return { label, rows: Rs.map(R => ({ train: R.train, test: R.test, direct: R.direct, b2: R.b2, var: R.variance, noise: R.noise })) }; }
+const CHARTS = { base: chartRows(BASE, `n = ${N0}, σ = ${SIG0}, ${T0} runs`), sig5: chartRows(SIG5, `n = ${N0}, σ = 0.5, ${T0} runs`), n200: chartRows(N200, `n = 200, σ = ${SIG0}, ${T0} runs`) };
+const FANSETS = { deg: BASE, n15: [BASE[15], N50[15], N200[15]], n1: [BASE[1], N50[1], N200[1]], sig5: [BASE[5], SIG5[5]], lam: RIDGE, knn: KNN, tree: TREE };
+const FANCOL = { n15: () => COL.m15, n1: () => COL.m1, sig5: () => COL.m5, lam: () => COL.m15, knn: () => COL.knn, tree: () => COL.tree };
+
+/* =====================================================================
+   9. [TOPIC] APPLY STATE → SCREEN. The engine then applies the camera, labels and player chrome.
+   ===================================================================== */
+const el = { title: $('title'), eq: $('eq'), arith: $('arith'), table: $('table'), xo: $('xo'), recap: $('recap') };
+let fanSig = '', chartSig = '', xoSig = '';
+const fitCache = new Map();
+function fitFor(k, d, n = N0, sigma = SIG0) { const key = [k, d, n, sigma].join('|'); if (!fitCache.has(key)) { const D = makeData(k, n, sigma); fitCache.set(key, fitPoly(D.x, D.y, d)); } return fitCache.get(key); }
+// a single training set's curve: dataset ds (fractional = morph between two draws), model index fm along [1, 5, 15]
+function curveVals(ds, fm, xs) {
+  const k0 = Math.floor(ds), k1 = Math.min(k0 + 1, 999), wk = ds - k0, i0 = Math.floor(clamp(fm, 0, 2)), i1 = Math.min(i0 + 1, 2), wm = clamp(fm, 0, 2) - i0;
+  const v = (k, i) => { const c = fitFor(k, MOD[i]); return xs.map(x => evalC(c, x)); };
+  const a = v(k0, i0), b = wm > 0 ? v(k0, i1) : a, lo = a.map((q, j) => lerp(q, b[j], wm));
+  if (wk < 1e-6) return lo;
+  const a2_ = v(k1, i0), b2_ = wm > 0 ? v(k1, i1) : a2_; return lo.map((q, j) => lerp(q, lerp(a2_[j], b2_[j], wm), wk));
+}
+function dataAt(ds, n = N0, sigma = SIG0) {
+  const k0 = Math.floor(ds), wk = ds - k0, A = makeData(k0, n, sigma); if (wk < 1e-6) return A.x.map((x, i) => [x, A.y[i]]);
+  const B = makeData(k0 + 1, n, sigma); return A.x.map((x, i) => [lerp(x, B.x[i], wk), lerp(A.y[i], B.y[i], wk)]);
+}
+
+function apply(S) {
+  const beat = BEATS[S.beat], tw = !!beat.tweak;
+  setOp(el.title, S.titleOp); setOp(el.eq, S.eqOp); setOp(el.arith, S.arithOp); setOp(el.table, S.tableOp); setOp(el.xo, S.xoOp); setOp(el.recap, S.recapOp);
+  if (S.eqOp > 0.01) renderEq(S.eqKey);
+  if (S.arithOp > 0.01) renderArith(S.arithKey);
+  document.getElementById('arith').classList.toggle('low', S.arithKey !== 'groups');
+  setOp(gAxes, S.axesOp);
+  setOp(truthPath, S.truthOp); setOp(bandPath, S.bandOp * S.truthOp);
+
+  // which experiment the fan shows: a scripted set at a (fractional) position, or the viewer's run
+  const set = tw ? [user.R] : FANSETS[S.fanSet], pos = tw ? 0 : clamp(S.fanPos, 0, set.length - 1);
+  const ia = Math.floor(pos), ib = Math.min(ia + 1, set.length - 1), w = pos - ia, Ra = set[ia], Rb = set[ib];
+  const N = tw ? (user.fan ? user.T : 0) : Math.min(Math.round(S.fanN), Ra.spec.T);
+  const fanCol = tw ? degColor(user.d) : S.fanSet === 'deg' ? degColor(pos) : FANCOL[S.fanSet]();
+  const x0 = tw ? user.x0 : XQ, gi = gIdx(x0); X0_NOW = x0;
+  const fanOp = tw ? 1 : S.fanOp;
+
+  // the data points on screen: the scripted training set (morphing between draws), or the viewer's set
+  let pts;
+  if (tw) pts = user.data.x.map((x, i) => [x, user.data.y[i], user.one ? evalC(user.fit, x) : undefined]);
+  else {
+    const sp = (w < 0.5 ? Ra : Rb).spec, sig = S.fanSet === 'sig5' ? lerp(Ra.spec.sigma, Rb.spec.sigma, w) : SIG0;
+    const n = ['n15', 'n1'].includes(S.fanSet) ? sp.n : N0;
+    pts = dataAt(S.ds, n, sig);
+  }
+  // single-training-set curve (chapter 1) and its squared misses
+  if (S.mFOp > 0.01 || S.sqOp > 0.01) {
+    const vals = curveVals(S.ds, S.fm, FINE); attr(mF, { d: pathOf(FINE, vals), stroke: degColor(lerp(MOD[Math.floor(clamp(S.fm, 0, 2))], MOD[Math.min(2, Math.floor(clamp(S.fm, 0, 2)) + 1)], clamp(S.fm, 0, 2) % 1)) });
+    const fits = curveVals(S.ds, S.fm, pts.map(p => p[0])); pts.forEach((p, i) => p[2] = fits[i]);
+  }
+  setOp(mF, S.mFOp);
+  pts.forEach((p, i) => { if (p[2] === undefined) return; const y1 = PY(p[1]), y2 = PY(YC(p[2])), side = Math.abs(y1 - y2);
+    attr(sqRects[i], { x: PX(p[0]), y: Math.min(y1, y2), width: side, height: side }); });
+  sqRects.forEach((r, i) => setOp(r, i < pts.length && pts[i][2] !== undefined ? (tw ? 0 : S.sqOp) : 0));
+  PTS_NOW = pts;
+  dots.forEach((c, i) => { if (i < pts.length) { attr(c, { cx: PX(pts[i][0]), cy: PY(pts[i][1]) }); setOp(c, tw ? 1 : S.ptsOp); } else setOp(c, 0); });
+  setOp(gTest, S.testOp); setOp(gTsq, S.tsqOp);
+  MOD.forEach((d, i) => { if (S[`m${d}Op`] > 0.01) attr(mPaths[i], { d: pathOf(FINE, curveVals(S.ds, i, FINE)) }); setOp(mPaths[i], S[`m${d}Op`]); });
+  if (tw && user.one) attr(mU, { d: pathOf(FINE, FINE.map(x => evalC(user.fit, x))), stroke: degColor(user.d) });
+  setOp(mU, tw && user.one ? 1 : 0);
+
+  // the fan: N fitted curves from N independent training sets (lerped between two experiments when pos is fractional)
+  const sig = [S.fanSet, pos.toFixed(3), N, tw ? userKey + user.d + user.x0 : '', fanCol].join('|');
+  if (sig !== fanSig) {
+    fanSig = sig;
+    const alpha = Math.min(0.9, 2.3 / Math.sqrt(Math.max(N, 1)));
+    const mean = new Float64Array(G), m2 = new Float64Array(G), at0 = [];
+    for (let k = 0; k < FANMAX; k++) {
+      const p = fanPaths[k];
+      if (k >= N) { if (p.style.display !== 'none') p.style.display = 'none'; continue; }
+      const ys = new Array(G); for (let g = 0; g < G; g++) { ys[g] = lerp(Ra.preds[k * G + g], Rb.preds[k * G + g], w); mean[g] += ys[g]; m2[g] += ys[g] * ys[g]; }
+      at0.push(ys[gi]); p.style.display = ''; attr(p, { d: pathOf(GRID, ys), stroke: fanCol, 'stroke-opacity': k === N - 1 && N < 30 ? 1 : alpha });
+    }
+    const Nn = Math.max(N, 1); for (let g = 0; g < G; g++) { mean[g] /= Nn; m2[g] = Math.max(0, m2[g] / Nn - mean[g] ** 2); }
+    const top = GRID.map((x, g) => mean[g] + Math.sqrt(m2[g])), bot = GRID.map((x, g) => mean[g] - Math.sqrt(m2[g]));
+    attr(meanPath, { d: pathOf(GRID, Array.from(mean)) });
+    attr(sdBand, { d: pathOf(GRID, top) + GRID.slice().reverse().map((x, j) => `L${PX(x).toFixed(1)},${PY(YC(bot[G - 1 - j])).toFixed(1)}`).join('') + 'Z' });
+    attr(biasArea, { d: pathOf(GRID, Array.from(mean)) + GRID.slice().reverse().map(x => `L${PX(x).toFixed(1)},${PY(f(x)).toFixed(1)}`).join('') + 'Z' });
+    // histogram of the N predictions at x₀
+    const counts = new Array(HN).fill(0); at0.forEach(v => { const b = Math.floor((v + 1.7) / HB); if (b >= 0 && b < HN) counts[b]++; });
+    HIST = { counts, N }; const hs = 1000 / (tw ? user.T : T0);
+    histBars.forEach((r, b) => { attr(r, { x: PX(x0) + 6, y: PY(hy(b + 1)) + 0.6, width: counts[b] * hs, height: HB * 230 - 1.2, fill: fanCol }); r.style.display = counts[b] ? '' : 'none'; });
+    const mu = at0.length ? at0.reduce((a, b) => a + b, 0) / at0.length : 0, vv = at0.length ? at0.reduce((a, b) => a + (b - mu) ** 2, 0) / at0.length : 0;
+    XS = { mean: mu, bias: mu - f(x0), b2: (mu - f(x0)) ** 2, v: vv, sd: Math.sqrt(vv), N: at0.length, last: at0[at0.length - 1] };
+  }
+  setOp(gFan, fanOp * (N > 0 ? 1 : 0)); setOp(meanPath, tw ? (user.band ? 1 : 0) : S.meanCurveOp * (N > 1 ? 1 : 0));
+  setOp(sdBand, tw ? (user.band ? 1 : 0) : S.sdBandOp * (N > 1 ? 1 : 0)); setOp(biasArea, tw ? (user.band ? 1 : 0) : S.biasAreaOp * (N > 1 ? 1 : 0));
+
+  // x₀ marker, histogram and brackets
+  const X = PX(x0), ft = f(x0);
+  attr(x0Line, { x1: X, y1: 72, x2: X, y2: 748 }); attr(x0Txt, { x: X, y: 64 }); x0Txt.textContent = `x₀ = ${f2(x0)}`;
+  attr(truthDot, { cx: X, cy: PY(ft) }); attr(predDot, { cx: X, cy: PY(P0[0]) }); setOp(predDot, tw ? 0 : S.x0Op * S.m1Op);
+  setOp(gX0, S.x0Op); setOp(gHist, S.histOp * (N > 0 ? 1 : 0)); setOp(truthDot, S.x0Op * Math.max(S.truthOp, tw ? 1 : 0));
+  hist2Bars.forEach((r, b) => { attr(r, { x: X - 6 - HIST2[b] * 5, y: PY(hy(b + 1)) + 0.6, width: HIST2[b] * 5, height: HB * 230 - 1.2 }); r.style.display = HIST2[b] ? '' : 'none'; });
+  setOp(gHist2, S.hist2Op);
+  { const show = N > 0 && N < T0 && !tw; attr(lastDot, { cx: X, cy: PY(YC(XS.last ?? 0)), fill: fanCol }); setOp(lastDot, show ? S.histOp : 0); }
+  attr(meanTick, { x1: X - 26, y1: PY(XS.mean), x2: X + 150, y2: PY(XS.mean) }); attr(meanTxt, { x: X + 156, y: PY(XS.mean) + 6 }); meanTxt.textContent = `avg ${f3(XS.mean)}`;
+  setOp(meanTick, S.x0MeanOp * (N > 1 ? 1 : 0)); setOp(meanTxt, S.x0MeanOp * (N > 1 ? 1 : 0));
+  { const bx = X - 30; attr(biasBr, { d: `M${bx + 10},${PY(ft)} L${bx},${PY(ft)} L${bx},${PY(XS.mean)} L${bx + 10},${PY(XS.mean)}` });
+    attr(biasTxt, { x: bx - 12, y: (PY(ft) + PY(XS.mean)) / 2 + 6 }); biasTxt.textContent = `bias ${f3(XS.bias)}`;
+    setOp(biasBr, S.biasBrOp * (N > 1 ? 1 : 0)); setOp(biasTxt, S.biasBrOp * (N > 1 ? 1 : 0) * (Math.abs(XS.bias) > 0.06 ? 1 : 0.0)); }
+  { const sx = X - (S.biasBrOp > 0.5 && Math.abs(XS.bias) > 0.06 ? 160 : 30), s = Math.max(XS.sd, 0.004);
+    attr(sdBr, { d: `M${sx + 10},${PY(XS.mean + s)} L${sx},${PY(XS.mean + s)} L${sx},${PY(XS.mean - s)} L${sx + 10},${PY(XS.mean - s)}` });
+    attr(sdTxt, { x: sx - 12, y: PY(XS.mean) + 6 }); sdTxt.textContent = `sd ${f3(XS.sd)}`;
+    setOp(sdBr, S.sdBrOp * (N > 1 ? 1 : 0)); setOp(sdTxt, S.sdBrOp * (N > 1 ? 1 : 0)); }
+
+  // decomposition pieces at x₀ (for run DECK of the line)
+  { const dx = decX(), st = S.decStep, Y = PY(DEC.Y), Fh = PY(DEC.fh), Ft = PY(DEC.ft), Fb = PY(DEC.fbar);
+    attr(segTot, { x1: dx - 90, y1: Y, x2: dx - 90, y2: Fh }); setOp(segTot, clamp(st, 0, 1) * clamp(2 - st, 0.25, 1));
+    attr(segNoise, { x1: dx - 20, y1: Y, x2: dx - 20, y2: Ft }); setOp(segNoise, clamp(st - 1, 0, 1));
+    attr(segModel, { x1: dx + 10, y1: Ft, x2: dx + 10, y2: Fh }); setOp(segModel, clamp(st - 1, 0, 1) * clamp(3 - st, 0, 1));
+    attr(segBias, { x1: dx - 20, y1: Ft, x2: dx - 20, y2: Fb }); setOp(segBias, clamp(st - 2, 0, 1));
+    attr(segWand, { x1: dx + 30, y1: Fb, x2: dx + 30, y2: Fh }); setOp(segWand, clamp(st - 2, 0, 1));
+    attr(decY, { cx: dx - 20, cy: Y }); attr(decFh, { cx: X, cy: Fh });
+    [[Y, 1], [Ft, 1], [Fb, st > 2.5 ? 1 : 0], [Fh, 1]].forEach(([yy, o], i) => { attr(decGuides[i], { x1: dx - 100, y1: yy, x2: X, y2: yy }); setOp(decGuides[i], o * clamp(st, 0, 1)); });
+    [[dx - 52, Y + 7], [X + 16, Fh + 7], [X + 16, Ft - 8], [X + 160, Fb - 8]].forEach(([x, y], i) => attr(decLab[i], { x, y }));
+    decLab[2].setAttribute('fill', COL.truth); decLab[1].setAttribute('fill', COL.m1);
+    setOp(gDec, S.decOp); setOp(decLab[3], st > 2.5 ? 1 : 0); }
+  setOp(gBars, S.decBarsOp);
+
+  // bridge
+  setOp(gBridge, S.bridgeOp); sqBrEls.forEach(g => setOp(g, S.sqBrOp)); devBrEls.forEach(g => setOp(g, 1 - S.sqBrOp));
+
+  // chart: two rows sets mixed in log space, revealed degree by degree
+  const below = portrait ? 1 : S.chartBelow;
+  gChart.setAttribute('transform', `translate(${lerp(0, -1630, below)} ${lerp(0, 780, below)})`);
+  const cA = tw ? user.chart : CHARTS[S.chartA], cB = tw ? user.chart : CHARTS[S.chartB], cm = tw ? 0 : S.chartMix;
+  const csig = [S.chartA, S.chartB, cm.toFixed(3), tw ? userKey : ''].join('|');
+  if (csig !== chartSig && cA && cB) {
+    chartSig = csig;
+    const lg = (a, b) => 10 ** lerp(Math.log10(Math.max(a, 1e-12)), Math.log10(Math.max(b, 1e-12)), cm);
+    const rows = cA.rows.map((r, d) => { const o = {}; for (const k in r) o[k] = lg(r[k], cB.rows[d][k]); return o; });
+    CHART_NOW = { label: cm > 0.5 ? cB.label : cA.label, rows };
+    const line = k => rows.map((r, d) => `${d ? 'L' : 'M'}${CXd(d).toFixed(1)},${CYl(r[k]).toFixed(1)}`).join('');
+    chLine.train.setAttribute('d', line('train')); chLine.test.setAttribute('d', line('test')); chLine.b2.setAttribute('d', line('b2'));
+    chLine.var.setAttribute('d', line('var')); chLine.noise.setAttribute('d', line('noise'));
+    gapPath.setAttribute('d', line('test') + rows.map((r, d) => `L${CXd(d).toFixed(1)},${CYl(r.train).toFixed(1)}`).reverse().join('') + 'Z');
+    rows.forEach((r, d) => attr(directDots[d], { cx: CXd(d), cy: CYl(r.direct) }));
+    rows.forEach((r, d) => { const tot = r.b2 + r.var + r.noise, H = CH.sBot - CH.sTop; let y = CH.sBot;
+      [r.b2, r.var, r.noise].forEach((v, j) => { const h = H * v / tot; attr(shareRects[d][j], { x: CXd(d) - 26, y: y - h, height: Math.max(0, h) }); y -= h; }); });
+    const best = rows.reduce((b, r, d) => r.test < rows[b].test ? d : b, 0);
+    attr(bestLine, { x1: CXd(best), y1: CYl(rows[best].test) + 10, x2: CXd(best), y2: CH.bot + 10 });
+    attr(bestTxt, { x: CXd(best), y: CYl(rows[best].test) + 34 }); bestTxt.textContent = `best: ${best}`;
+  }
+  attr(chClipR, { width: (clamp(S.chartN, 0, 16) / 16) * (CH.x1 - CH.x0 - 70) + (tw ? 9999 : 40) });
+  setOp(gChart, S.chartOp); setOp(gShare, S.shareOp); setOp(shareLab, S.shareOp);
+  setOp(bestLine, S.chartN >= 15.9 || tw ? 1 : 0); setOp(bestTxt, S.chartN >= 15.9 || tw ? 1 : 0);
+  { const a = S.hi15 > 0.01 ? 15 : 1, b = S.hi15 > 0.01 ? 15 : 2;
+    attr(hiRect, { x: CXd(a) - 36, y: CH.top - 18, width: CXd(b) - CXd(a) + 72, height: CH.sBot - CH.top + 22 }); setOp(hiRect, Math.max(S.hiDeg, S.hi15)); }
+
+  // x₀ readout (tweak beat)
+  if (S.xoOp > 0.01) {
+    const xsig = [fanSig, tw].join('|');
+    if (xsig !== xoSig) { xoSig = xsig;
+      const R = tw ? user.R : Ra, q = at(R, gi), o = tw ? user.R : Ra;
+      $('xoh').textContent = `At x₀ = ${f2(x0)} · ${R.spec.T} runs`;
+      $('xobody').innerHTML = `<div class="r"><span class="ct">truth f(x₀)</span><b>${f3(q.ft)}</b></div>
+        <div class="r"><span>average prediction</span><b>${f3(q.mean)}</b></div>
+        <div class="r"><span class="cb">bias</span><b>${f3(q.bias)}</b></div>
+        <div class="r"><span class="cb">bias²</span><b>${fmtE(q.b2)}</b></div>
+        <div class="r"><span class="cv">variance</span><b>${fmtE(q.v)}</b></div>
+        <div class="r"><span class="cn">noise σ²</span><b>${fmtE(q.noise)}</b></div>
+        <div class="r"><span class="cl">sum = expected error</span><b>${fmtE(q.total)}</b></div>
+        <div class="r"><span>measured on fresh Y</span><b>${fmtE(q.direct)}</b></div><hr>
+        <div class="r"><span>over all x: <span class="cb">bias²</span></span><b>${fmtE(o.b2)}</b></div>
+        <div class="r"><span class="cv">variance</span><b>${fmtE(o.variance)}</b></div>
+        <div class="r"><span class="cl">expected test error</span><b>${fmtE(o.test)}</b></div>
+        <div class="r"><span>training error (avg)</span><b>${fmtE(o.train)}</b></div>
+        <div class="note">Monte Carlo estimates: more runs → steadier numbers. "Measured" differs from the sum by sampling noise only.</div>`; }
+  }
+}
+// portrait phones: the chart sits under the graph, and one fixed camera shows both
+function scriptedCam(S) { return portrait ? { cx: 750, cy: 420 + 40 * S.chartOp, z: 1 } : { ...S.cam }; }
+const TEST = { BASE, QS, TR0, TE0, P0, GA, GB, DEC, DECK, N50, N200, SIG5, RIDGE, KNN, TREE, TREE1, B15_2000, BEST, user, rerunUser, LAMS, runMC, at };
+
+/* =====================================================================
+   10. [ENGINE] FRAME LOOP. Keep last.
+   ===================================================================== */
+/* @engine:loop */
+/* ml-explainer engine: FRAME LOOP + test hook. Must be the last block of the main script.
+   Needs from the topic: apply(S). Optional: scriptedCam(S) → camera to use instead of S.cam (e.g. a portrait layout),
+   TEST = { ... } extra data exposed on window.__gd for probe checks.
+   Edit here, then run scripts/sync-engine.mjs. */
+addEventListener('resize', stageResize); stageResize();
+let prevNow = performance.now();
+function frame(now) {
+  const dt = Math.min(0.1, (now - prevNow) / 1000); prevNow = now;
+  if (playing) {
+    const i = beatAt(t), b = BEATS[i], pauseAt = starts[i] + b.T;
+    const nt = t + dt * speed;
+    // the video waits at pause-and-predict and tweak beats
+    if (((b.predict && !answered.has(i)) || b.tweak) && t < pauseAt && nt >= pauseAt) { t = pauseAt; setPlaying(false); holdVoice = true; }
+    else t = nt;
+    if (t >= TOTAL - 0.01) { t = TOTAL - 0.01; setPlaying(false); }
+  }
+  const S = stateAt(t); S_now = S;
+  if (S.beat !== lastBeat) { onBeatChange(S.beat); lastBeat = S.beat; }
+  apply(S);
+  applyCam(typeof scriptedCam === 'function' ? scriptedCam(S) : { ...S.cam });
+  updateLabels(S);
+  applyChrome(S);
+  voiceTick(S);
+  stageRender();
+  requestAnimationFrame(frame);
+}
+window.__gd = { stateAt, BEATS, CHAPTERS, DEFAULTS, CODE, starts, TOTAL, answered, seek: v => seek(v), gotoBeat,
+  get t() { return t; }, setPlaying, VOICE, get voice() { return { on: voiceOn, paused: audio.paused, time: audio.currentTime, beat: audioBeat, hold: holdVoice }; }, setVoice, ...(typeof TEST !== 'undefined' ? TEST : {}) };
+requestAnimationFrame(frame);
+if (!REDUCED) setPlaying(true);   // with reduced motion the viewer starts it
+/* @end:loop */
+rerunUser();
+</script>
+<script>
+addEventListener('error', e => { const el = document.getElementById('err'); el.style.display = 'block'; el.textContent = 'Error: ' + e.message; });
+</script>
+</body>
+</html>
