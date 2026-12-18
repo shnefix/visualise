@@ -8,21 +8,24 @@
 main{max-width:980px;margin:0 auto} h1{font-size:clamp(28px,4vw,40px);margin:0 0 4px;letter-spacing:-.02em} .sub{color:var(--dim);margin:0 0 36px}
 h2{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--dim);margin:32px 0 12px;font-weight:600}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
-.card{display:block;padding:16px 18px;border:1px solid var(--line);border-radius:12px;background:rgba(255,255,255,.03);color:inherit;text-decoration:none}
-.card:hover{border-color:var(--grad)} .card h3{margin:4px 0;font-size:18px} .card p{margin:0;color:var(--dim);font-size:14px}
+.card{display:block;padding:16px 18px;border:1px solid var(--line);border-radius:12px;background:rgba(255,255,255,.03)}
+.card:hover{border-color:var(--grad)} .card a{color:inherit;text-decoration:none} .main{display:block} .card h3{margin:4px 0;font-size:18px} .card p{margin:0;color:var(--dim);font-size:14px}
+.extra{margin-top:10px!important;font-size:13px!important} .extra a{color:var(--grad)} .extra a:hover{text-decoration:underline}
 .ep{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--grad)}
 </style></head><body><main>
-<h1>Explainers</h1><p class="sub">6 animated explainers. Open one in a browser with WebGL for the 3D ones.</p>
-<section><h2>PFE: RAG over statistical yearbooks</h2><div class="grid"><a class="card" href="pfe-rag-pipeline.html"><span class="ep">Episode 1</span>
-  <h3>From yearbooks to answers</h3><p>How one figure travels through a RAG over five years of official statistics</p></a>
-<a class="card" href="pfe-search-labels-finetune.html"><span class="ep">Episode 2</span>
-  <h3>Find, match, teach</h3><p>Hybrid search, harmonised labels and fine-tuning, on the same five yearbooks</p></a></div></section>
-<section><h2>Standalone</h2><div class="grid"><a class="card" href="v2/gradient-descent.html"><span class="ep">3D</span>
-  <h3>Gradient descent</h3><p>How a model finds the bottom of a loss surface it can never see</p></a>
-<a class="card" href="attention.html"><span class="ep">3D</span>
-  <h3>Attention</h3><p>How a word borrows meaning from the words around it</p></a>
-<a class="card" href="cnn.html"><span class="ep">2D</span>
-  <h3>Convolution</h3><p>How one 3×3 grid of weights finds a pattern anywhere in an image</p></a>
-<a class="card" href="rag.html"><span class="ep">3D</span>
-  <h3>Retrieval-augmented generation</h3><p>How a model finds the two sentences it needs by what they mean</p></a></div></section>
+<h1>Explainers</h1><p class="sub">7 animated explainers. Open one in a browser with WebGL for the 3D ones.</p>
+<section><h2>PFE: RAG over statistical yearbooks</h2><div class="grid"><div class="card"><a class="main" href="pfe-rag-pipeline.html"><span class="ep">Episode 1</span>
+  <h3>From yearbooks to answers</h3><p>How one figure travels through a RAG over five years of official statistics</p></a></div>
+<div class="card"><a class="main" href="pfe-search-labels-finetune.html"><span class="ep">Episode 2</span>
+  <h3>Find, match, teach</h3><p>Hybrid search, harmonised labels and fine-tuning, on the same five yearbooks</p></a></div></div></section>
+<section><h2>Standalone</h2><div class="grid"><div class="card"><a class="main" href="v2/gradient-descent.html"><span class="ep">3D</span>
+  <h3>Gradient descent</h3><p>How a model finds the bottom of a loss surface it can never see</p></a><p class="extra"><a href="v2/gradient-descent.study.md">Study notes</a> · <a href="v2/gradient-descent.lab.py">Lab</a> · <a href="v2/gradient-descent.anki.txt">Anki cards</a></p></div>
+<div class="card"><a class="main" href="attention.html"><span class="ep">3D</span>
+  <h3>Attention</h3><p>How a word borrows meaning from the words around it</p></a></div>
+<div class="card"><a class="main" href="backprop.html"><span class="ep">3D</span>
+  <h3>Backpropagation</h3><p>How one backward pass finds the slope of every weight at once</p></a><p class="extra"><a href="backprop.study.md">Study notes</a> · <a href="backprop.lab.py">Lab</a> · <a href="backprop.anki.txt">Anki cards</a></p></div>
+<div class="card"><a class="main" href="cnn.html"><span class="ep">2D</span>
+  <h3>Convolution</h3><p>How one 3×3 grid of weights finds a pattern anywhere in an image</p></a></div>
+<div class="card"><a class="main" href="rag.html"><span class="ep">3D</span>
+  <h3>Retrieval-augmented generation</h3><p>How a model finds the two sentences it needs by what they mean</p></a></div></div></section>
 </main></body></html>

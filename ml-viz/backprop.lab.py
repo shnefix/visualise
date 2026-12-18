@@ -1,4 +1,4 @@
-"""Backpropagation: the lab for the "Help me understand backpropagation" walkthrough.
+"""Backpropagation: the lab for backprop.html (the "Help me understand backpropagation" walkthrough).
 
 Run:  python3 backprop.lab.py
 Part 1 (NumPy): forward pass, the chain-rule bridge, the backward pass node by node, the vectorised form with shapes,

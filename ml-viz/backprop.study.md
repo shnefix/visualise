@@ -1,6 +1,6 @@
 # Backpropagation: study notes
 
-**Player:** `backprop.html` (planned; see `README.md`) · **Lab:** `python3 backprop.lab.py` · **Cards:** import `backprop.anki.txt` into Anki (File → Import)
+**Player:** [`backprop.html`](backprop.html) · **Lab:** `python3 backprop.lab.py` · **Cards:** import `backprop.anki.txt` into Anki (File → Import)
 
 ## Core idea
 

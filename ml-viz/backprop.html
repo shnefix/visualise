@@ -1,0 +1,1323 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Backpropagation</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+<script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
+<style>
+/* @engine:core */
+/* ml-explainer engine CSS: player chrome shared by every explainer. Edit here, then run scripts/sync-engine.mjs. */
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);
+  font:15px/1.45 Inter,system-ui,sans-serif;overflow:hidden;-webkit-font-smoothing:antialiased}
+#app{position:fixed;inset:0}
+svg text{font-family:Inter,sans-serif}
+svg .mono{font-family:"JetBrains Mono",monospace}
+
+/* stage-anchored HTML labels (also the morph into the equation) */
+#labels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.lab{position:absolute;left:0;top:0;white-space:nowrap;font-size:12px;color:var(--dim);
+  transform:translate(-50%,-50%);will-change:transform,opacity;text-shadow:0 1px 3px #000}
+.lab.big{font-size:19px;font-weight:600}
+.lab.tag{background:rgba(11,13,16,.75);border:1px solid var(--line);padding:3px 8px;border-radius:6px;color:var(--fg)}
+.lab .katex{font-size:1.15em}
+.lab small{display:block;text-align:center;font-size:11px;opacity:.9}
+
+/* panels and cards */
+.panel,.card{position:absolute;background:var(--panel);border:1px solid var(--line);border-radius:12px;
+  backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.card{top:16px;left:16px;max-width:min(470px,calc(100vw - 32px));padding:14px 18px;pointer-events:auto}
+.card h4{margin:0 0 6px;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--dim);font-weight:600}
+.card .row{margin:5px 0}
+#recap{left:50%;top:44%;transform:translate(-50%,-50%);max-width:min(620px,calc(100vw - 32px));padding:22px 26px}
+#recap ol{margin:0;padding-left:22px} #recap li{margin:8px 0;font-size:17px}
+#title{position:absolute;left:50%;top:42%;transform:translate(-50%,-50%);text-align:center;pointer-events:none;width:calc(100% - 32px)}
+#title h1{font-size:clamp(30px,5vw,54px);margin:0;font-weight:700;letter-spacing:-.02em}
+#title p{color:var(--dim);font-size:clamp(15px,2vw,19px);margin:10px 0 0}
+
+/* predict + tweak */
+#predict{width:100%;max-width:min(540px,calc(100vw - 32px))}
+#predict .q{font-weight:600;margin-bottom:10px}
+.opts{display:flex;flex-direction:column;gap:8px}
+button{font:inherit;color:inherit}
+.opt{background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:8px;padding:9px 12px;text-align:left;cursor:pointer}
+.opt:hover:not(:disabled){border-color:var(--grad)}
+.opt.right{border-color:#83C167;background:rgba(131,193,103,.12)}
+.opt.wrong{border-color:var(--loss);background:rgba(252,98,85,.10)}
+.opt:disabled{cursor:default}
+.fb{margin-top:10px;color:var(--dim);min-height:1em}
+.btn{background:rgba(255,255,255,.07);border:1px solid var(--line);border-radius:8px;padding:7px 12px;cursor:pointer}
+.btn:hover{background:rgba(255,255,255,.13)}
+.btn.primary{border-color:var(--grad);color:var(--grad)}
+#tweak{width:340px}
+#tweak label{display:flex;justify-content:space-between;font-size:13px;color:var(--dim)}
+#tweak input[type=range]{width:100%;accent-color:var(--step)}
+#tweak .res{font-size:13px;margin:8px 0 10px;min-height:2.8em}
+#tweak .row{display:flex;gap:8px}
+
+/* caption */
+#caption{position:absolute;left:50%;bottom:78px;transform:translateX(-50%);width:min(880px,calc(100% - 32px));
+  text-align:center;pointer-events:none}
+#chapname{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--dim);margin-bottom:4px}
+#captext{display:inline-block;font-size:clamp(15px,1.7vw,19px);line-height:1.5;background:rgba(11,13,16,.75);
+  padding:8px 16px;border-radius:10px;transition:opacity .35s}
+#captext.fade{opacity:0}
+#captext:empty{display:none}
+body.nocap #caption{opacity:0}
+#voicestart{position:absolute;left:50%;top:58%;transform:translate(-50%,-50%);font-size:17px;padding:12px 22px;display:none;z-index:5;background:var(--panel)}
+#voicestart.show{display:block}   /* transcript hidden: the chapter map still names the chapter */
+
+/* control bar + chapter map */
+#bar{position:absolute;left:0;right:0;bottom:0;height:66px;display:flex;align-items:center;gap:10px;padding:0 16px;
+  background:linear-gradient(transparent,rgba(0,0,0,.75))}
+.ib{width:36px;height:36px;border-radius:50%;border:1px solid var(--line);background:rgba(255,255,255,.06);
+  display:grid;place-items:center;cursor:pointer;flex:none}
+.ib:hover{background:rgba(255,255,255,.14)}
+.ib svg{width:16px;height:16px;fill:currentColor}
+.ib.on{color:var(--grad);border-color:var(--grad)}
+#track{flex:1;position:relative;height:44px;cursor:pointer;min-width:80px}
+#segs{position:absolute;left:0;right:0;bottom:12px;height:6px;display:flex;gap:4px}
+.seg{position:relative;height:100%;background:rgba(255,255,255,.14);border-radius:3px}
+.seg i{position:absolute;inset:0;width:0;background:var(--fg);border-radius:3px}
+.seg .tick{position:absolute;top:0;bottom:0;width:1px;background:rgba(0,0,0,.6)}
+.seg span{position:absolute;bottom:12px;left:0;font-size:11px;color:var(--dim);white-space:nowrap;pointer-events:none;
+  overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.seg.cur span{color:var(--fg)}
+#time{font:12px "JetBrains Mono",monospace;color:var(--dim);flex:none;min-width:84px;text-align:right}
+#speed{background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:8px;color:var(--fg);padding:5px;font:12px Inter;flex:none}
+
+/* series: next-episode button on the last beat */
+#nextep{position:absolute;right:16px;bottom:84px;z-index:4;text-decoration:none;color:var(--grad);display:none}
+#nextep.show{display:inline-block}
+
+/* code panel */
+#code{position:absolute;top:16px;right:16px;bottom:84px;width:min(460px,calc(100vw - 32px));z-index:5;
+  background:rgba(10,12,16,.95);border:1px solid var(--line);border-radius:12px;padding:16px;
+  transform:translateX(calc(100% + 24px));transition:transform .35s ease;overflow:auto}
+#code.open{transform:none}
+#code h4{margin:0 0 4px;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--dim)}
+#code p{color:var(--dim);font-size:13px;margin:0 0 10px}
+#code pre{margin:0;font:13px/1.6 "JetBrains Mono",monospace;white-space:pre;color:#d7dae0}
+#code .cm{color:#6b7480} #code .kw{color:#c792ea} #code .nu{color:#f78c6c}
+
+#tooltip{position:fixed;pointer-events:none;background:rgba(10,12,16,.95);border:1px solid var(--line);border-radius:8px;
+  padding:7px 10px;font:12px/1.5 "JetBrains Mono",monospace;opacity:0;transition:opacity .12s;z-index:10;white-space:nowrap}
+#hint{position:absolute;left:16px;bottom:74px;font-size:12px;color:var(--dim);pointer-events:none;transition:opacity .4s}
+#err{position:absolute;inset:auto 16px 90px 16px;color:var(--loss);font:13px monospace;display:none}
+.hidden{visibility:hidden}
+
+@media (max-width:760px){
+  .card{max-width:calc(100vw - 20px);left:10px;top:10px;padding:10px 12px;font-size:13px}
+  .seg span{display:none}
+  #time{display:none} #speed{display:none}
+  #caption{bottom:70px}
+  #tweak{width:calc(100vw - 20px)}
+  #bar{gap:6px;padding:0 10px}
+  #hint{display:none}
+  #recap{padding:14px 16px} #recap li{font-size:14px;margin:5px 0}
+}
+@media (prefers-reduced-motion:reduce){
+  #captext,#code,#tooltip,#hint{transition:none}
+}
+/* @end:core */
+/* ---------- [TOPIC] CSS: colour tokens, stage, this topic's panels and card positions ---------- */
+:root{
+  --bg:#0b0d10; --fg:#e6e8eb; --dim:#8b95a3; --faint:#454d58;
+  --panel:rgba(15,18,23,.88); --line:rgba(255,255,255,.09);
+  /* one meaning per colour: weights, forward values, loss, gradient > 0, gradient < 0, the step, local slopes */
+  --w:#58C4DD; --b:#83C167; --loss:#FC6255; --grad:#F4D345; --neg:#c792ea; --step:#FF9F43; --slope:#5CD0B3;
+}
+#gl{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none}
+.cw{color:var(--w)} .ca{color:var(--b)} .cl{color:var(--loss)} .cg{color:var(--grad)} .cn{color:var(--neg)} .cs{color:var(--step)} .ct{color:var(--slope)}
+b.cw,b.ca,b.cl,b.cg,b.cn,b.cs,b.ct{font-weight:600}
+#side{position:absolute;top:16px;right:16px;width:292px;pointer-events:none}
+#side .panel{position:relative;pointer-events:auto}
+.ptitle{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--dim);padding:10px 12px 0}
+#ltab{width:100%;border-collapse:collapse;font:12.5px/1.25 "JetBrains Mono",monospace;margin:6px 0 2px}
+#ltab td{padding:2px 5px;white-space:nowrap}
+#ltab td.nm{padding-left:12px;font-family:Inter,sans-serif}
+#ltab td.v{color:var(--w);text-align:right}
+#ltab td.g{width:100%}
+#ltab tr.cur td{background:rgba(255,159,67,.14)}
+#ltab td.g span{display:inline-block;vertical-align:middle;height:8px;border-radius:2px;margin-right:6px}
+#ltab td.a{color:var(--step);text-align:right;padding-right:12px}
+#lfoot{font-size:12px;color:var(--dim);padding:2px 12px 10px}
+.card{max-width:min(450px,calc(100vw - 340px))}
+#eq .katex-display{margin:.3em 0}
+#eq .katex{font-size:1.32em}
+#chainc .katex,#meet .katex,#outer .katex{font-size:1.06em}
+.card .note{color:var(--dim);font-size:13px;margin-top:6px}
+#naive table{border-collapse:collapse;font-size:14px}
+#naive td{padding:4px 10px 4px 0} #naive td.n{font-family:"JetBrains Mono",monospace;text-align:right}
+#predict{left:50%;top:auto;bottom:178px;transform:translateX(-50%)}
+#tweak{top:auto;bottom:178px;width:350px}
+.acts{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 2px}
+.acts .btn{padding:5px 9px;font-size:12px}
+.acts .btn.on{border-color:var(--grad);color:var(--grad)}
+@media (max-width:760px){
+  #side{width:178px;top:10px;right:10px}
+  #ltab{font-size:10px} #ltab td{padding:1px 3px} #ltab td.nm{padding-left:8px} #ltab td.a{padding-right:8px}
+  #side .ptitle{font-size:9px;padding:8px 8px 0} #lfoot{font-size:10px;padding:2px 8px 8px}
+  .card{max-width:calc(100vw - 20px)}
+  #eq .katex{font-size:1.05em}
+  #chainc .katex,#meet .katex,#outer .katex{font-size:.86em}
+  #predict,#tweak{top:10px;bottom:auto;left:10px;transform:none;z-index:3}   /* phones: the caption needs the bottom */
+  .lab{font-size:10px} .lab.tag{padding:2px 5px}
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <canvas id="gl" tabindex="0" aria-label="3D view of a small neural network. Drag to orbit, scroll or pinch to zoom."></canvas>
+  <div id="labels"></div>
+
+  <div id="title"><h1>Backpropagation</h1><p>How one backward pass finds the slope of every weight at once</p></div>
+
+  <div id="side">
+    <div id="ledger" class="panel">
+      <div class="ptitle">9 parameters · value · slope ∂L/∂θ</div>
+      <table id="ltab"></table>
+      <div id="lfoot"></div>
+    </div>
+  </div>
+
+  <div id="naive" class="card"><h4>Cost of nudging every parameter (2 passes each)</h4>
+    <table>
+      <tr><td>9 parameters (this net)</td><td class="n">18 passes</td></tr>
+      <tr><td>1 million (a small net)</td><td class="n">2,000,000 passes</td></tr>
+      <tr><td>175 billion (GPT-3)</td><td class="n cl">350 billion passes</td></tr>
+    </table>
+    <div class="note">…for every single training step.</div>
+  </div>
+  <div id="chainc" class="card"><h4>The chain rule on one path</h4><div id="chainbody"></div></div>
+  <div id="meet" class="card"><h4>Paths that meet add up</h4><div id="meetbody"></div></div>
+  <div id="eq" class="card"><h4>The backprop rule, for any layer l</h4><div id="eqbody"></div></div>
+  <div id="outer" class="card"><h4>A whole layer's weight slopes at once</h4><div id="outerbody"></div></div>
+  <div id="recap" class="card">
+    <h4>Recap</h4>
+    <ol>
+      <li>Slopes <b class="ct">multiply</b> along a path: each link contributes its local slope. That's the chain rule.</li>
+      <li>Where paths meet, their contributions <b class="cg">add</b>. Summed over a whole layer, that is <b class="cw">W</b>ᵀδ.</li>
+      <li>Go <b class="cg">backward once</b>, computing each δ a single time and reusing it: every parameter's slope for a small constant times the cost of the forward pass.</li>
+    </ol>
+  </div>
+
+  <div id="tweak" class="card">
+    <h4>Your turn</h4>
+    <label><span>depth: number of layers</span><b id="dv" class="cg">10</b></label>
+    <input id="depth" type="range" min="1" max="10" step="1" value="10" aria-label="depth">
+    <div class="acts" role="group" aria-label="activation">
+      <button class="btn act on" data-a="sig">sigmoid</button><button class="btn act" data-a="relu">ReLU, input +0.5</button><button class="btn act" data-a="dead">ReLU, input −0.5</button>
+    </div>
+    <div class="res" id="tres"></div>
+    <div class="row"><button class="btn" id="trun">↻ Replay</button><button class="btn primary" id="tnext">Continue ▸</button></div>
+  </div>
+
+  <div id="hint">drag to orbit · scroll / pinch to zoom · hover a node or edge for its numbers</div>
+<!-- @engine:chrome -->
+  <!-- ml-explainer engine HTML: caption, code panel, control bar. Edit here, then run scripts/sync-engine.mjs. -->
+  <div id="predict" class="card"></div>
+  <aside id="code" aria-label="Code for this scene"><h4>The code for this scene</h4><p id="codenote"></p><pre id="codepre"></pre></aside>
+  <div id="caption" aria-live="polite"><div id="chapname"></div><div id="captext"></div></div>
+  <a id="nextep" class="btn primary" href="#">Next episode ▸</a>
+  <div id="err"></div>
+  <button id="voicestart" class="btn primary">▶ Play with narration</button>
+  <div id="bar">
+    <button class="ib" id="prev" title="Previous beat (←)" aria-label="Previous beat"><svg viewBox="0 0 16 16"><path d="M3 2h2v12H3zM14 2v12L6 8z"/></svg></button>
+    <button class="ib" id="play" title="Play / pause (space)" aria-label="Play"><svg viewBox="0 0 16 16" id="playicon"><path d="M4 2l10 6-10 6z"/></svg></button>
+    <button class="ib" id="next" title="Next beat (→)" aria-label="Next beat"><svg viewBox="0 0 16 16"><path d="M11 2h2v12h-2zM2 2v12l8-6z"/></svg></button>
+    <div id="track" role="slider" aria-label="Timeline" tabindex="0"><div id="segs"></div></div>
+    <div id="time">0:00 / 0:00</div>
+    <select id="speed" aria-label="Playback speed"><option value="0.75">0.75×</option><option value="1" selected>1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="2">2×</option></select>
+    <button class="ib" id="voicebtn" title="Turn on narration (V)" aria-label="Narration" aria-pressed="false"><svg viewBox="0 0 16 16" id="voiceicon"></svg></button>
+    <button class="ib on" id="capbtn" title="Hide transcript (T)" aria-label="Transcript" aria-pressed="true"><svg viewBox="0 0 16 16"><path d="M2 3h12a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H2a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zm.5 1.5v7h11v-7zM7 6.6l-.9.6A1.2 1.2 0 0 0 5 6.6a1.4 1.4 0 0 0 0 2.8 1.2 1.2 0 0 0 1.1-.6l.9.6A2.3 2.3 0 0 1 5 10.5a2.5 2.5 0 0 1 0-5 2.3 2.3 0 0 1 2 1.1zm5 0l-.9.6a1.2 1.2 0 0 0-1.1-.6 1.4 1.4 0 0 0 0 2.8 1.2 1.2 0 0 0 1.1-.6l.9.6a2.3 2.3 0 0 1-2 1.1 2.5 2.5 0 0 1 0-5 2.3 2.3 0 0 1 2 1.1z"/></svg></button>
+    <button class="ib" id="codebtn" title="Show code (C)" aria-label="Show code"><svg viewBox="0 0 16 16"><path d="M5.5 3.5L1 8l4.5 4.5 1.1-1.1L2.2 8l3.4-3.4zM10.5 3.5L9.4 4.6 12.8 8l-3.4 3.4 1.1 1.1L15 8z"/></svg></button>
+    <button class="ib" id="viewbtn" title="Reset view to the script (R)" aria-label="Reset view"><svg viewBox="0 0 16 16"><path d="M8 2a6 6 0 1 0 6 6h-2a4 4 0 1 1-1.2-2.8L8.5 7.5H14V2l-1.8 1.8A6 6 0 0 0 8 2z"/></svg></button>
+  </div>
+  <div id="tooltip"></div>
+<!-- @end:chrome -->
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+/* =====================================================================
+   1. [TOPIC] THE RUNNING EXAMPLE: one input through a 2-2-1 network (sigmoid hidden layer, linear output),
+      loss L = ½(ŷ − y)². Every number on screen is computed here; backprop.lab.py prints the same ones (CHECK lines).
+   ===================================================================== */
+const sig = z => 1 / (1 + Math.exp(-z));
+const X = [1.0, 0.5], Y = 1.0;
+const W1 = [[0.6, -0.4], [0.3, 0.8]], B1 = [0.1, -0.1];     // W1[j][k]: input k → hidden neuron j
+const W2 = [0.9, -0.5], B2 = 0.2, LR = 0.2;
+function forward(W1, B1, W2, B2) {
+  const z1 = [0, 1].map(j => W1[j][0] * X[0] + W1[j][1] * X[1] + B1[j]);
+  const h = z1.map(sig), yhat = W2[0] * h[0] + W2[1] * h[1] + B2;
+  return { z1, h, yhat, L: 0.5 * (yhat - Y) ** 2 };
+}
+const F = forward(W1, B1, W2, B2);
+// the backward pass, node by node (what chapter 3 animates)
+const D2 = F.yhat - Y;                                       // δ₂ = ∂L/∂ŷ
+const GW2 = F.h.map(v => D2 * v), GB2 = D2;                 // ∂L/∂w2_j = δ₂·h_j
+const GH = W2.map(w => D2 * w);                              // ∂L/∂h_j = δ₂·w2_j
+const DSIG = F.h.map(v => v * (1 - v));                      // σ′(z) = h(1 − h)
+const D1 = GH.map((g, j) => g * DSIG[j]);                    // δ₁_j = ∂L/∂z1_j
+const GW1 = [0, 1].map(j => [0, 1].map(k => D1[j] * X[k]));  // outer(δ₁, x)
+const GB1 = D1;
+// the bridge: nudge W1₀₀ by 0.01 and follow the nudge link by link
+const NUDGE = 0.01;
+const Fn = forward([[W1[0][0] + NUDGE, W1[0][1]], W1[1]], B1, W2, B2);
+const DZ = Fn.z1[0] - F.z1[0], DH = Fn.h[0] - F.h[0], DYH = Fn.yhat - F.yhat, DL = Fn.L - F.L;
+const LOCAL = [X[0], DSIG[0], W2[0], D2];                    // ∂z/∂w, ∂h/∂z, ∂ŷ/∂h, ∂L/∂ŷ
+const CHAIN = LOCAL.reduce((a, b) => a * b, 1);              // the chain rule: equals GW1[0][0]
+// where paths meet: x₀ reaches L through h₀ and through h₁
+const VIA = [D1[0] * W1[0][0], D1[1] * W1[1][0]], GX0 = VIA[0] + VIA[1];
+// one gradient-descent step with every slope
+const W1n = W1.map((r, j) => r.map((w, k) => w - LR * GW1[j][k])), B1n = B1.map((b, j) => b - LR * GB1[j]);
+const W2n = W2.map((w, j) => w - LR * GW2[j]), B2n = B2 - LR * GB2;
+const L_AFTER = forward(W1n, B1n, W2n, B2n).L;
+// depth: a 1-unit-wide chain of n layers, every weight 1, input a0. Returns each layer's local slope.
+function chainSlopes(n, act, a0 = 0.5) {
+  let a = a0; const s = [];
+  for (let i = 0; i < n; i++) { const z = a;
+    if (act === 'sig') { a = sig(z); s.push(a * (1 - a)); } else { a = Math.max(z, 0); s.push(z > 0 ? 1 : 0); } }
+  return s;
+}
+const prod = s => s.reduce((a, b) => a * b, 1);
+const CH = { 1: prod(chainSlopes(1, 'sig')), 5: prod(chainSlopes(5, 'sig')), 10: prod(chainSlopes(10, 'sig')) };
+const CH_RELU = prod(chainSlopes(10, 'relu')), CH_DEAD = prod(chainSlopes(10, 'relu', -0.5));
+
+const fmt = (v, d = 3) => (v < 0 ? '−' : '') + Math.abs(v).toFixed(d);
+const fmtS = (v, d = 3) => (v < 0 ? '−' : '+') + Math.abs(v).toFixed(d);
+const f1 = v => fmt(v, 1);
+const fmtG = g => g === 0 ? '0.0' : g >= 0.01 ? g.toFixed(3) : g.toFixed(9).replace(/0+$/, '');
+const SUB = ['₀', '₁'];
+const cls = g => g < 0 ? 'cn' : 'cg';                        // gradient sign → colour class
+// the 9 parameters, in the ledger's order (the naive chapter nudges them in this order too)
+const PARAMS = [
+  ...[0, 1].flatMap(j => [0, 1].map(k => ({ id: `W1_${j}${k}`, nm: `W1${SUB[j]}${SUB[k]}`, v: W1[j][k], g: GW1[j][k], n: W1n[j][k] }))),
+  ...[0, 1].map(j => ({ id: `b1_${j}`, nm: `b1${SUB[j]}`, v: B1[j], g: GB1[j], n: B1n[j] })),
+  ...[0, 1].map(j => ({ id: `w2_${j}`, nm: `w2${SUB[j]}`, v: W2[j], g: GW2[j], n: W2n[j] })),
+  { id: 'b2', nm: 'b2', v: B2, g: GB2, n: B2n },
+];
+
+/* =====================================================================
+   2. [TOPIC] THE SCRIPT: beats, grouped into chapters. Each beat declares the END
+      state of the scene; the player interpolates. Because the scene is a
+      pure function of time, scrubbing and jumping always land exactly.
+   ===================================================================== */
+const V = {
+  title:  { az: 0.12, el: 0.06, dist: 22,  tx: 1.6,  ty: -2.2, tz: 0 },
+  front:  { az: -0.42, el: 0.16, dist: 15,  tx: 0.9,  ty: -0.7, tz: 0 },
+  out:    { az: 0.5,  el: 0.14, dist: 12.5, tx: 4.6, ty: 0.0,  tz: 0 },
+  all:    { az: 0.18, el: 0.26, dist: 15.5, tx: 2.7, ty: -0.8, tz: 0 },
+  nudge:  { az: -0.12, el: 0.2, dist: 14.5, tx: 2.3, ty: -0.7, tz: 0 },
+  all2:   { az: 0.42, el: 0.3,  dist: 15.5, tx: 2.9, ty: -0.9, tz: 0 },
+  path:   { az: 0.04, el: 0.1,  dist: 14,  tx: 2.0,  ty: -0.3, tz: 0 },
+  back:   { az: 0.62, el: 0.2,  dist: 12,  tx: 4.2,  ty: -0.6, tz: 0 },
+  hidden: { az: 0.3,  el: 0.12, dist: 12.5, tx: 2.1, ty: -0.6, tz: 0 },
+  first:  { az: -0.3, el: 0.2,  dist: 13.5, tx: -0.2, ty: 0.2,  tz: 0 },
+  count:  { az: 0.18, el: 0.3,  dist: 17,  tx: 2.4,  ty: -2.6, tz: 0 },
+  meet:   { az: -0.62, el: 0.18, dist: 9.5, tx: -2.6, ty: -0.4, tz: 0 },
+  rule:   { az: 0.28, el: 0.16, dist: 14.5, tx: 1.2,  ty: -1.3, tz: 0 },
+  chain:  { az: 0.78, el: 0.3,  dist: 12,  tx: 1.4,  ty: -0.6, tz: 0 },
+  chainL: { az: -0.42, el: 0.3, dist: 13.5, tx: 0.2, ty: -0.6, tz: 0 },
+  outer:  { az: -0.25, el: 0.2, dist: 13.5, tx: -1.7, ty: 0.1, tz: 0 },
+  deep:   { az: 0.62, el: 0.36, dist: 16.5, tx: 0.4, ty: -0.4, tz: 0 },
+  resid:  { az: 0.22, el: 0.5,  dist: 16,  tx: 0.4,  ty: 0.7,  tz: 0 },
+};
+const CHAPTERS = ['The question', 'Nudge everything', 'The mechanism', 'The rule', 'Stress it', 'Zoom out'];
+
+const Lc = '<b class="cl">L</b>';
+
+// role (optional): the learning move a beat makes: 'bridge' | 'derive' | 'transfer' | 'limit' (references/learning-method.md § 3)
+const BEATS = [
+  { ch: 0, T: 1, set: { titleOp: 1, netOp: 0.3, cam: V.title }, cap: '' },
+  { ch: 0, T: 3.5, set: { titleOp: 0, netOp: 1, fwd: 1, valOp: 1, cam: V.front }, code: 'forward',
+    cap: () => `An input x = (${f1(X[0])}, ${f1(X[1])}) flows forward. Each hidden neuron sums its <b class="cw">weighted inputs</b>, z = (${fmt(F.z1[0])}, ${fmt(F.z1[1])}), then squashes them with a sigmoid: <b class="ca">h = (${fmt(F.h[0])}, ${fmt(F.h[1])})</b>.` },
+  { ch: 0, T: 3, set: { fwd: 3, targetOp: 1, cam: V.out },
+    cap: () => `The output is <b class="ca">ŷ = ${fmt(F.yhat)}</b>, but the target is y = ${f1(Y)}. The miss is ŷ − y = ${fmt(D2)}, and the loss is <b class="cl">L = ½(ŷ − y)² = ${fmt(F.L)}</b>.` },
+  { ch: 0, T: 2, set: { paramHi: 1, targetOp: 0, ledgerOp: 1, cam: V.all },
+    cap: `The network has 9 parameters: 6 <b class="cw">weights</b> (edge thickness = size) and 3 biases (the small cubes). Which of them should change, and by how much?` },
+
+  { ch: 1, T: 4, set: { paramHi: 0, valOp: 0, replay: 1, nudgeOne: 1, cam: V.nudge }, code: 'naive',
+    cap: () => `The obvious way: nudge one weight, W1₀₀, by ${NUDGE} and run the whole network again. ${Lc} moves by ${fmt(DL, 4)}, so its slope is about ${fmt(DL, 4)} / ${NUDGE} = ${fmt(DL / NUDGE, 2)}.` },
+  { ch: 1, T: 9, set: { replay: 9, nudgeOne: 0, naiveOp: 1, cam: V.all2 },
+    cap: `Repeat for every parameter, twice each (up and down): 18 forward passes for 9 slopes. A million-parameter net needs two million passes, for every single training step.` },
+
+  { ch: 2, T: 5, set: { naiveOp: 0, ledgerOp: 0, focus: 'path', focusAmt: 1, nudge: 4, cam: V.path }, code: 'chain', role: 'bridge',
+    cap: () => `Follow that one nudge instead. It travels a single path, W1₀₀ → z₀ → h₀ → ŷ → ${Lc}, shrinking or growing at each link: ${[DZ, DH, DYH, DL].map(v => fmt(v, 4)).join(' → ')}.` },
+  { ch: 2, T: 2, set: { slopeOp: 1, chainCardOp: 1 }, role: 'bridge',
+    cap: () => `Each link scales the nudge by its own <b class="ct">local slope</b>: ${LOCAL.map(v => fmt(v)).join(', ')}. Multiply them and you get the end-to-end slope, ${fmt(CHAIN)}. That's the chain rule.` },
+  { ch: 2, T: 1.5, set: {}, cap: `There are 9 parameters, and each has its own path to ${Lc}.`,
+    predict: { q: 'To get all 9 slopes, do we need 9 separate chains like this one?',
+      options: ['Yes: one chain per parameter, each multiplied out from scratch',
+        'No: the chains share their last links, so walk backward from L once and reuse them',
+        'No: only the output-layer weights need slopes'], correct: 1,
+      explain: 'Every path ends with the same links (… → ŷ → L). Start at L, compute each shared piece once and hand it backward. Watch.' } },
+  { ch: 2, T: 3, set: { focusAmt: 0, slopeOp: 0, chainCardOp: 0, bwd: 1, ledgerOp: 1, ledMode: 'bp', cam: V.back }, code: 'backward', role: 'derive',
+    cap: () => `Start at the end: ∂L/∂ŷ = ŷ − y = <b class="cn">δ₂ = ${fmt(D2)}</b>. The output lights up with it (<b class="cn">purple</b> = negative, <b class="cg">yellow</b> = positive). Every slope below reuses it.` },
+  { ch: 2, T: 2.5, set: { bwd: 2 }, role: 'derive',
+    cap: () => `An output weight's slope is δ₂ times what flowed through it: <b class="cn">∂L/∂w2 = δ₂·h = (${GW2.map(v => fmt(v)).join(', ')})</b>. Those two edges now glow with it.` },
+  { ch: 2, T: 3, set: { bwd: 3, cam: V.hidden }, role: 'derive',
+    cap: () => `Push δ₂ back along each edge by multiplying by the weight. h₀ gets δ₂ × ${f1(W2[0])} = ${fmt(GH[0])}. But w2₁ = ${f1(W2[1])} is negative, so h₁ gets <b class="cg">${fmtS(GH[1])}</b>: flipped to yellow.` },
+  { ch: 2, T: 3, set: { bwd: 4 }, role: 'derive',
+    cap: () => `Through each sigmoid the signal is multiplied by its <b class="ct">local slope σ′(z) = h(1 − h)</b>: ${fmt(DSIG[0])} and ${fmt(DSIG[1])}. The light dims to <b>δ₁ = (${fmt(D1[0])}, ${fmt(D1[1])})</b>.` },
+  { ch: 2, T: 3, set: { bwd: 5, cam: V.first },
+    cap: () => `Each first-layer edge gets δ₁ × its input: (${[GW1[0][0], GW1[0][1], GW1[1][0], GW1[1][1]].map(v => fmt(v)).join(', ')}). The first, ${fmt(GW1[0][0])}, is exactly the path you multiplied out by hand.` },
+  { ch: 2, T: 2.5, set: { focus: 'meet', focusAmt: 1, meetCardOp: 1, ledgerOp: 0, cam: V.meet }, role: 'bridge',
+    cap: () => `Where paths meet, contributions add. x₀ feeds both hidden neurons, so its slope sums two paths: ${fmt(VIA[0])} + ${fmt(VIA[1])} = ${fmt(GX0)}. In deeper nets every hidden neuron is such a meeting point.` },
+  { ch: 2, T: 2, set: { focusAmt: 0, meetCardOp: 0, ledgerOp: 1, cam: V.count }, cap: `Count the work: one forward pass, then one backward sweep, and all 9 slopes are in the table.`,
+    predict: { q: 'What made the backward sweep so cheap?',
+      options: ['Each δ is computed once and reused by every edge behind it', 'It skips the weights that barely matter', 'It reuses the 0.01 nudges from before'], correct: 0,
+      explain: 'Each δ is computed once. δ₂ fed both output edges, the output bias and both hidden neurons; each δ₁ fed two first-layer edges and a bias. No path is walked twice.' } },
+
+  { ch: 3, T: 3, set: { bwd: 4, morphOp: 1, ledgerOp: 0, cam: V.rule },
+    cap: `Rewind to the hidden layer. Its δ came from three things: the weights it flowed back through, the δ arriving from above, and the local sigmoid slope…` },
+  { ch: 3, T: 3, set: { eqOp: 1, morph: 1 },
+    cap: `…which together are the backprop rule: one line gives δ for every layer, the other gives every weight's slope. Each symbol keeps its colour from the screen.` },
+  { ch: 3, T: 2.5, set: { eqOp: 0, morphOp: 0, outerOp: 1, bwd: 5, cam: V.outer },
+    cap: `For a whole layer, the weight slopes form an outer product: ∂L/∂W₁ = δ₁ xᵀ, a column (δ₁) times a row (x). The result has exactly the shape of W₁.` },
+  { ch: 3, T: 4, set: { outerOp: 0, upd: 1, ledgerOp: 1, cam: V.all }, code: 'step',
+    cap: () => `Now use them. Step every parameter against its slope with learning rate <b class="cs">lr = ${LR}</b>: edges thicken or thin, and the loss drops from ${fmt(F.L)} to ${fmt(L_AFTER)} in one step.` },
+
+  { ch: 4, T: 6, set: { netOp: 0, ledgerOp: 0, chainOp: 1, chainAct: 'sig', cam: V.chain }, code: 'depth', role: 'limit',
+    cap: () => `Stretch the network into a chain of 10 sigmoid layers. Each layer multiplies the signal by a slope of at most 0.25: 1 layer passes ${fmtG(CH[1])}, 5 pass ${fmtG(CH[5])}, 10 pass ${fmtG(CH[10])}.` },
+  { ch: 4, T: 4, set: { chainAct: 'relu', cam: V.chainL }, role: 'transfer',
+    cap: () => `Swap in ReLU. Its slope is exactly 1 wherever its input is positive, so the signal crosses all 10 layers undimmed: ${f1(CH_RELU)}. Same rule, different local slopes.` },
+  { ch: 4, T: 4, set: { chainAct: 'dead' },
+    cap: () => `But ReLU's slope is 0 when its input is negative. Start the chain at −0.5 and every unit is off: the product is ${f1(CH_DEAD)}, and nothing reaches the first layer. A "dead" ReLU.` },
+  { ch: 4, T: 1.5, set: { chainAct: 'sig', cam: V.chain }, tweak: true,
+    cap: `Your turn. Pick a depth and an activation and watch how much signal reaches the first layer. The product of the local slopes is the whole story.` },
+
+  { ch: 5, T: 5, set: { chainOp: 0, deepOp: 1, cam: V.deep }, code: 'torch',
+    cap: `Real networks have dozens of layers and millions of parameters. In PyTorch one call, loss.backward(), runs this same recursion, layer by layer, for all of them.` },
+  { ch: 5, T: 4, set: { residOp: 1, cam: V.resid },
+    cap: `Deep stacks fade, so modern nets add residual paths: out = x + F(x). The skip route has local slope 1, so the gradient keeps a direct route to early layers (He et al., 2016).` },
+  { ch: 5, T: 1.5, set: { deepOp: 0, residOp: 0, recapOp: 1 }, cap: `That's backpropagation.` },
+];
+
+const DEFAULTS = {
+  cam: V.title, titleOp: 0, netOp: 0, fwd: 0, valOp: 0, targetOp: 0, paramHi: 0, ledgerOp: 0, ledMode: 'fd',
+  replay: 0, nudgeOne: 0, naiveOp: 0, focus: 'path', focusAmt: 0, nudge: 0, slopeOp: 0, chainCardOp: 0, bwd: 0,
+  meetCardOp: 0, morphOp: 0, eqOp: 0, morph: 0, outerOp: 0, upd: 0, chainOp: 0, chainAct: 'sig', deepOp: 0, residOp: 0, recapOp: 0,
+};
+const LINEAR = new Set(['fwd', 'replay', 'nudge']);   // flows advance at a steady rate
+
+/* Code shown in the side panel (Python/NumPy). It computes exactly what's on screen; backprop.lab.py runs it. */
+const CODE = {
+  forward: ['The forward pass', `import numpy as np
+sig = lambda z: 1 / (1 + np.exp(-z))
+x, y = np.array([1.0, 0.5]), 1.0
+W1 = np.array([[0.6, -0.4], [0.3, 0.8]])
+b1 = np.array([0.1, -0.1])
+w2, b2 = np.array([0.9, -0.5]), 0.2
+
+z1 = W1 @ x + b1          # [0.500, 0.600]
+h = sig(z1)               # [0.622, 0.646]
+y_hat = w2 @ h + b2       # 0.437
+L = 0.5 * (y_hat - y)**2  # 0.158`],
+  naive: ['The naive way: nudge every parameter', `def loss(): ...            # the forward pass above
+eps, grads = 1e-6, []
+for p in [W1, b1, w2, b2]:  # 9 numbers in all
+    for i in np.ndindex(p.shape):
+        p[i] += eps;   Lp = loss()
+        p[i] -= 2*eps; Lm = loss()
+        p[i] += eps
+        grads.append((Lp - Lm) / (2 * eps))
+# 2 passes x 9 parameters = 18 forward passes`],
+  chain: ['The chain rule on one path', `# W1[0,0] -> z1[0] -> h[0] -> y_hat -> L
+dz_dw    = x[0]              # 1.000
+dh_dz    = h[0] * (1 - h[0]) # 0.235  (sigmoid slope)
+dyhat_dh = w2[0]             # 0.900
+dL_dyhat = y_hat - y         # -0.563
+dz_dw * dh_dz * dyhat_dh * dL_dyhat   # -0.119`],
+  backward: ['The backward pass: every slope, once', `delta2 = y_hat - y             # -0.563
+gw2, gb2 = delta2 * h, delta2  # [-0.350, -0.363]
+gh = delta2 * w2               # [-0.506,  0.281]
+delta1 = gh * h * (1 - h)      # [-0.119,  0.064]
+gW1 = np.outer(delta1, x)      # [[-0.119, -0.059],
+gb1 = delta1                   #  [ 0.064,  0.032]]`],
+  step: ['Use the slopes: one gradient-descent step', `lr = 0.2
+W1 -= lr * gW1;  b1 -= lr * gb1
+w2 -= lr * gw2;  b2 -= lr * gb2
+loss()                         # 0.158 -> 0.059`],
+  depth: ['Why depth hurts: a product of slopes', `def chain_grad(n, act, a0=0.5):
+    a, g = a0, 1.0
+    for _ in range(n):         # every weight = 1
+        if act == 'sigmoid':
+            a = sig(a); g *= a * (1 - a)   # <= 0.25
+        else:                  # ReLU: slope 1 or 0
+            g *= float(a > 0); a = max(a, 0.0)
+    return g
+chain_grad(10, 'sigmoid')      # 3.48e-07`],
+  torch: ['The same in PyTorch: autograd does the backward pass', `import torch
+W1 = torch.tensor([[0.6, -0.4], [0.3, 0.8]], requires_grad=True)
+b1 = torch.tensor([0.1, -0.1], requires_grad=True)
+w2 = torch.tensor([0.9, -0.5], requires_grad=True)
+b2 = torch.tensor(0.2, requires_grad=True)
+x = torch.tensor([1.0, 0.5])
+y_hat = w2 @ torch.sigmoid(W1 @ x + b1) + b2
+loss = 0.5 * (y_hat - 1.0)**2
+loss.backward()
+W1.grad      # [[-0.119, -0.059], [0.064, 0.032]]`],
+};
+
+/* =====================================================================
+   3. [ENGINE] TIMELINE, DOM HELPERS, 3D STAGE. Shared by every explainer: edit assets/engine/*, then sync.
+   ===================================================================== */
+/* @engine:timeline */
+/* ml-explainer engine: TIMELINE MATHS. The scene is a pure function of time.
+   Needs from the topic (declared earlier): BEATS, DEFAULTS. Optional: LINEAR (Set of keys that advance linearly).
+   Edit here, then run scripts/sync-engine.mjs. */
+const plain = c => String(typeof c === 'function' ? c() : c).replace(/<[^>]+>/g, '');
+// narration: per-beat audio baked in by scripts/voice.mjs (a JSON script element with id mlx-voice). Optional.
+const VOICE = (() => { try { const v = document.getElementById('mlx-voice'); return v ? JSON.parse(v.textContent) : null; } catch { return null; } })();
+const starts = []; let TOTAL = 0;
+// dur defaults to reading time: max(T + 2.5, characters / 16 + 1.5). With narration, a beat also lasts its clip + 0.9 s.
+BEATS.forEach((b, i) => {
+  b.T = b.T ?? 1.5; b.dur = b.dur ?? Math.round(Math.max(b.T + 2.5, plain(b.cap).length / 16 + 1.5));
+  const vd = VOICE && VOICE.clips[i] && VOICE.clips[i].dur; if (vd) b.dur = Math.max(b.dur, Math.ceil((vd + 0.9) * 2) / 2);
+  starts.push(TOTAL); TOTAL += b.dur;
+});
+const ends = []; {
+  let prev = { ...DEFAULTS };
+  BEATS.forEach((b, i) => { const e = { ...prev, ...b.set }; ends.push(e); prev = e; });
+}
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const ease = t => t < .5 ? 4*t*t*t : 1 - Math.pow(-2*t + 2, 3) / 2;
+const lerp = (a, b, t) => a + (b - a) * t;
+const LINEAR_KEYS = typeof LINEAR !== 'undefined' ? LINEAR : new Set();
+function beatAt(t) { let i = 0; while (i < BEATS.length - 1 && t >= starts[i + 1]) i++; return i; }
+
+// cameras are objects of numbers; 'z' (2D zoom) and 'dist' (3D distance) interpolate in log space so zooms feel even
+function lerpCam(a, b, q) {
+  const c = {};
+  for (const k in b) c[k] = (k === 'z' || k === 'dist') && a[k] > 0 && b[k] > 0 ? Math.exp(lerp(Math.log(a[k]), Math.log(b[k]), q)) : lerp(a[k] ?? b[k], b[k], q);
+  return c;
+}
+function stateAt(t) {
+  const i = beatAt(t), beat = BEATS[i], local = t - starts[i];
+  const from = i === 0 ? DEFAULTS : ends[i - 1], to = ends[i];
+  const ql = clamp(local / beat.T, 0, 1), q = ease(ql);
+  const S = { beat: i, local };
+  for (const k in to) {
+    const a = from[k], b = to[k];
+    if (k === 'cam') S.cam = lerpCam(a, b, q);
+    else if (typeof b === 'string' || typeof b === 'boolean') S[k] = b;
+    else if (k === 'pathN') S.pathN = lerp(from.pathKey === to.pathKey ? a : 0, b, ql);   // steps advance at a steady rate; a new path starts at 0
+    else if (LINEAR_KEYS.has(k)) S[k] = lerp(a, b, ql);
+    else S[k] = lerp(a, b, q);
+  }
+  return S;
+}
+/* @end:timeline */
+/* @engine:dom */
+/* ml-explainer engine: DOM + SVG helpers, tooltip, KaTeX, hero transform.
+   Edit here, then run scripts/sync-engine.mjs. */
+const $ = id => document.getElementById(id);
+const NS = 'http://www.w3.org/2000/svg';
+const svgEl = (tag, attrs, parent) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); parent && parent.appendChild(e); return e; };
+const attr = (e, a) => { for (const k in a) e.setAttribute(k, a[k]); return e; };
+function setOp(el, v) { el.style.opacity = v; el.classList.toggle('hidden', v < 0.01); }
+const tex = (src, opt = {}) => window.katex ? katex.renderToString(src, { throwOnError: false, ...opt }) : src;
+const REDUCED = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+
+const tooltip = $('tooltip');
+function showTip(html, x, y) {
+  tooltip.innerHTML = html; tooltip.style.opacity = 1;
+  tooltip.style.left = Math.max(8, Math.min(x + 14, innerWidth - tooltip.offsetWidth - 8)) + 'px';
+  tooltip.style.top = Math.min(y + 14, innerHeight - tooltip.offsetHeight - 8) + 'px';
+}
+function hideTip() { tooltip.style.opacity = 0; }
+
+/* a panel can fly to the centre of the screen and back (h: 0 → 1) */
+function heroTransform(el, h) {
+  if (h < 0.001) { el.style.transform = ''; return; }
+  const W = innerWidth, Hh = innerHeight, w = el.offsetWidth, hh = el.offsetHeight, r = el.getBoundingClientRect();
+  const cur = new DOMMatrixReadOnly(getComputedStyle(el).transform === 'none' ? undefined : getComputedStyle(el).transform);
+  const left = r.left - cur.e, top = r.top - cur.f;   // untransformed position
+  const s = Math.min(2.3, (W * 0.72) / w, (Hh * 0.52) / hh);
+  const dx = W / 2 - s * w / 2 - left, dy = Hh * 0.40 - s * hh / 2 - top;
+  const e = ease(h); el.style.transform = `translate(${dx * e}px, ${dy * e}px) scale(${1 + (s - 1) * e})`;
+}
+/* @end:dom */
+/* @engine:stage3d */
+/* ml-explainer engine: 3D STAGE (Three.js). Renderer with a no-WebGL fallback, camera + OrbitControls hand-off,
+   lights, thick rods/arrows, label projection, resize. Needs: <canvas id="gl">, THREE and OrbitControls imported.
+   Cameras are { az, el, dist, tx, ty, tz } (spherical around a target). Edit here, then run scripts/sync-engine.mjs. */
+const canvas = $('gl');
+let renderer;
+try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true }); }
+catch (e) {
+  window.__noWebGL = true;
+  $('app').innerHTML = `<div style="position:absolute;inset:0;display:grid;place-items:center;padding:24px;text-align:center">
+    <div><h2 style="margin:0 0 8px">This explainer needs WebGL (3D graphics)</h2>
+    <p style="color:#8b95a3;max-width:520px">Your browser has WebGL turned off or unavailable. Open this file in an up-to-date Chrome, Firefox or Edge with hardware acceleration turned on.</p></div></div>`;
+  throw e;
+}
+renderer.setPixelRatio(Math.min(2, devicePixelRatio));
+renderer.setClearColor(0x0b0d10);
+const scene = new THREE.Scene();
+scene.fog = new THREE.Fog(0x0b0d10, 30, 60);
+const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 200);
+const controls = new OrbitControls(camera, canvas);
+controls.enableDamping = true; controls.dampingFactor = 0.08;
+controls.minDistance = 2.5; controls.maxDistance = 60; controls.maxPolarAngle = Math.PI * 0.495;
+scene.add(new THREE.AmbientLight(0xffffff, 0.55));
+{ const sun = new THREE.DirectionalLight(0xffffff, 1.0); sun.position.set(4, 10, 6); scene.add(sun);
+  const rim = new THREE.DirectionalLight(0x88aaff, 0.35); rim.position.set(-6, 4, -6); scene.add(rim); }
+
+const basic = (color, op = 1) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity: op });
+function setMatOp(mat, op, base = 1) { mat.opacity = op * base; mat.visible = op > 0.005; }
+const v3 = (x, y, z) => new THREE.Vector3(x, y, z);
+
+/* rods & arrows: thick lines that work everywhere (WebGL lines are 1px) */
+const CYL = new THREE.CylinderGeometry(1, 1, 1, 10, 1).translate(0, 0.5, 0);
+const CONE = new THREE.ConeGeometry(1, 1, 16).translate(0, 0.5, 0);
+const UP = new THREE.Vector3(0, 1, 0), tmpV = new THREE.Vector3();
+function makeRod(color, r = 0.02, mat) {
+  const mesh = new THREE.Mesh(CYL, mat || basic(color));
+  return { mesh, set(a, b, rr = r) {
+    tmpV.subVectors(b, a); const len = tmpV.length();
+    mesh.position.copy(a); mesh.scale.set(rr, Math.max(len, 1e-4), rr);
+    if (len > 1e-6) mesh.quaternion.setFromUnitVectors(UP, tmpV.divideScalar(len));
+  } };
+}
+function makeArrow(color, r = 0.035) {
+  const mat = basic(color), group = new THREE.Group();
+  const shaft = new THREE.Mesh(CYL, mat), head = new THREE.Mesh(CONE, mat); group.add(shaft, head);
+  return { group, mat, set(a, b) {
+    tmpV.subVectors(b, a); const len = tmpV.length(), hl = Math.min(0.28, len * 0.4);
+    group.position.copy(a); if (len > 1e-6) group.quaternion.setFromUnitVectors(UP, tmpV.clone().divideScalar(len));
+    shaft.scale.set(r, Math.max(len - hl, 1e-4), r); head.position.y = len - hl; head.scale.set(r * 2.6, hl, r * 2.6);
+  } };
+}
+
+/* camera: scripted until the viewer grabs it; reset (button or R) blends back over 0.9 s */
+let userCam = false, camBlend = null;
+controls.addEventListener('start', () => { userCam = true; camBlend = null; $('viewbtn').classList.add('on'); const h = $('hint'); if (h) h.style.opacity = 0; });
+function camPose() {
+  const tg = controls.target, d = camera.position.clone().sub(tg), dist = d.length();
+  return { az: Math.atan2(d.x, d.z), el: Math.asin(clamp(d.y / dist, -1, 1)), dist, tx: tg.x, ty: tg.y, tz: tg.z };
+}
+function resetView() { if (!userCam) return; camBlend = REDUCED ? null : { from: camPose(), t0: performance.now() }; userCam = false; $('viewbtn').classList.remove('on'); }
+function applyCam(c) {
+  if (userCam) { controls.update(); return; }
+  if (camBlend) {
+    const k = ease(clamp((performance.now() - camBlend.t0) / 900, 0, 1)), f = camBlend.from;
+    let daz = c.az - f.az; daz = Math.atan2(Math.sin(daz), Math.cos(daz));
+    c = { az: f.az + daz * k, el: lerp(f.el, c.el, k), dist: lerp(f.dist, c.dist, k), tx: lerp(f.tx, c.tx, k), ty: lerp(f.ty, c.ty, k), tz: lerp(f.tz, c.tz, k) };
+    if (k >= 1) camBlend = null;
+  }
+  controls.target.set(c.tx, c.ty, c.tz);
+  camera.position.set(c.tx + c.dist * Math.cos(c.el) * Math.sin(c.az), c.ty + c.dist * Math.sin(c.el), c.tz + c.dist * Math.cos(c.el) * Math.cos(c.az));
+  camera.lookAt(controls.target);
+}
+
+/* labels: posFn returns a THREE.Vector3 in world space */
+const projV = new THREE.Vector3();
+function labelScreen(p) {
+  projV.copy(p).project(camera);
+  if (projV.z > 1) return null;
+  return { x: (projV.x + 1) / 2 * innerWidth, y: (1 - projV.y) / 2 * innerHeight };
+}
+
+/* picking: ray from a pointer event */
+const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+function pick(e) {
+  const r = canvas.getBoundingClientRect(); ndc.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1);
+  ray.setFromCamera(ndc, camera);
+}
+
+function stageResize() {
+  const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h;
+  camera.fov = w < h ? 58 : 42; camera.updateProjectionMatrix();
+}
+function stageRender() { renderer.render(scene, camera); }
+/* @end:stage3d */
+
+/* =====================================================================
+   4. [TOPIC] THE SCENE OBJECTS (built with the stage toolkit: basic, setMatOp, makeRod, makeArrow, v3)
+   ===================================================================== */
+const COL = { w: 0x58C4DD, act: 0x83C167, loss: 0xFC6255, gpos: 0xF4D345, gneg: 0xc792ea, step: 0xFF9F43, slope: 0x5CD0B3, idle: 0x8b95a3 };
+const gradHex = g => g < 0 ? COL.gneg : COL.gpos;
+const mag = g => 0.2 + 0.8 * clamp(Math.sqrt(Math.abs(g) / 0.6), 0, 1);   // brightness from |gradient|: 0.563 → 0.97, 0.032 → 0.38
+const SPH = new THREE.SphereGeometry(1, 32, 20), BOX = new THREE.BoxGeometry(1, 1, 1);
+const glowMat = () => new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+
+/* floor grid: a depth cue under every scene */
+const floorMat = new THREE.LineBasicMaterial({ color: 0x2b323c, transparent: true });
+{
+  const pts = [];
+  for (let x = -9; x <= 12.001; x += 1) pts.push(x, -3.4, -5, x, -3.4, 5);
+  for (let z = -5; z <= 5.001; z += 1) pts.push(-9, -3.4, z, 12, -3.4, z);
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+  scene.add(new THREE.LineSegments(g, floorMat));
+}
+
+/* the 2-2-1 network: nodes (spheres + additive halo), weight edges (rod + glow + travelling pulse), bias cubes */
+const net = new THREE.Group(); scene.add(net);
+const P = { x0: v3(-5, 1.6, 0), x1: v3(-5, -1.6, 0), h0: v3(0, 1.6, 0), h1: v3(0, -1.6, 0), y: v3(5, 0, 0), L: v3(8.8, 0, 0) };
+const NODE_R = 0.55;
+const BASE = new THREE.Color(0x1b222c), cT = new THREE.Color();
+function makeNode(name, pos, r = NODE_R, group = net) {
+  const mat = new THREE.MeshStandardMaterial({ color: 0x1b222c, emissive: 0x000000, roughness: 0.45, metalness: 0.1, transparent: true });
+  const mesh = new THREE.Mesh(SPH, mat); mesh.scale.setScalar(r); mesh.position.copy(pos); mesh.userData.node = name; group.add(mesh);
+  const haloMat = glowMat(), halo = new THREE.Mesh(SPH, haloMat); halo.scale.setScalar(r * 1.6); halo.position.copy(pos); group.add(halo);
+  return { name, pos, r, mesh, mat, halo, haloMat };
+}
+// k: 0 (unlit) … 1 (full glow) in colour hex
+function paint(n, hex, k, op = 1) {
+  cT.set(hex); n.mat.color.copy(BASE).lerp(cT, 0.22 + 0.6 * k);
+  n.mat.emissive.copy(cT).multiplyScalar(0.06 + 0.8 * k);
+  setMatOp(n.mat, op); n.haloMat.color.copy(cT); setMatOp(n.haloMat, op * k, 0.26);
+}
+const N = {};
+for (const k of ['x0', 'x1', 'h0', 'h1', 'y']) N[k] = makeNode(k, P[k]);
+N.L = makeNode('L', P.L, 0.6);
+
+const E = {};
+function makeEdge(key, a, b, w, wNew, color = COL.w) {
+  const dir = b.clone().sub(a).normalize();
+  const A = a.clone().addScaledVector(dir, NODE_R * 0.9), B = b.clone().addScaledVector(dir, -NODE_R * 0.9);
+  const rod = makeRod(color, 0.05, new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 0.3, roughness: 0.5, transparent: true }));
+  rod.mesh.userData.edge = key; net.add(rod.mesh);
+  const gm = glowMat(), glow = makeRod(0, 0.1, gm); net.add(glow.mesh);
+  const pm = glowMat(), pulse = new THREE.Mesh(SPH, pm); pulse.scale.setScalar(0.17); net.add(pulse);
+  return E[key] = { key, A, B, w, wNew, rod, glow, gm, pulse, pm };
+}
+for (const j of [0, 1]) for (const k of [0, 1]) makeEdge(`W1_${j}${k}`, P['x' + k], P['h' + j], W1[j][k], W1n[j][k]);
+for (const j of [0, 1]) makeEdge(`w2_${j}`, P['h' + j], P.y, W2[j], W2n[j]);
+makeEdge('yL', P.y, P.L, 0, 0, COL.loss);
+const mid = e => e.A.clone().lerp(e.B, 0.5);
+const along = (e, u) => e.A.clone().lerp(e.B, u);
+
+const BIAS = {};
+function makeBias(key, node, v, vNew) {
+  const at = node.clone().add(v3(-0.5, 0, -1.7));
+  const mat = new THREE.MeshStandardMaterial({ color: COL.w, emissive: COL.w, emissiveIntensity: 0.3, roughness: 0.5, transparent: true });
+  const cube = new THREE.Mesh(BOX, mat); cube.position.copy(at); cube.userData.bias = key; net.add(cube);
+  const stem = makeRod(COL.w, 0.03); stem.set(at, node); stem.mesh.material.transparent = true; net.add(stem.mesh);
+  const gm = glowMat(), glow = new THREE.Mesh(BOX, gm); glow.position.copy(at); net.add(glow);
+  return BIAS[key] = { key, at, v, vNew, cube, mat, stem, gm, glow };
+}
+makeBias('b1_0', P.h0, B1[0], B1n[0]); makeBias('b1_1', P.h1, B1[1], B1n[1]); makeBias('b2', P.y, B2, B2n);
+
+/* layer plates: one translucent card behind each layer, tinted by what is flowing there */
+const PLATES = [-5, 0, 5].map(x => {
+  const mat = new THREE.MeshBasicMaterial({ color: COL.idle, transparent: true, depthWrite: false, side: THREE.DoubleSide });
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(3.1, x === 5 ? 3.4 : 5.8), mat); m.position.set(x, 0, -0.9); net.add(m);
+  const edge = new THREE.LineSegments(new THREE.EdgesGeometry(m.geometry), new THREE.LineBasicMaterial({ color: COL.idle, transparent: true }));
+  edge.position.copy(m.position); net.add(edge);
+  return { mat, lmat: edge.material };
+});
+
+/* the target and the miss (beat 2): a ring above ŷ at the height of y, joined by a pink rod */
+const TGT_K = 4;   // world units per unit of output value
+const tgtPos = P.y.clone().add(v3(0, (Y - F.yhat) * TGT_K, 0));
+const tgtRing = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.06, 10, 40), basic(0xffffff)); tgtRing.position.copy(tgtPos); net.add(tgtRing);
+const missRod = makeRod(COL.loss, 0.075); missRod.set(P.y.clone().add(v3(0, NODE_R, 0)), tgtPos.clone().add(v3(0, -0.48, 0))); net.add(missRod.mesh);
+
+/* the nudge travelling along one path (beat 6) */
+const nudgeMat = glowMat(); nudgeMat.color.set(COL.step);
+const nudgeBall = new THREE.Mesh(SPH, nudgeMat); net.add(nudgeBall);
+// a slope ring around h₀ (the sigmoid link of the path)
+const ringMat = basic(COL.slope); const sigRing = new THREE.Mesh(new THREE.TorusGeometry(0.85, 0.045, 10, 48), ringMat);
+sigRing.position.copy(P.h0); net.add(sigRing);
+const ringMat1 = basic(COL.slope); const sigRing1 = new THREE.Mesh(new THREE.TorusGeometry(0.85, 0.045, 10, 48), ringMat1);
+sigRing1.position.copy(P.h1); net.add(sigRing1);
+
+/* a deep chain: up to 10 one-unit layers, every weight 1 (chapter 5) */
+const chainG = new THREE.Group(); scene.add(chainG);
+const CN = [], CE = [];
+for (let i = 0; i <= 10; i++) CN.push(makeNode('c' + i, v3(0, 0, 0), 0.46, chainG));
+for (let i = 0; i < 10; i++) {
+  const rod = makeRod(COL.w, 0.07, new THREE.MeshStandardMaterial({ color: COL.w, emissive: COL.w, emissiveIntensity: 0.3, transparent: true })); chainG.add(rod.mesh);
+  const gm = glowMat(), glow = makeRod(0, 0.16, gm); chainG.add(glow.mesh);
+  CE.push({ rod, gm, glow });
+}
+const chainPulseMat = glowMat(); const chainPulse = new THREE.Mesh(SPH, chainPulseMat); chainPulse.scale.setScalar(0.24); chainG.add(chainPulse);
+const chainPos = (i, n) => { const s = Math.min(1.5, 14 / n); return v3(1.2 - s * n / 2 + s * i, 0, 0); };
+
+/* a deep network for the zoom-out: 7 layers × 5 neurons, one shared material per layer, plus residual arcs */
+const deepG = new THREE.Group(); scene.add(deepG);
+const DL_N = 7, DW = 5;
+const deepPos = (l, i) => v3(-7 + 14 * l / (DL_N - 1), -2.6 + 5.2 * i / (DW - 1), ((i * 3 + l * 2) % 5 - 2) * 0.45);
+const DLAY = [], DGAP = [];
+for (let l = 0; l < DL_N; l++) {
+  const mat = new THREE.MeshStandardMaterial({ color: 0x1b222c, emissive: 0x000000, roughness: 0.45, transparent: true });
+  const haloMat = glowMat();
+  for (let i = 0; i < DW; i++) {
+    const m = new THREE.Mesh(SPH, mat); m.scale.setScalar(0.36); m.position.copy(deepPos(l, i)); deepG.add(m);
+    const h = new THREE.Mesh(SPH, haloMat); h.scale.setScalar(0.58); h.position.copy(deepPos(l, i)); deepG.add(h);
+  }
+  DLAY.push({ mat, haloMat });
+  if (l < DL_N - 1) {
+    const gm = new THREE.MeshBasicMaterial({ color: COL.w, transparent: true, depthWrite: false });
+    for (let i = 0; i < DW; i++) for (let k = 0; k < DW; k++) { const r = makeRod(0, 0.022, gm); r.set(deepPos(l, i), deepPos(l + 1, k)); deepG.add(r.mesh); }
+    DGAP.push(gm);
+  }
+}
+const residMat = basic(COL.slope);
+for (let l = 0; l + 2 < DL_N; l += 2) {
+  const a = deepPos(l, DW - 1).add(v3(0, 0.5, 0)), b = deepPos(l + 2, DW - 1).add(v3(0, 0.5, 0));
+  const c = a.clone().lerp(b, 0.5).add(v3(0, 2.4, 0));
+  deepG.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(a, c, b), 48, 0.07, 8), residMat));
+}
+
+/* =====================================================================
+   5. LABELS anchored to 3D points, and the morph into the equation.
+      [ENGINE] addLabel/morphLab/updateLabels; [TOPIC] the label declarations
+   ===================================================================== */
+/* @engine:labels */
+/* ml-explainer engine: LABELS anchored to stage points, and the morph into the equation.
+   Needs from the stage block: labelScreen(pos) → { x, y } in screen px, or null when off-screen/behind the camera.
+   addLabel(html, cls, posFn(S), opFn(S), { target: 'eq-id' }) — a label with a target flies into that DOM element as S.morph goes 0 → 1.
+   Edit here, then run scripts/sync-engine.mjs. */
+const labelsEl = $('labels');
+const labels = [];
+function addLabel(html, cls, pos, op, extra = {}) {
+  const el = document.createElement('div'); el.className = 'lab ' + (cls || ''); el.innerHTML = html; labelsEl.appendChild(el);
+  const L = { el, pos, op, ...extra }; labels.push(L); return L;
+}
+// a label that takes part in the morph: KaTeX symbol in its colour, optional value underneath (fades during flight)
+const morphLab = (src, color, val, pos, target, op) =>
+  addLabel(`<span style="color:${color}">${tex(src)}</span>${val ? `<small style="color:${color}">${val}</small>` : ''}`, 'big', pos, op, { target });
+let morphTerms = [];   // set by the topic: the equation elements (\htmlId) that appear when the morph lands
+function updateLabels(S) {
+  const m = ease(clamp(S.morph ?? 0, 0, 1));
+  for (const L of labels) {
+    let op = clamp(L.op(S), 0, 1);
+    if (L.target && m >= 0.995) op = 0;                       // the equation term has taken over
+    if (op < 0.01) { L.el.style.opacity = 0; continue; }
+    const p = labelScreen(L.pos(S));
+    if (!p) { L.el.style.opacity = 0; continue; }
+    let sx = p.x, sy = p.y;
+    if (L.target && m > 0) {
+      const el = document.getElementById(L.target);
+      if (el) { const r = el.getBoundingClientRect(); sx = lerp(sx, r.left + r.width / 2, m); sy = lerp(sy, r.top + r.height / 2, m); }
+      const sm = L.el.querySelector('small'); if (sm) sm.style.opacity = 1 - m;
+    }
+    L.el.style.opacity = op;
+    L.el.style.transform = `translate(${sx}px, ${sy}px) translate(-50%,-50%)`;
+  }
+  morphTerms.forEach(e => e.style.opacity = m >= 0.995 ? 1 : 0);
+}
+/* @end:labels */
+const K = tex;
+const th = v => clamp((v - 0.3) / 0.7, 0, 1);              // below 0.3 a label is clutter: fade it out completely
+const tag = (html, pos, op) => addLabel(html, 'tag', pos, op);
+// forward values
+tag(`<span class="ca">x₀ = ${f1(X[0])}</span>`, () => P.x0.clone().add(v3(-1.6, 0, 0)), S => th(S.netOp * S.valOp * clamp(S.fwd * 4, 0, 1)));
+tag(`<span class="ca">x₁ = ${f1(X[1])}</span>`, () => P.x1.clone().add(v3(-1.6, 0, 0)), S => th(S.netOp * S.valOp * clamp(S.fwd * 4, 0, 1)));
+[0, 1].forEach(j => tag(`z ${fmt(F.z1[j])} → <span class="ca">h ${fmt(F.h[j])}</span>`, () => P['h' + j].clone().add(v3(0, j ? -1.15 : 1.15, 0)),
+  S => th(S.netOp * S.valOp * clamp((S.fwd - 0.85) * 5, 0, 1))));
+tag(`<span class="ca">ŷ = ${fmt(F.yhat)}</span>`, () => P.y.clone().add(v3(0, -1.15, 0)), S => th(S.netOp * S.valOp * clamp((S.fwd - 1.85) * 5, 0, 1)));
+tag(`<span class="cl">L = ${fmt(F.L)}</span>`, () => P.L.clone().add(v3(0, -1.25, 0)), S => th(S.netOp * S.valOp * clamp((S.fwd - 2.8) * 5, 0, 1)));
+tag(`target y = ${f1(Y)}`, () => tgtPos.clone().add(v3(1.55, 0.15, 0)), S => th(S.netOp * S.targetOp));
+tag(`<span class="cl">ŷ − y = ${fmt(D2)}</span>`, () => P.y.clone().add(v3(1.55, 1.3, 0)), S => th(S.netOp * S.targetOp));
+// the naive nudge (beat 4)
+tag(`<span class="cs">W1₀₀ + ${NUDGE}</span>`, () => mid(E.W1_00).add(v3(0, 0.6, 0)), S => th(S.netOp * S.nudgeOne));
+tag(`<span class="cl">ΔL = ${fmt(DL, 4)}</span>`, () => P.L.clone().add(v3(0, 1.25, 0)), S => th(S.netOp * S.nudgeOne));
+// following one nudge along its path (beat 6) and the local slopes (beat 7)
+const onPath = S => S.focus === 'path' ? S.netOp * S.focusAmt : 0;
+[[`+${NUDGE.toFixed(2)} on W1₀₀`, () => along(E.W1_00, 0.3).add(v3(0, 0.6, 0))],
+ [`Δz = ${fmt(DZ, 4)}`, () => P.h0.clone().add(v3(-1.35, 1.05, 0))],
+ [`Δh = ${fmt(DH, 4)}`, () => P.h0.clone().add(v3(1.35, 1.05, 0))],
+ [`Δŷ = ${fmt(DYH, 4)}`, () => P.y.clone().add(v3(0, 1.15, 0))],
+ [`ΔL = ${fmt(DL, 4)}`, () => P.L.clone().add(v3(0, 1.25, 0))],
+].forEach(([h, pos], k) => tag(`<span class="cs">${h}</span>`, pos, S => th(onPath(S) * clamp((S.nudge - k + 0.2) * 3, 0, 1))));
+[[`×${fmt(LOCAL[0])}`, () => mid(E.W1_00).add(v3(0.6, -0.55, 0))],
+ [`σ′: ×${fmt(LOCAL[1])}`, () => P.h0.clone().add(v3(0, -1.2, 0))],
+ [`×${fmt(LOCAL[2])}`, () => mid(E.w2_0).add(v3(0.45, -0.55, 0))],
+ [`×(${fmt(LOCAL[3])})`, () => mid(E.yL).add(v3(0, -0.6, 0))],
+].forEach(([h, pos]) => tag(`<span class="ct">${h}</span>`, pos, S => th(onPath(S) * S.slopeOp)));
+// the backward pass
+const bl = S => S.netOp * (1 - S.morphOp) * (S.focus === 'meet' ? 1 - S.focusAmt : 1);
+tag(`<span class="cn">δ₂ = ${fmt(D2)}</span>`, () => P.y.clone().add(v3(0, 1.15, 0)), S => th(bl(S) * clamp(S.bwd * 2, 0, 1)));
+GW2.forEach((g, j) => tag(`w2${SUB[j]}: <span class="${cls(g)}">${fmt(g)}</span>`, () => mid(E['w2_' + j]).add(v3(0.2, j ? -0.6 : 0.6, 0)),
+  S => th(bl(S) * clamp(S.bwd - 1, 0, 1) * (1 - clamp((S.bwd - 3) * 2, 0, 1)))));
+GH.forEach((g, j) => tag(`∂L/∂h${SUB[j]} = <span class="${cls(g)}">${fmt(g)}</span>`, () => P['h' + j].clone().add(v3(0.2, j ? -1.15 : 1.15, 0)),
+  S => th(bl(S) * clamp(S.bwd - 2, 0, 1) * (1 - clamp((S.bwd - 3.3) * 3, 0, 1)))));
+D1.forEach((d, j) => tag(`<span class="ct">×${fmt(DSIG[j])}</span> → <span class="${cls(d)}">δ₁ = ${fmt(d)}</span>`, () => P['h' + j].clone().add(v3(0.2, j ? -1.15 : 1.15, 0)),
+  S => th(bl(S) * clamp((S.bwd - 3.4) * 2, 0, 1))));
+[[0, 0, () => mid(E.W1_00).add(v3(0, 0.55, 0))], [1, 1, () => mid(E.W1_11).add(v3(0, -0.55, 0))],
+ [1, 0, () => along(E.W1_10, 0.2).add(v3(1.0, 0.15, 0))], [0, 1, () => along(E.W1_01, 0.2).add(v3(1.0, -0.15, 0))],
+].forEach(([j, k, pos]) => tag(`W1${SUB[j]}${SUB[k]}: <span class="${cls(GW1[j][k])}">${fmt(GW1[j][k])}</span>`, pos,
+  S => th(bl(S) * clamp(S.bwd - 4, 0, 1) * (1 - S.outerOp))));
+// where x₀'s two paths meet (beat 14)
+const onMeet = S => S.focus === 'meet' ? S.netOp * S.focusAmt : 0;
+VIA.forEach((v, j) => tag(`via h${SUB[j]}: <span class="${cls(v)}">${fmtS(v)}</span>`, () => along(E['W1_' + j + '0'], 0.5).add(v3(0.2, j ? -0.55 : 0.55, 0)), S => th(onMeet(S))));
+tag(`∂L/∂x₀ = <span class="${cls(GX0)}">${fmt(GX0)}</span>`, () => P.x0.clone().add(v3(-1.9, -0.3, 0)), S => th(onMeet(S)));
+// after one step (beat 19)
+tag(`<span class="cl">L: ${fmt(F.L)} → ${fmt(L_AFTER)}</span>`, () => P.L.clone().add(v3(0, -1.25, 0)), S => th(S.netOp * S.upd));
+// the deep chain: what reaches the first layer
+const chainLab = tag('', () => chainPos(0, BEATS[S_now ? S_now.beat : 0].tweak ? userN() : 10).add(v3(0, -1.15, 0)), S => th(S.chainOp * (S.chainDone ?? 0)));
+const chainTop = tag('<span class="cg">starts at 1</span>', () => chainPos(BEATS[S_now ? S_now.beat : 0].tweak ? userN() : 10, BEATS[S_now ? S_now.beat : 0].tweak ? userN() : 10).add(v3(0, 1.0, 0)), S => th(S.chainOp));
+// these five take part in the morph: they travel from the network into the rule (beats 16–17)
+const mo = S => th(S.netOp * S.morphOp);
+morphLab('W^{\\top}', 'var(--w)', '', () => mid(E.w2_0).lerp(mid(E.w2_1), 0.5).add(v3(0.6, 0, 0)), 'eq-W', mo);
+morphLab('\\delta_{l+1}', 'var(--grad)', `δ₂ = ${fmt(D2)}`, () => P.y.clone().add(v3(0, 1.3, 0)), 'eq-d2', mo);
+morphLab("\\sigma'(z_l)", 'var(--slope)', '', () => P.h0.clone().add(v3(1.5, -0.7, 0)), 'eq-sp', mo);
+morphLab('\\delta_l', 'var(--grad)', `δ₁`, () => P.h0.clone().add(v3(0, 1.3, 0)), 'eq-d1', mo);
+morphLab('a_{l-1}^{\\top}', 'var(--b)', 'x', () => P.x0.clone().add(v3(-1.5, 0, 0)), 'eq-a', mo);
+
+/* =====================================================================
+   6. [TOPIC] 2D OVERLAYS: the parameter ledger and the card contents (engine helpers: $, svgEl, showTip, heroTransform, setOp)
+   ===================================================================== */
+const ltab = $('ltab');
+const ROWS = PARAMS.map(p => {
+  const tr = document.createElement('tr');
+  tr.innerHTML = `<td class="nm">${p.nm}</td><td class="v">${f1(p.v)}</td><td class="g"><span></span><b></b></td><td class="a"></td>`;
+  ltab.appendChild(tr);
+  const [, , g, a] = tr.children;
+  g.lastChild.textContent = fmt(p.g); g.lastChild.className = cls(p.g); g.firstChild.style.background = p.g < 0 ? 'var(--neg)' : 'var(--grad)';
+  a.textContent = fmt(p.n);
+  return { tr, bar: g.firstChild, num: g.lastChild, after: a, p };
+});
+function drawLedger(S, cur) {
+  const fd = S.ledMode === 'fd', nFd = Math.floor(S.replay + 1e-6);
+  ROWS.forEach((r, i) => {
+    const id = r.p.id;
+    const shown = fd ? (i < nFd ? 1 : 0)
+      : id.startsWith('W1') ? clamp(S.bwd - 4, 0, 1) : id.startsWith('b1') ? clamp(S.bwd - 3, 0, 1) : clamp(S.bwd - 1, 0, 1);
+    r.bar.style.width = (shown * Math.abs(r.p.g) / 0.6 * 70) + 'px';
+    r.num.style.opacity = shown > 0.5 ? 1 : 0;
+    r.after.style.opacity = S.upd;
+    r.tr.classList.toggle('cur', i === cur);
+  });
+  $('lfoot').innerHTML = fd ? `forward passes so far: <b>${Math.min(18, Math.floor(S.replay * 2 + 1e-6))}</b>`
+    : S.upd > 0.5 ? `after one step (lr ${LR}): <span class="cs">new values</span>` : `1 forward + 1 backward pass`;
+}
+
+// KaTeX cards
+const C = { w: '#58C4DD', a: '#83C167', g: '#F4D345', n: '#c792ea', t: '#5CD0B3', l: '#FC6255' };
+const tx = v => fmt(v).replace('−', '-');
+$('chainbody').innerHTML = [
+  K(String.raw`\frac{\partial L}{\partial W1_{00}} = \underbrace{\textcolor{${C.t}}{${tx(LOCAL[0])}}}_{\partial z/\partial w}\times\underbrace{\textcolor{${C.t}}{${tx(LOCAL[1])}}}_{\partial h/\partial z}\times\underbrace{\textcolor{${C.t}}{${tx(LOCAL[2])}}}_{\partial \hat y/\partial h}\times\underbrace{\textcolor{${C.t}}{(${tx(LOCAL[3])})}}_{\partial L/\partial \hat y} = \textcolor{${C.n}}{${tx(CHAIN)}}`, { trust: true, strict: false }),
+  `<div class="note">The nudge measured ${fmt(DL, 4)} / ${NUDGE} = ${fmt(DL / NUDGE, 2)}. Same slope, no extra forward pass.</div>`,
+].map(s => `<div class="row">${s}</div>`).join('');
+$('meetbody').innerHTML = [
+  K(String.raw`\frac{\partial L}{\partial x_0} = \underbrace{\delta_{1,0}\,W1_{00}}_{\text{via } h_0} + \underbrace{\delta_{1,1}\,W1_{10}}_{\text{via } h_1} = \textcolor{${C.n}}{${tx(VIA[0])}} + \textcolor{${C.g}}{${tx(VIA[1])}} = \textcolor{${C.n}}{${tx(GX0)}}`),
+  `<div class="note">Do this for every neuron of a layer at once and the sum over paths becomes a matrix product: Wᵀδ.</div>`,
+].map(s => `<div class="row">${s}</div>`).join('');
+$('eqbody').innerHTML = K(String.raw`\begin{aligned}
+ \textcolor{${C.g}}{\delta_l} &= \big(\htmlId{eq-W}{\textcolor{${C.w}}{W_{l+1}^{\top}}}\,\htmlId{eq-d2}{\textcolor{${C.g}}{\delta_{l+1}}}\big)\odot\htmlId{eq-sp}{\textcolor{${C.t}}{\sigma'(z_l)}} \\[6pt]
+ \frac{\partial L}{\partial W_l} &= \htmlId{eq-d1}{\textcolor{${C.g}}{\delta_l}}\;\htmlId{eq-a}{\textcolor{${C.a}}{a_{l-1}^{\top}}}
+\end{aligned}`, { displayMode: true, trust: true, strict: false })
+  + `<div class="note">Here: δ₁ = (w₂ δ₂) ⊙ σ′(z₁) = (${fmt(D1[0])}, ${fmt(D1[1])}), and a₀ = x. ⊙ multiplies element by element.</div>`;
+morphTerms = ['eq-W', 'eq-d2', 'eq-sp', 'eq-d1', 'eq-a'].map(id => document.getElementById(id)).filter(Boolean);
+$('outerbody').innerHTML = [
+  K(String.raw`\frac{\partial L}{\partial W_1} = \delta_1 x^{\top} = \begin{pmatrix}\textcolor{${C.n}}{${tx(D1[0])}}\\ \textcolor{${C.g}}{${tx(D1[1])}}\end{pmatrix}\begin{pmatrix}${X[0].toFixed(1)} & ${X[1].toFixed(1)}\end{pmatrix} = \begin{pmatrix}\textcolor{${C.n}}{${tx(GW1[0][0])}} & \textcolor{${C.n}}{${tx(GW1[0][1])}}\\ \textcolor{${C.g}}{${tx(GW1[1][0])}} & \textcolor{${C.g}}{${tx(GW1[1][1])}}\end{pmatrix}`),
+  `<div class="note">Shapes: (2 × 1)(1 × 2) = 2 × 2, the shape of W₁. In a batch, these outer products are summed (or averaged, for a mean loss) over the examples.</div>`,
+].map(s => `<div class="row">${s}</div>`).join('');
+
+/* =====================================================================
+   7. [ENGINE] PLAYER: timeline, chapter map, keys, predict, captions, code panel
+   ===================================================================== */
+/* @engine:player */
+/* ml-explainer engine: PLAYER. Timeline state, chapter map, transport + keys, pause-and-predict, captions, code panel.
+   Needs from the topic: BEATS, CHAPTERS, CODE. Optional (function declaration): rerunUser() for the tweak beat.
+   Edit here, then run scripts/sync-engine.mjs. */
+let t = 0, playing = false, speed = 1, lastBeat = -1, S_now = null;
+const answered = new Map();      // beat index → chosen option
+let userAnimStart = performance.now();   // the tweak beat's own clock (the viewer's run animates while paused)
+
+// chapter map: one segment per chapter sized by duration, a tick per beat; click or drag to scrub
+const segs = $('segs'); const chDur = CHAPTERS.map(() => 0), chStart = CHAPTERS.map(() => Infinity);
+BEATS.forEach((b, i) => { chDur[b.ch] += b.dur; chStart[b.ch] = Math.min(chStart[b.ch], starts[i]); });
+const segEls = CHAPTERS.map((name, c) => {
+  const s = document.createElement('div'); s.className = 'seg'; s.style.flex = chDur[c];
+  s.innerHTML = `<i></i><span>${name}</span>`;
+  BEATS.forEach((b, i) => { if (b.ch === c && starts[i] > chStart[c]) { const tk = document.createElement('div'); tk.className = 'tick'; tk.style.left = ((starts[i] - chStart[c]) / chDur[c] * 100) + '%'; s.appendChild(tk); } });
+  segs.appendChild(s); return s;
+});
+function timeFromX(clientX) {
+  for (let c = 0; c < segEls.length; c++) {
+    const r = segEls[c].getBoundingClientRect();
+    if (clientX <= r.right + 2 || c === segEls.length - 1) return clamp(chStart[c] + clamp((clientX - r.left) / r.width, 0, 1) * chDur[c], 0, TOTAL - 0.01);
+  }
+}
+let scrubbing = false;
+$('track').addEventListener('pointerdown', e => { scrubbing = true; $('track').setPointerCapture(e.pointerId); seek(timeFromX(e.clientX)); });
+$('track').addEventListener('pointermove', e => { if (scrubbing) seek(timeFromX(e.clientX)); });
+$('track').addEventListener('pointerup', () => scrubbing = false);
+$('track').addEventListener('keydown', e => { if (e.key === 'Home') seek(0); else if (e.key === 'End') seek(TOTAL); });
+
+function seek(nt) { t = clamp(nt, 0, TOTAL - 0.01); holdVoice = false; }
+function setPlaying(p) {
+  playing = p; if (p) { holdVoice = false; const vs = $('voicestart'); if (vs) vs.classList.remove('show'); }
+  $('playicon').innerHTML = p ? '<path d="M3 2h4v12H3zM9 2h4v12H9z"/>' : '<path d="M4 2l10 6-10 6z"/>';
+  $('play').setAttribute('aria-label', p ? 'Pause' : 'Play');
+}
+function gotoBeat(i) { i = clamp(i, 0, BEATS.length - 1); seek(starts[i] + 0.001); }
+$('play').onclick = () => { if (t >= TOTAL - 0.05) seek(0); setPlaying(!playing); };
+$('next').onclick = () => gotoBeat(beatAt(t) + 1);
+$('prev').onclick = () => { const i = beatAt(t); gotoBeat(t - starts[i] > 1.5 ? i : i - 1); };
+$('speed').onchange = e => speed = +e.target.value;
+$('codebtn').onclick = () => { $('code').classList.toggle('open'); $('codebtn').classList.toggle('on'); };
+$('viewbtn').onclick = () => resetView();
+// transcript on/off: remembered per viewer (storage can be blocked: then it just resets on reload)
+const store = { get(k) { try { return localStorage.getItem('mlx.' + k); } catch { return null; } }, set(k, v) { try { localStorage.setItem('mlx.' + k, v); } catch {} } };
+function setCaptions(on) {
+  document.body.classList.toggle('nocap', !on); const b = $('capbtn');
+  b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); b.title = on ? 'Hide transcript (T)' : 'Show transcript (T)';
+  store.set('captions', on ? '1' : '0');
+}
+$('capbtn').onclick = () => setCaptions(document.body.classList.contains('nocap'));
+setCaptions(store.get('captions') !== '0');
+
+// narration: one <audio> follows the timeline (seek, pause, speed). At a predict/tweak pause the sentence is allowed to finish.
+let holdVoice = false, voiceOn = !!VOICE && store.get('voice') !== '0', voiceStarting = false, voiceTried = false;
+const audio = new Audio(); audio.preload = 'auto';
+let audioBeat = -1;
+$('voicebtn').style.display = VOICE ? '' : 'none';
+function setVoice(on) {
+  voiceOn = on && !!VOICE; const b = $('voicebtn');
+  b.classList.toggle('on', voiceOn); b.setAttribute('aria-pressed', voiceOn); b.title = voiceOn ? 'Mute narration (V)' : 'Turn on narration (V)';
+  $('voiceicon').innerHTML = voiceOn ? '<path d="M2 6h3l4-3v10l-4-3H2zM11 5.2a4 4 0 0 1 0 5.6l-.9-.9a2.7 2.7 0 0 0 0-3.8zM12.8 3.4a6.5 6.5 0 0 1 0 9.2l-.9-.9a5.2 5.2 0 0 0 0-7.4z"/>'
+                                    : '<path d="M2 6h3l4-3v10l-4-3H2zM10.6 6.1l.9-.9L13 6.7l1.5-1.5.9.9L13.9 7.6l1.5 1.5-.9.9L13 8.5 11.5 10l-.9-.9 1.5-1.5z"/>';
+  if (VOICE) store.set('voice', voiceOn ? '1' : '0');
+  if (!voiceOn) audio.pause();
+}
+$('voicebtn').onclick = () => setVoice(!voiceOn);
+setVoice(voiceOn);
+$('voicestart').onclick = () => setPlaying(true);
+// test once at load whether this browser lets sound start before a click; if not, wait at the start with a big play button
+if (VOICE && voiceOn && !REDUCED) {
+  const probe = new Audio(VOICE.clips.find(Boolean).src); probe.volume = 0;
+  probe.play().then(() => { probe.pause(); voiceTried = true; }).catch(e => {
+    if (e.name !== 'NotAllowedError') return; voiceTried = true; seek(0); setPlaying(false); $('voicestart').classList.add('show'); });
+}
+function voiceTick(S) {
+  const clip = VOICE && VOICE.clips[S.beat];
+  if (!voiceOn || !clip) { if (!audio.paused) audio.pause(); return; }
+  if (audioBeat !== S.beat) { audio.pause(); audio.src = clip.src; audioBeat = S.beat; voiceStarting = false; }
+  if (playing) {
+    audio.playbackRate = speed;
+    if (S.local >= clip.dur - 0.05) return;
+    if (audio.paused) {
+      if (voiceStarting) return; voiceStarting = true;
+      const go = () => { try { audio.currentTime = S_now ? S_now.local : S.local; } catch {}
+        audio.play().then(() => { voiceStarting = false; voiceTried = true; }).catch(e => {
+          voiceStarting = false;
+          // the browser blocks sound until the viewer interacts: the first time, wait at the start with a big play button
+          if (e.name === 'NotAllowedError' && !voiceTried) { voiceTried = true; setPlaying(false); $('voicestart').classList.add('show'); }
+        }); };
+      audio.readyState >= 1 ? go() : audio.addEventListener('loadedmetadata', go, { once: true });
+    } else if (Math.abs(audio.currentTime - S.local) > 0.35 * Math.max(1, speed)) audio.currentTime = S.local;
+  } else if (!holdVoice && !audio.paused) audio.pause();
+}
+addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+  if (e.code === 'Space') { e.preventDefault(); $('play').click(); }
+  else if (e.code === 'ArrowRight') $('next').click();
+  else if (e.code === 'ArrowLeft') $('prev').click();
+  else if (e.key === 'c' || e.key === 'C') $('codebtn').click();
+  else if (e.key === 'r' || e.key === 'R') resetView();
+  else if (e.key === 't' || e.key === 'T') $('capbtn').click();
+  else if (e.key === 'v' || e.key === 'V') $('voicebtn').click();
+});
+if ($('tnext')) $('tnext').onclick = () => { gotoBeat(beatAt(t) + 1); setPlaying(true); };
+
+// pause-and-predict: the beat with `predict` asks; the next beat answers
+function renderPredict(i) {
+  const b = BEATS[i], p = b.predict, el = $('predict'), ans = answered.get(i);
+  el.innerHTML = `<div class="q">${p.q}</div><div class="opts">${p.options.map((o, j) =>
+    `<button class="opt ${ans !== undefined ? (j === p.correct ? 'right' : (j === ans ? 'wrong' : '')) : ''}" data-j="${j}" ${ans !== undefined ? 'disabled' : ''}>${o}</button>`).join('')}</div>
+    <div class="fb">${ans !== undefined ? (ans === p.correct ? '✓ ' : 'Not quite. ') + p.explain : 'Pick one. The video waits for you.'}</div>
+    ${ans !== undefined ? '<div style="margin-top:10px"><button class="btn primary" id="pcont">Show me ▸</button></div>' : ''}`;
+  el.querySelectorAll('.opt').forEach(btn => btn.onclick = () => { answered.set(i, +btn.dataset.j); renderPredict(i); });
+  const pc = $('pcont'); if (pc) pc.onclick = () => { gotoBeat(i + 1); setPlaying(true); };
+}
+
+// captions, chapter label and code follow the beat
+const capEl = $('captext'), chapEl = $('chapname');
+function onBeatChange(i) {
+  const b = BEATS[i];
+  const put = () => { capEl.innerHTML = typeof b.cap === 'function' ? b.cap() : b.cap; capEl.classList.remove('fade'); };
+  if (lastBeat === -1 || REDUCED) put(); else { capEl.classList.add('fade'); setTimeout(put, 220); }
+  chapEl.textContent = i === 0 ? '' : `${b.ch + 1} · ${CHAPTERS[b.ch]}`;
+  const code = CODE[b.code || codeFor(i)];
+  if (code) { $('codenote').textContent = code[0]; $('codepre').innerHTML = hl(code[1]); }
+  if (b.predict) renderPredict(i);
+  if (b.tweak) { userAnimStart = performance.now(); if (typeof rerunUser === 'function') rerunUser(); }
+  segEls.forEach((s, c) => s.classList.toggle('cur', c === b.ch));
+}
+function codeFor(i) { for (let j = i; j >= 0; j--) if (BEATS[j].code) return BEATS[j].code; return Object.keys(CODE)[0]; }
+function hl(src) {
+  const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  return src.split('\n').map(line => {
+    const ci = line.indexOf('#'); let code = ci >= 0 ? line.slice(0, ci) : line, cm = ci >= 0 ? line.slice(ci) : '';
+    code = esc(code).replace(/\b(import|from|as|def|return|for|in|if|else|print|range|lambda|class|while|not|and|or)\b/g, '<span class="kw">$1</span>')
+                    .replace(/(?<![\w.])(-?\d+\.?\d*(?:e-?\d+)?)/g, '<span class="nu">$1</span>');
+    return code + (cm ? `<span class="cm">${esc(cm)}</span>` : '');
+  }).join('\n');
+}
+
+// series: <link rel="next" href="02-....html" title="..."> in <head> shows a "Next episode" button on the last beat
+const nextLink = document.querySelector('link[rel=next]');
+if (nextLink) { $('nextep').href = nextLink.getAttribute('href'); $('nextep').textContent = `Next: ${nextLink.title || 'next episode'} ▸`; }
+
+// everything the engine draws itself: predict/tweak cards, chapter progress, clock, next-episode button
+const fmtClock = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+function applyChrome(S) {
+  const beat = BEATS[S.beat];
+  setOp($('predict'), beat.predict && S.local >= beat.T - 0.2 ? 1 : 0);
+  if ($('tweak')) setOp($('tweak'), beat.tweak && S.local >= beat.T * 0.6 ? 1 : 0);
+  segEls.forEach((s, c) => { s.firstChild.style.width = (clamp((t - chStart[c]) / chDur[c], 0, 1) * 100) + '%'; });
+  $('time').textContent = `${fmtClock(t)} / ${fmtClock(TOTAL)}`;
+  if (nextLink) $('nextep').classList.toggle('show', S.beat === BEATS.length - 1 && S.local > beat.T);
+}
+/* @end:player */
+
+/* =====================================================================
+   8. [TOPIC] the tweak card (rerunUser) and hover picking
+   ===================================================================== */
+const depthIn = $('depth'); let userAct = 'sig';
+const userN = () => +depthIn.value;
+const userChain = () => ({ n: userN(), act: userAct === 'sig' ? 'sig' : 'relu', a0: userAct === 'dead' ? -0.5 : 0.5 });
+document.querySelectorAll('#tweak .act').forEach(b => b.onclick = () => {
+  userAct = b.dataset.a; document.querySelectorAll('#tweak .act').forEach(x => x.classList.toggle('on', x === b)); rerunUser();
+});
+function rerunUser() {
+  const c = userChain(), s = chainSlopes(c.n, c.act, c.a0), g = prod(s);
+  userAnimStart = performance.now();
+  $('dv').textContent = c.n;
+  const verdict = g === 0 ? '<b class="cl">dead</b>: one zero slope blocks everything'
+    : g < 1e-3 ? '<b class="cl">vanished</b>: the first layer barely learns'
+    : g < 0.5 ? '<b class="cs">fading</b>: early layers learn more slowly' : '<b class="ca">gets through</b>';
+  $('tres').innerHTML = `${c.n} slope${c.n > 1 ? 's' : ''} multiplied: ${s.slice(0, 3).map(v => fmt(v)).join(' × ')}${c.n > 3 ? ' × …' : ''}<br>reaches layer 1: <b>${fmtG(g)}</b>, ${verdict}`;
+}
+depthIn.addEventListener('input', rerunUser);
+$('trun').onclick = () => { userAnimStart = performance.now(); };
+rerunUser();
+
+// hover: every node, edge and bias explains itself
+const PICK = [...Object.values(N).map(n => n.mesh), ...Object.values(E).map(e => e.rod.mesh), ...Object.values(BIAS).map(b => b.cube)];
+function nodeInfo(name) {
+  if (name[0] === 'x') { const k = +name[1]; return `input x${SUB[k]} = ${f1(X[k])}` + (k === 0 ? `<br>∂L/∂x₀ = ${fmt(GX0)} (two paths)` : ''); }
+  if (name[0] === 'h') { const j = +name[1]; return `hidden neuron ${j}<br>z = ${fmt(F.z1[j])}, h = σ(z) = ${fmt(F.h[j])}<br><span class="ct">σ′(z) = ${fmt(DSIG[j])}</span><br>∂L/∂h = ${fmt(GH[j])}, <span class="${cls(D1[j])}">δ₁ = ${fmt(D1[j])}</span>`; }
+  if (name === 'y') return `output ŷ = ${fmt(F.yhat)} (target ${f1(Y)})<br><span class="cn">δ₂ = ŷ − y = ${fmt(D2)}</span>`;
+  return `<span class="cl">loss L = ½(ŷ − y)² = ${fmt(F.L)}</span><br>after one step: ${fmt(L_AFTER)}`;
+}
+function paramInfo(id) {
+  const p = PARAMS.find(q => q.id === id);
+  return `<span class="cw">${p.nm} = ${f1(p.v)}</span><br><span class="${cls(p.g)}">∂L/∂${p.nm} = ${fmt(p.g)}</span><br><span class="cs">after one step: ${fmt(p.n)}</span>`;
+}
+canvas.addEventListener('pointermove', e => {
+  if (e.buttons || !S_now || S_now.netOp < 0.5) { hideTip(); return; }
+  pick(e);
+  const hit = ray.intersectObjects(PICK.filter(m => m.visible))[0];
+  if (!hit) { hideTip(); return; }
+  const u = hit.object.userData;
+  if (u.node) showTip(nodeInfo(u.node), e.clientX, e.clientY);
+  else if (u.edge === 'yL') showTip(`ŷ → L: ∂L/∂ŷ = ŷ − y = ${fmt(D2)}`, e.clientX, e.clientY);
+  else showTip(paramInfo(u.edge || u.bias), e.clientX, e.clientY);
+});
+canvas.addEventListener('pointerleave', hideTip);
+
+/* portrait phones: the network is wide, so step the camera back */
+function scriptedCam(S) { const c = { ...S.cam }; if (innerWidth < innerHeight) { c.dist *= 2.5; c.ty -= 0.4; c.tx = lerp(c.tx, 0.7, 0.7); } return c; }
+
+/* =====================================================================
+   9. [TOPIC] APPLY STATE → SCREEN. The engine then applies the camera, labels and player chrome.
+   ===================================================================== */
+const el = { title: $('title'), ledger: $('ledger'), naive: $('naive'), chainc: $('chainc'), meet: $('meet'), eq: $('eq'), outer: $('outer'), recap: $('recap') };
+const FOCUS = {
+  path: { nodes: new Set(['x0', 'h0', 'y', 'L']), edges: new Set(['W1_00', 'w2_0', 'yL']) },
+  meet: { nodes: new Set(['x0', 'h0', 'h1']), edges: new Set(['W1_00', 'W1_10']) },
+};
+const PATH_SEGS = [[E.W1_00, NUDGE, DZ], [null, DZ, DH], [E.w2_0, DH, DYH], [E.yL, DYH, DL]];
+function apply(S) {
+  setOp(el.title, S.titleOp); setOp(el.ledger, S.ledgerOp); setOp(el.naive, S.naiveOp); setOp(el.chainc, S.chainCardOp);
+  setOp(el.meet, S.meetCardOp); setOp(el.eq, S.eqOp); setOp(el.outer, S.outerOp); setOp(el.recap, S.recapOp);
+  const beat = BEATS[S.beat];
+  setMatOp(floorMat, Math.max(S.netOp, S.chainOp, S.deepOp), 0.6);
+
+  // ---- the 2-2-1 network
+  net.visible = S.netOp > 0.01;
+  const fs = FOCUS[S.focus] || FOCUS.path;
+  const dimN = name => S.netOp * (fs.nodes.has(name) ? 1 : 1 - 0.82 * S.focusAmt);
+  const dimE = key => S.netOp * (fs.edges.has(key) ? 1 : 1 - 0.82 * S.focusAmt);
+  const bOn = clamp(S.bwd * 2, 0, 1), fw = st => clamp(S.fwd - st, 0, 1);
+  const rFrac = S.replay % 1, replaying = S.replay > 0 && S.replay < 9 && rFrac > 0.001;
+  const cur = replaying ? Math.floor(S.replay) : -1;                 // the parameter being nudged right now
+  const rp = replaying ? rFrac * 3 : -1;                              // a forward pass in progress: 0 … 3
+  const pHi = S.paramHi * (0.55 + 0.45 * Math.sin(S.local * 5));
+  drawLedger(S, cur);
+
+  for (const [name, n] of Object.entries(N)) {
+    let hex = COL.idle, k = 0;
+    const fk = name[0] === 'x' ? clamp(S.fwd * 4, 0, 1) * (0.35 + 0.65 * X[+name[1]])
+      : name[0] === 'h' ? clamp((S.fwd - 0.9) * 6, 0, 1) * F.h[+name[1]]
+      : name === 'y' ? clamp((S.fwd - 1.9) * 6, 0, 1) * (0.3 + F.yhat) : clamp((S.fwd - 2.85) * 6, 0, 1);
+    if (fk > 0) { hex = name === 'L' ? COL.loss : COL.act; k = fk * (1 - 0.75 * bOn); }
+    if (rp >= 0 && name !== 'L') { const st = name[0] === 'x' ? 0 : name[0] === 'h' ? 1 : 2; if (rp > st - 0.1 && rp < st + 0.4) k = Math.max(k, 0.8); }
+    let bg = 0, bk = 0;
+    if (name === 'y') { bk = clamp(S.bwd * 1.5, 0, 1); bg = D2; }
+    else if (name[0] === 'h') { const j = +name[1]; bk = clamp(S.bwd - 2, 0, 1); bg = lerp(GH[j], D1[j], clamp(S.bwd - 3, 0, 1)); }
+    else if (name === 'x0' && S.focus === 'meet') { bk = S.focusAmt; bg = GX0; }
+    if (name !== 'L' && bk > 0.02) { hex = gradHex(bg); k = bk * mag(bg); }
+    if (name === 'L') { const r = 0.32 + 1.15 * Math.sqrt(lerp(F.L, L_AFTER, S.upd)); n.mesh.scale.setScalar(r); n.halo.scale.setScalar(r * 1.6); }
+    paint(n, hex, k, dimN(name));
+  }
+
+  for (const e of Object.values(E)) {
+    const key = e.key, isW1 = key[0] === 'W', isW2 = key[0] === 'w', isL = key === 'yL';
+    const j = +key[3], kk = +key[4];
+    const wNow = lerp(e.w, e.wNew, S.upd), r = isL ? 0.05 : 0.035 + 0.11 * Math.abs(wNow), op = dimE(key);
+    e.rod.set(e.A, e.B, r); setMatOp(e.rod.mesh.material, op, 0.9);
+    const st = isW1 ? 0 : isW2 ? 1 : 2;
+    let gHex = COL.act, gk = 0.25 * fw(st) * (1 - bOn);
+    if (!isL && pHi > 0) { gHex = COL.w; gk = Math.max(gk, 0.55 * pHi); }
+    if (cur >= 0 && PARAMS[cur].id === key) { gHex = COL.step; gk = 0.85; }
+    const g = isW1 ? GW1[j][kk] : isW2 ? GW2[j] : D2;
+    const ba = isW1 ? clamp(S.bwd - 4, 0, 1) : isW2 ? clamp(S.bwd - 1, 0, 1) : clamp(S.bwd * 1.5, 0, 1);
+    if (ba > 0.02) { gHex = gradHex(g); gk = ba * mag(g) * 0.8; }
+    if (S.focus === 'meet' && S.focusAmt > 0.01 && isW1 && kk === 0) { gHex = gradHex(VIA[j]); gk = lerp(gk, 0.85 * mag(VIA[j]), S.focusAmt); }
+    if (S.focus === 'path' && S.focusAmt > 0.01 && fs.edges.has(key) && S.slopeOp > 0.01) { gHex = COL.slope; gk = Math.max(gk, 0.6 * S.slopeOp * S.focusAmt); }
+    e.gm.color.set(gHex); e.glow.set(e.A, e.B, r + 0.05 + 0.07 * gk); setMatOp(e.gm, gk * op, 0.75);
+    // travelling pulses: forward (green) A → B, backward (gradient colour) B → A
+    let pos = null, pHex = COL.act;
+    const fq = rp >= 0 ? rp - st : S.fwd - st;
+    if (fq > 0.02 && fq < 0.98) pos = along(e, fq);
+    const bS = isW1 ? 4 : isW2 ? 2 : 0, bq = S.bwd - bS;
+    if (bq > 0.02 && bq < 0.98) { pos = along(e, 1 - bq); pHex = gradHex(isW2 ? GH[j] : g); }
+    e.pulse.visible = !!pos && op > 0.05;
+    if (pos) { e.pulse.position.copy(pos); e.pm.color.set(pHex); setMatOp(e.pm, op, 0.9); }
+  }
+
+  for (const b of Object.values(BIAS)) {
+    const op = S.netOp * (1 - 0.82 * S.focusAmt), v = lerp(b.v, b.vNew, S.upd), s = 0.22 + 0.35 * Math.abs(v);
+    b.cube.scale.setScalar(s); setMatOp(b.mat, op, 0.9); setMatOp(b.stem.mesh.material, op, 0.45);
+    let gHex = COL.w, gk = pHi > 0 ? 0.6 * pHi : 0;
+    if (cur >= 0 && PARAMS[cur].id === b.key) { gHex = COL.step; gk = 0.85; }
+    const g = b.key === 'b2' ? GB2 : GB1[+b.key[3]], ba = b.key === 'b2' ? clamp(S.bwd - 1, 0, 1) : clamp(S.bwd - 3, 0, 1);
+    if (ba > 0.02) { gHex = gradHex(g); gk = ba * mag(g); }
+    b.gm.color.set(gHex); b.glow.scale.setScalar(s * 1.7); setMatOp(b.gm, gk * op, 0.35);
+  }
+
+  // layer plates: forward = green, backward = yellow (gradient present)
+  PLATES.forEach((p, l) => {
+    const f = l === 0 ? clamp(S.fwd * 4, 0, 1) : l === 1 ? clamp((S.fwd - 0.9) * 6, 0, 1) : clamp((S.fwd - 1.9) * 6, 0, 1);
+    const b = l === 0 ? clamp(S.bwd - 4, 0, 1) : l === 1 ? clamp(S.bwd - 2, 0, 1) : clamp(S.bwd * 1.5, 0, 1);
+    p.mat.color.set(b > 0.02 ? COL.gpos : f > 0.02 ? COL.act : COL.idle);   // a plate shows that a gradient is there, the edges show its sign
+    const a = b > 0.02 ? 0.08 + 0.12 * b : 0.06 + 0.15 * f * (1 - bOn);
+    setMatOp(p.mat, S.netOp * (1 - 0.6 * S.focusAmt), a); p.lmat.color.copy(p.mat.color); setMatOp(p.lmat, S.netOp * (1 - 0.6 * S.focusAmt), 0.35);
+  });
+
+  setMatOp(tgtRing.material, S.netOp * S.targetOp); setMatOp(missRod.mesh.material, S.netOp * S.targetOp);
+  const ringOp = S.netOp * Math.max(S.focus === 'path' ? S.focusAmt * S.slopeOp : 0, clamp((S.bwd - 3) * 2, 0, 1) * (1 - clamp(S.bwd - 4.2, 0, 1) * 0.6));
+  setMatOp(ringMat, ringOp, 0.9); setMatOp(ringMat1, S.netOp * clamp((S.bwd - 3) * 2, 0, 1) * (1 - clamp(S.bwd - 4.2, 0, 1) * 0.6), 0.9);
+  [sigRing, sigRing1].forEach(rg => rg.lookAt(camera.position));
+
+  // the nudge following one path (beat 6)
+  const nOn = S.focus === 'path' ? S.focusAmt : 0;
+  nudgeBall.visible = nOn > 0.01 && S.nudge > 0.01 && S.nudge < 3.98;
+  if (nudgeBall.visible) {
+    const sI = Math.min(3, Math.floor(S.nudge)), q = S.nudge - sI, [seg, d0, d1] = PATH_SEGS[sI];
+    nudgeBall.position.copy(seg ? along(seg, q) : P.h0);
+    nudgeBall.scale.setScalar(0.12 + 16 * Math.abs(lerp(d0, d1, q)) + (seg ? 0 : 0.25 * Math.sin(Math.PI * q)));
+    setMatOp(nudgeMat, nOn * S.netOp, 0.95);
+  }
+
+  // ---- the deep chain (chapter 5)
+  chainG.visible = S.chainOp > 0.01; S.chainDone = 0;
+  if (chainG.visible) {
+    const c = beat.tweak ? userChain() : { n: 10, act: S.chainAct === 'sig' ? 'sig' : 'relu', a0: S.chainAct === 'dead' ? -0.5 : 0.5 };
+    const p = beat.tweak ? clamp((performance.now() - userAnimStart) / 2600, 0, 1) : clamp((S.local - 0.3) / Math.max(beat.T, 0.1), 0, 1);
+    const s = chainSlopes(c.n, c.act, c.a0), front = c.n * (1 - p);
+    let a = c.a0; const acts = [a]; for (let i = 0; i < c.n; i++) { a = c.act === 'sig' ? sig(a) : Math.max(a, 0); acts.push(a); }
+    const gAt = i => prod(s.slice(i));                                  // what has arrived at node i from the output
+    const bright = g => g <= 0 ? 0 : clamp(1 + Math.log10(g) / 4, 0.03, 1);     // log scale: 10⁻⁴ and below → dark
+    CN.forEach((nd, i) => {
+      const on = i <= c.n; nd.mesh.visible = nd.halo.visible = on; if (!on) return;
+      nd.mesh.position.copy(chainPos(i, c.n)); nd.halo.position.copy(nd.mesh.position);
+      if (i >= front - 1e-6) { const g = gAt(i); paint(nd, g > 0 ? COL.gpos : COL.idle, bright(g), S.chainOp); }
+      else paint(nd, acts[i] > 0 ? COL.act : COL.idle, acts[i] > 0 ? 0.25 : 0, S.chainOp);
+    });
+    CE.forEach((ce, i) => {
+      const on = i < c.n; ce.rod.mesh.visible = ce.glow.mesh.visible = on; if (!on) return;
+      const A = chainPos(i, c.n), B = chainPos(i + 1, c.n), dir = B.clone().sub(A).normalize();
+      const a2 = A.clone().addScaledVector(dir, 0.42), b2 = B.clone().addScaledVector(dir, -0.42);
+      ce.rod.set(a2, b2); setMatOp(ce.rod.mesh.material, S.chainOp, 0.8);
+      const lit = clamp(i + 1 - front, 0, 1);
+      ce.glow.set(b2, b2.clone().lerp(a2, lit), 0.15); ce.gm.color.set(COL.gpos); setMatOp(ce.gm, S.chainOp * (lit > 0 ? bright(gAt(i)) : 0), 0.8);
+    });
+    const fi = Math.floor(front - 1e-6);
+    chainPulse.visible = p > 0 && p < 1 && fi >= 0 && fi < c.n;
+    if (chainPulse.visible) { chainPulse.position.copy(chainPos(fi + 1, c.n).lerp(chainPos(fi, c.n), fi + 1 - front)); chainPulseMat.color.set(COL.gpos); setMatOp(chainPulseMat, S.chainOp * Math.max(0.15, bright(gAt(fi + 1))), 0.9); }
+    S.chainDone = p >= 0.995 ? 1 : 0;
+    const txt = `reaches layer 1: <b class="${prod(s) > 0 ? 'cg' : 'cl'}">${fmtG(prod(s))}</b>`;
+    if (chainLab.el.innerHTML !== txt) chainLab.el.innerHTML = txt;
+  }
+
+  // ---- the deep network and its residual paths (chapter 6)
+  deepG.visible = S.deepOp > 0.01;
+  if (deepG.visible) {
+    const p = clamp((S.local - 0.3) / Math.max(beat.T, 0.1), 0, 1);
+    DLAY.forEach((L, l) => {
+      const steps = DL_N - 1 - l, at = steps / (DL_N - 1) * 0.9, lit = clamp((p - at) * 8, 0, 1);
+      const b = lit * Math.max(0.6 ** steps, 0.85 * S.residOp);
+      paint(L, b > 0.02 ? COL.gpos : COL.idle, b, S.deepOp);
+      if (l < DL_N - 1) { const gm = DGAP[l]; gm.color.set(b > 0.05 ? COL.gpos : COL.w); setMatOp(gm, S.deepOp, 0.14 + 0.4 * b); }
+    });
+    setMatOp(residMat, S.deepOp * S.residOp, 0.9);
+  }
+}
+const TEST = { F, D2, GW2, GH, DSIG, D1, GW1, CHAIN, GX0, L_AFTER, CH, PARAMS, chainSlopes };   // extra data for probe checks on window.__gd
+
+/* =====================================================================
+   10. [ENGINE] FRAME LOOP. Keep last.
+   ===================================================================== */
+/* @engine:loop */
+/* ml-explainer engine: FRAME LOOP + test hook. Must be the last block of the main script.
+   Needs from the topic: apply(S). Optional: scriptedCam(S) → camera to use instead of S.cam (e.g. a portrait layout),
+   TEST = { ... } extra data exposed on window.__gd for probe checks.
+   Edit here, then run scripts/sync-engine.mjs. */
+addEventListener('resize', stageResize); stageResize();
+let prevNow = performance.now();
+function frame(now) {
+  const dt = Math.min(0.1, (now - prevNow) / 1000); prevNow = now;
+  if (playing) {
+    const i = beatAt(t), b = BEATS[i], pauseAt = starts[i] + b.T;
+    const nt = t + dt * speed;
+    // the video waits at pause-and-predict and tweak beats
+    if (((b.predict && !answered.has(i)) || b.tweak) && t < pauseAt && nt >= pauseAt) { t = pauseAt; setPlaying(false); holdVoice = true; }
+    else t = nt;
+    if (t >= TOTAL - 0.01) { t = TOTAL - 0.01; setPlaying(false); }
+  }
+  const S = stateAt(t); S_now = S;
+  if (S.beat !== lastBeat) { onBeatChange(S.beat); lastBeat = S.beat; }
+  apply(S);
+  applyCam(typeof scriptedCam === 'function' ? scriptedCam(S) : { ...S.cam });
+  updateLabels(S);
+  applyChrome(S);
+  voiceTick(S);
+  stageRender();
+  requestAnimationFrame(frame);
+}
+window.__gd = { stateAt, BEATS, CHAPTERS, DEFAULTS, CODE, starts, TOTAL, answered, seek: v => seek(v), gotoBeat,
+  get t() { return t; }, setPlaying, VOICE, get voice() { return { on: voiceOn, paused: audio.paused, time: audio.currentTime, beat: audioBeat, hold: holdVoice }; }, setVoice, ...(typeof TEST !== 'undefined' ? TEST : {}) };
+requestAnimationFrame(frame);
+if (!REDUCED) setPlaying(true);   // with reduced motion the viewer starts it
+/* @end:loop */
+</script>
+<script>
+addEventListener('error', e => { if (window.__noWebGL) return; const el = document.getElementById('err'); el.style.display = 'block'; el.textContent = 'Error: ' + e.message; });
+</script>
+</body>
+</html>

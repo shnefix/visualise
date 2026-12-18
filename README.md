@@ -184,6 +184,7 @@ Every page made in this project, playable live. Each one is a single self-contai
 | | Explainer | Stage | Size | |
 |---|---|---|---|---|
 | 📉 | **Gradient descent** (v2, the quality bar) | 3D | 68 KB | [▶ Play](https://shnefix.github.io/visualise/ml-viz/v2/gradient-descent.html) · [source](ml-viz/v2/gradient-descent.html) |
+| 🔁 | **Backpropagation** (+ study notes, lab, Anki cards) | 3D | 90 KB | [▶ Play](https://shnefix.github.io/visualise/ml-viz/backprop.html) · [source](ml-viz/backprop.html) · [notes](ml-viz/backprop.study.md) · [lab](ml-viz/backprop.lab.py) · [cards](ml-viz/backprop.anki.txt) |
 | 🔍 | **Attention** 🔊 | 3D | 3.7 MB | [▶ Play](https://shnefix.github.io/visualise/ml-viz/attention.html) · [source](ml-viz/attention.html) |
 | 🧱 | **Convolution** | 2D | 68 KB | [▶ Play](https://shnefix.github.io/visualise/ml-viz/cnn.html) · [source](ml-viz/cnn.html) |
 | 📚 | **Retrieval-augmented generation** | 3D | 84 KB | [▶ Play](https://shnefix.github.io/visualise/ml-viz/rag.html) · [source](ml-viz/rag.html) |
@@ -283,7 +284,7 @@ or just say *"explain backprop visually"* or *"make a Welch Labs style animation
 | `<topic>.lab.py` | NumPy from scratch, then PyTorch where the topic lives there, reproducing every number in the player and asserting the derivation numerically |
 | `<topic>.anki.txt` | 6–15 conceptual flashcards; Anki → File → Import, no setup |
 
-The skill plans prerequisites adaptively: maths the explainer depends on gets a bridge on the running example only when it's likely to be missing, never a separate course. See the skill's [`references/learning-method.md`](.claude/skills/ml-explainer/references/learning-method.md). A worked example of the whole arc, for *"help me understand backpropagation"*, is in [`docs/walkthrough-backprop/`](docs/walkthrough-backprop).
+The skill plans prerequisites adaptively: maths the explainer depends on gets a bridge on the running example only when it's likely to be missing, never a separate course. See the skill's [`references/learning-method.md`](.claude/skills/ml-explainer/references/learning-method.md). A worked example of the whole arc, for *"help me understand backpropagation"*, is in [`docs/walkthrough-backprop/`](docs/walkthrough-backprop): the plan sheet and prerequisite decisions, then the finished player [`ml-viz/backprop.html`](ml-viz/backprop.html) with its notes, lab and cards.
 
 For more control, [`prompts/explain-visually.md`](prompts/explain-visually.md) is a fill-in-the-blanks prompt. You can choose the phenomenon, the opening question, the running example, the naive attempt that fails, the knob for the "your turn" tweak, and 2D or 3D:
 
@@ -349,6 +350,7 @@ visualise/
 ├── ml-viz/                         ← the explainers (open these)
 │   ├── index.html                    launcher page
 │   ├── attention.html                🔊 narrated
+│   ├── backprop.html                 + backprop.study.md, .lab.py, .anki.txt (the companion)
 │   ├── cnn.html
 │   ├── rag.html
 │   ├── pfe-rag-pipeline.html         🔊 series ep. 1
@@ -362,7 +364,7 @@ visualise/
 │   ├── hooks/autosync.sh             commits + pushes after every Claude turn
 │   └── settings.json                 registers the hook
 ├── prompts/explain-visually.md     ← fill-in-the-blanks prompt
-├── docs/walkthrough-backprop/      ← the full learning arc for one request, with a checked lab
+├── docs/walkthrough-backprop/      ← how the skill planned the backprop explainer, from request to checked companion
 ├── voice-samples/                  ← the 4 narration voices compared
 ├── ml-visualizer-workspace/        ← eval run: with skill vs. without
 └── docs/                           ← README images
