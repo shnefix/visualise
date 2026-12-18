@@ -46,6 +46,9 @@ class Mulberry32:
     def uniform(self, n):
         return np.array([self() for _ in range(n)])
 
+    def integers(self, low, high, size):      # like numpy's Generator.integers: `size` ints in [low, high)
+        return np.array([low + math.floor(self() * (high - low)) for _ in range(size)])
+
     def normal(self, n):                      # Box-Muller, the cosine half: one N(0, 1) per two uniforms
         out = []
         for _ in range(n):
@@ -122,13 +125,21 @@ def tree(x, y, depth=99):
     return h
 
 
-def bag(x, y, k, B=50):
-    rng = Mulberry32(seed_for(777, k))
+def bag(x, y, rng, B=50):
+    """Bagging: B trees, each grown on a BOOTSTRAP sample, n draws with replacement from the n training points
+    (so each tree sees a full-size resample: about 63% of the points, some of them repeated). Average their predictions."""
     trees = []
-    for _ in range(B):
-        i = np.array([math.floor(rng() * len(x)) for _ in range(len(x))])   # bootstrap resample
-        trees.append(tree(x[i], y[i]))
-    return lambda q: sum(t(q) for t in trees) / B
+    for b in range(B):
+        idx = rng.integers(0, len(x), size=len(x))
+        trees.append(tree(x[idx], y[idx]))
+    return lambda q: np.mean([t(q) for t in trees])
+
+
+def fit_run(k, d, n=N0, sigma=SIG0):
+    """Draw training set D_k and fit a degree-d polynomial to it: the code panel's helper."""
+    x, y = make_data(k, n, sigma)
+    A = L.legvander(x, d)
+    return np.linalg.lstsq(A, y, rcond=None)[0]
 
 
 _noise = {}
@@ -149,7 +160,7 @@ def run_mc(fam="poly", d=1, lam=0.0, k=1, depth=99, n=N0, sigma=SIG0, T=T0, base
             c = fit_poly(x, y, d, lam)
             P[r], fx = L.legval(GRID, c), L.legval(x, c)
         else:
-            h = knn(x, y, k) if fam == "knn" else tree(x, y, depth) if fam == "tree" else bag(x, y, r)
+            h = knn(x, y, k) if fam == "knn" else tree(x, y, depth) if fam == "tree" else bag(x, y, Mulberry32(seed_for(777, r)))
             P[r], fx = [h(q) for q in GRID], np.array([h(q) for q in x])
         train[r] = np.mean((fx - y) ** 2)
         y_new = f(GRID) + sigma * fresh_noise(base, r)
@@ -221,6 +232,18 @@ check("train_d15", BASE[15]["train"], 4)
 check("b2_d15", BASE[15]["b2"], 2)             # 34.48: inflated by Monte Carlo error (see Part 3)
 check("var_d15", BASE[15]["variance"], 1)
 check("var_d5", BASE[5]["variance"], 3)
+check("b2_d5", BASE[5]["b2"], 4)
+
+# --- why degree 15 is so extreme: where its variance lives (verified: not floating-point error, see Part 3)
+R15 = BASE[15]
+inner = np.abs(GRID) <= 0.8 + 1e-9
+check("d15_var_inner", R15["var"][inner].mean(), 2)            # small between the dots
+out = 0.0
+for r in range(T0):
+    xr, _ = make_data(r)
+    beyond = (GRID < xr.min()) | (GRID > xr.max())             # extrapolation past this run's outermost points
+    out += np.sum((R15["P"][r, beyond] - R15["mean"][beyond]) ** 2)
+check("d15_out_pct", 100 * out / np.sum((R15["P"] - R15["mean"]) ** 2), 0)
 assert all(BASE[d + 1]["train"] <= BASE[d]["train"] + 1e-12 for d in range(15))   # nested models: training error never rises
 
 # --- the decomposition at x0 for the straight line, checked on numbers
@@ -257,7 +280,7 @@ check("b2_d1_n200", R1["b2"], 4)                                         # still
 S5 = run_mc(d=5, sigma=0.5)
 check("noise_s5", S5["noise"], 2)
 check("var_d5_s5", S5["variance"], 3)
-check("x_b2_d5_s5", S5["b2"], 4)
+check("b2_d5_s5", S5["b2"], 4)              # zero-mean noise: same expected fit, so only Monte Carlo error moves this
 check("x_var_ratio_s5", S5["variance"] / BASE[5]["variance"], 2)         # about (0.5/0.2)^2 = 6.25
 # ridge on degree 15
 LAMS = [0, 1e-4, 1e-3, 1e-2, 0.03, 0.1, 0.3, 1, 3, 10]
@@ -266,6 +289,12 @@ check("ridge_var_0.3", RID[0.3]["variance"], 3)
 check("ridge_b2_0.3", RID[0.3]["b2"], 4)
 check("ridge_test_0.3", RID[0.3]["test"], 3)
 check("ridge_b2_10", RID[10]["b2"], 3)
+check("ridge_var_10", RID[10]["variance"], 4)
+check("ridge_var_1e-4", RID[1e-4]["variance"], 1)       # the first, tiny penalty: variance AND bias^2 both fall
+check("ridge_b2_1e-4", RID[1e-4]["b2"], 2)
+lam_min = min(LAMS, key=lambda l: RID[l]["b2"])
+check("ridge_b2_min", RID[lam_min]["b2"], 4)            # past here, bias^2 rises with lambda
+print(f"bias^2 is smallest at lambda = {lam_min}")
 print("ridge, degree 15:  lambda  bias2  variance  test")
 for lam in LAMS:
     print(f"   {lam:>7}  {RID[lam]['b2']:.4f}  {RID[lam]['variance']:.4f}  {RID[lam]['test']:.4f}")
@@ -285,6 +314,23 @@ check("bag_b2", BG["b2"], 4)
 R2000 = run_mc(d=15, T=2000)
 check("b2_d15_T2000", R2000["b2"], 2)          # 34.48 at T=200 -> this
 check("x_var_d15_T2000", R2000["variance"], 1)
+
+# numerics: is degree 15's blow-up a floating-point artefact? Compare with a 60-digit solve on the worst-conditioned runs.
+conds = [np.linalg.cond(L.legvander(make_data(r)[0], 15)) for r in range(T0)]
+check("x_cond_max_d15", max(conds), 0)                    # ~1e4: well conditioned in the Legendre basis
+try:
+    import mpmath as mp
+    mp.mp.dps = 60
+    worst = 0.0
+    for r in np.argsort(conds)[-3:]:
+        x, y = make_data(int(r))
+        A = mp.matrix(L.legvander(x, 15).tolist())
+        c = mp.lu_solve(A.T * A, A.T * mp.matrix(y.tolist()))
+        exact = np.array([float(sum(c[j] * mp.legendre(j, g) for j in range(16))) for g in GRID])
+        worst = max(worst, np.max(np.abs(L.legval(GRID, fit_poly(x, y, 15)) - exact)))
+    print(f"max |float64 - 60-digit| prediction gap, degree 15: {worst:.1e}  (so the instability is statistical, not numerical)")
+except ImportError:
+    print("mpmath not installed: skipping the 60-digit check")
 
 print("\ndegree   train    bias2     var      sigma2   test(sum)  test(measured)")
 for d, R in enumerate(BASE):
