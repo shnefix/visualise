@@ -1,0 +1,1025 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Convolution</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+<script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+<style>
+/* @engine:core */
+/* ml-explainer engine CSS: player chrome shared by every explainer. Edit here, then run scripts/sync-engine.mjs. */
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);
+  font:15px/1.45 Inter,system-ui,sans-serif;overflow:hidden;-webkit-font-smoothing:antialiased}
+#app{position:fixed;inset:0}
+svg text{font-family:Inter,sans-serif}
+svg .mono{font-family:"JetBrains Mono",monospace}
+
+/* stage-anchored HTML labels (also the morph into the equation) */
+#labels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.lab{position:absolute;left:0;top:0;white-space:nowrap;font-size:12px;color:var(--dim);
+  transform:translate(-50%,-50%);will-change:transform,opacity;text-shadow:0 1px 3px #000}
+.lab.big{font-size:19px;font-weight:600}
+.lab.tag{background:rgba(11,13,16,.75);border:1px solid var(--line);padding:3px 8px;border-radius:6px;color:var(--fg)}
+.lab .katex{font-size:1.15em}
+.lab small{display:block;text-align:center;font-size:11px;opacity:.9}
+
+/* panels and cards */
+.panel,.card{position:absolute;background:var(--panel);border:1px solid var(--line);border-radius:12px;
+  backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.card{top:16px;left:16px;max-width:min(470px,calc(100vw - 32px));padding:14px 18px;pointer-events:auto}
+.card h4{margin:0 0 6px;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--dim);font-weight:600}
+.card .row{margin:5px 0}
+#recap{left:50%;top:44%;transform:translate(-50%,-50%);max-width:min(620px,calc(100vw - 32px));padding:22px 26px}
+#recap ol{margin:0;padding-left:22px} #recap li{margin:8px 0;font-size:17px}
+#title{position:absolute;left:50%;top:42%;transform:translate(-50%,-50%);text-align:center;pointer-events:none;width:calc(100% - 32px)}
+#title h1{font-size:clamp(30px,5vw,54px);margin:0;font-weight:700;letter-spacing:-.02em}
+#title p{color:var(--dim);font-size:clamp(15px,2vw,19px);margin:10px 0 0}
+
+/* predict + tweak */
+#predict{width:100%;max-width:min(540px,calc(100vw - 32px))}
+#predict .q{font-weight:600;margin-bottom:10px}
+.opts{display:flex;flex-direction:column;gap:8px}
+button{font:inherit;color:inherit}
+.opt{background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:8px;padding:9px 12px;text-align:left;cursor:pointer}
+.opt:hover:not(:disabled){border-color:var(--grad)}
+.opt.right{border-color:#83C167;background:rgba(131,193,103,.12)}
+.opt.wrong{border-color:var(--loss);background:rgba(252,98,85,.10)}
+.opt:disabled{cursor:default}
+.fb{margin-top:10px;color:var(--dim);min-height:1em}
+.btn{background:rgba(255,255,255,.07);border:1px solid var(--line);border-radius:8px;padding:7px 12px;cursor:pointer}
+.btn:hover{background:rgba(255,255,255,.13)}
+.btn.primary{border-color:var(--grad);color:var(--grad)}
+#tweak{width:340px}
+#tweak label{display:flex;justify-content:space-between;font-size:13px;color:var(--dim)}
+#tweak input[type=range]{width:100%;accent-color:var(--step)}
+#tweak .res{font-size:13px;margin:8px 0 10px;min-height:2.8em}
+#tweak .row{display:flex;gap:8px}
+
+/* caption */
+#caption{position:absolute;left:50%;bottom:78px;transform:translateX(-50%);width:min(880px,calc(100% - 32px));
+  text-align:center;pointer-events:none}
+#chapname{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--dim);margin-bottom:4px}
+#captext{display:inline-block;font-size:clamp(15px,1.7vw,19px);line-height:1.5;background:rgba(11,13,16,.75);
+  padding:8px 16px;border-radius:10px;transition:opacity .35s}
+#captext.fade{opacity:0}
+#captext:empty{display:none}
+body.nocap #caption{opacity:0}
+#voicestart{position:absolute;left:50%;top:58%;transform:translate(-50%,-50%);font-size:17px;padding:12px 22px;display:none;z-index:5;background:var(--panel)}
+#voicestart.show{display:block}   /* transcript hidden: the chapter map still names the chapter */
+
+/* control bar + chapter map */
+#bar{position:absolute;left:0;right:0;bottom:0;height:66px;display:flex;align-items:center;gap:10px;padding:0 16px;
+  background:linear-gradient(transparent,rgba(0,0,0,.75))}
+.ib{width:36px;height:36px;border-radius:50%;border:1px solid var(--line);background:rgba(255,255,255,.06);
+  display:grid;place-items:center;cursor:pointer;flex:none}
+.ib:hover{background:rgba(255,255,255,.14)}
+.ib svg{width:16px;height:16px;fill:currentColor}
+.ib.on{color:var(--grad);border-color:var(--grad)}
+#track{flex:1;position:relative;height:44px;cursor:pointer;min-width:80px}
+#segs{position:absolute;left:0;right:0;bottom:12px;height:6px;display:flex;gap:4px}
+.seg{position:relative;height:100%;background:rgba(255,255,255,.14);border-radius:3px}
+.seg i{position:absolute;inset:0;width:0;background:var(--fg);border-radius:3px}
+.seg .tick{position:absolute;top:0;bottom:0;width:1px;background:rgba(0,0,0,.6)}
+.seg span{position:absolute;bottom:12px;left:0;font-size:11px;color:var(--dim);white-space:nowrap;pointer-events:none;
+  overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.seg.cur span{color:var(--fg)}
+#time{font:12px "JetBrains Mono",monospace;color:var(--dim);flex:none;min-width:84px;text-align:right}
+#speed{background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:8px;color:var(--fg);padding:5px;font:12px Inter;flex:none}
+
+/* series: next-episode button on the last beat */
+#nextep{position:absolute;right:16px;bottom:84px;z-index:4;text-decoration:none;color:var(--grad);display:none}
+#nextep.show{display:inline-block}
+
+/* code panel */
+#code{position:absolute;top:16px;right:16px;bottom:84px;width:min(460px,calc(100vw - 32px));z-index:5;
+  background:rgba(10,12,16,.95);border:1px solid var(--line);border-radius:12px;padding:16px;
+  transform:translateX(calc(100% + 24px));transition:transform .35s ease;overflow:auto}
+#code.open{transform:none}
+#code h4{margin:0 0 4px;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--dim)}
+#code p{color:var(--dim);font-size:13px;margin:0 0 10px}
+#code pre{margin:0;font:13px/1.6 "JetBrains Mono",monospace;white-space:pre;color:#d7dae0}
+#code .cm{color:#6b7480} #code .kw{color:#c792ea} #code .nu{color:#f78c6c}
+
+#tooltip{position:fixed;pointer-events:none;background:rgba(10,12,16,.95);border:1px solid var(--line);border-radius:8px;
+  padding:7px 10px;font:12px/1.5 "JetBrains Mono",monospace;opacity:0;transition:opacity .12s;z-index:10;white-space:nowrap}
+#hint{position:absolute;left:16px;bottom:74px;font-size:12px;color:var(--dim);pointer-events:none;transition:opacity .4s}
+#err{position:absolute;inset:auto 16px 90px 16px;color:var(--loss);font:13px monospace;display:none}
+.hidden{visibility:hidden}
+
+@media (max-width:760px){
+  .card{max-width:calc(100vw - 20px);left:10px;top:10px;padding:10px 12px;font-size:13px}
+  .seg span{display:none}
+  #time{display:none} #speed{display:none}
+  #caption{bottom:70px}
+  #tweak{width:calc(100vw - 20px)}
+  #bar{gap:6px;padding:0 10px}
+  #hint{display:none}
+  #recap{padding:14px 16px} #recap li{font-size:14px;margin:5px 0}
+}
+@media (prefers-reduced-motion:reduce){
+  #captext,#code,#tooltip,#hint{transition:none}
+}
+/* @end:core */
+/* ---------- [TOPIC] CSS: colour tokens, stage, this topic's card positions ---------- */
+:root{
+  --bg:#0b0d10; --fg:#e6e8eb; --dim:#8b95a3; --faint:#454d58;
+  --panel:rgba(15,18,23,.9); --line:rgba(255,255,255,.09);
+  /* one meaning per colour: blue = positive kernel weight, coral = negative, teal = feature map, yellow = the kernel's current placement */
+  --w:#58C4DD; --loss:#FC6255; --grad:#F4D345; --step:#FF9F43; --neg:#E07A5F; --fm:#5CD0B3;
+}
+#stage{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none;cursor:grab}
+#stage.drag{cursor:grabbing}
+.cw{color:var(--w)} .cn{color:var(--neg)} .cf{color:var(--fm)} .cg{color:var(--grad)} .cl{color:var(--loss)} .cs{color:var(--step)}
+b.cw,b.cn,b.cf,b.cg,b.cl,b.cs{font-weight:600}
+.mono{font-family:"JetBrains Mono",monospace}
+.lab.big{font-size:22px}
+.card{max-width:min(480px,calc(100vw - 32px))}
+#eq{left:50%;top:auto;bottom:172px;transform:translateX(-50%);max-width:calc(100vw - 32px)}
+#eq .katex-display{margin:.2em 0}
+#eq .katex{font-size:1.5em}
+#naive{left:auto;right:16px}
+#naive table,#big table{border-collapse:collapse;font-size:14px;margin-top:4px}
+#naive td,#big td{padding:3px 12px 3px 0} #naive td.n,#big td.n{font-family:"JetBrains Mono",monospace;text-align:right}
+#big{left:50%;top:40%;transform:translate(-50%,-50%);max-width:min(560px,calc(100vw - 32px))}
+#tweak{width:350px;left:50%;transform:translateX(-50%)}
+#tweak input[type=range]{accent-color:#e6e8eb}
+#tweak .res{min-height:4.2em}
+#hint{left:auto;right:16px}
+@media (max-width:760px){
+  #recap{top:12px;transform:translateX(-50%)}
+  #big{top:10px;left:10px;right:10px;transform:none;max-width:none} #big td{padding:2px 6px 2px 0;font-size:12px}
+  #naive{right:10px;left:10px}
+  #tweak{left:10px;transform:none}
+  #eq{bottom:206px} #eq .katex{font-size:1.05em}
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <svg id="stage" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid meet" tabindex="0"
+       aria-label="A 7 by 7 image, a 3 by 3 kernel and the feature map it produces. Scroll to zoom, drag to pan.">
+    <g id="world">
+      <g id="imgG"></g>
+      <g id="midG"></g>
+      <g id="mapG"></g>
+      <g id="linkG"></g>
+    </g>
+  </svg>
+  <div id="labels"></div>
+
+  <div id="title"><h1>Convolution</h1><p>How one 3×3 grid of weights finds a pattern anywhere in an image</p></div>
+
+  <div id="eq" class="card"><div id="eqbody"></div></div>
+  <div id="naive" class="card"><h4>One template per position</h4><div id="naivebody"></div></div>
+  <div id="big" class="card"><h4>At real scale</h4><div id="bigbody"></div></div>
+  <div id="recap" class="card">
+    <h4>Recap</h4>
+    <ol id="recapol"></ol>
+  </div>
+
+  <div id="tweak" class="card">
+    <h4>Your turn</h4>
+    <label><span>stroke column (the template was trained on column 2)</span><b id="scv">4</b></label>
+    <input id="sc" type="range" min="2" max="6" step="1" value="4" aria-label="stroke column">
+    <div class="res" id="tres"></div>
+    <div class="row"><button class="btn" id="treset">↺ Back to column 4</button><button class="btn primary" id="tnext">Continue ▸</button></div>
+  </div>
+  <div id="hint">scroll / pinch to zoom · drag to pan · hover any number</div>
+<!-- @engine:chrome -->
+  <!-- ml-explainer engine HTML: caption, code panel, control bar. Edit here, then run scripts/sync-engine.mjs. -->
+  <div id="predict" class="card"></div>
+  <aside id="code" aria-label="Code for this scene"><h4>The code for this scene</h4><p id="codenote"></p><pre id="codepre"></pre></aside>
+  <div id="caption" aria-live="polite"><div id="chapname"></div><div id="captext"></div></div>
+  <a id="nextep" class="btn primary" href="#">Next episode ▸</a>
+  <div id="err"></div>
+  <button id="voicestart" class="btn primary">▶ Play with narration</button>
+  <div id="bar">
+    <button class="ib" id="prev" title="Previous beat (←)" aria-label="Previous beat"><svg viewBox="0 0 16 16"><path d="M3 2h2v12H3zM14 2v12L6 8z"/></svg></button>
+    <button class="ib" id="play" title="Play / pause (space)" aria-label="Play"><svg viewBox="0 0 16 16" id="playicon"><path d="M4 2l10 6-10 6z"/></svg></button>
+    <button class="ib" id="next" title="Next beat (→)" aria-label="Next beat"><svg viewBox="0 0 16 16"><path d="M11 2h2v12h-2zM2 2v12l8-6z"/></svg></button>
+    <div id="track" role="slider" aria-label="Timeline" tabindex="0"><div id="segs"></div></div>
+    <div id="time">0:00 / 0:00</div>
+    <select id="speed" aria-label="Playback speed"><option value="0.75">0.75×</option><option value="1" selected>1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="2">2×</option></select>
+    <button class="ib" id="voicebtn" title="Turn on narration (V)" aria-label="Narration" aria-pressed="false"><svg viewBox="0 0 16 16" id="voiceicon"></svg></button>
+    <button class="ib on" id="capbtn" title="Hide transcript (T)" aria-label="Transcript" aria-pressed="true"><svg viewBox="0 0 16 16"><path d="M2 3h12a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H2a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zm.5 1.5v7h11v-7zM7 6.6l-.9.6A1.2 1.2 0 0 0 5 6.6a1.4 1.4 0 0 0 0 2.8 1.2 1.2 0 0 0 1.1-.6l.9.6A2.3 2.3 0 0 1 5 10.5a2.5 2.5 0 0 1 0-5 2.3 2.3 0 0 1 2 1.1zm5 0l-.9.6a1.2 1.2 0 0 0-1.1-.6 1.4 1.4 0 0 0 0 2.8 1.2 1.2 0 0 0 1.1-.6l.9.6a2.3 2.3 0 0 1-2 1.1 2.5 2.5 0 0 1 0-5 2.3 2.3 0 0 1 2 1.1z"/></svg></button>
+    <button class="ib" id="codebtn" title="Show code (C)" aria-label="Show code"><svg viewBox="0 0 16 16"><path d="M5.5 3.5L1 8l4.5 4.5 1.1-1.1L2.2 8l3.4-3.4zM10.5 3.5L9.4 4.6 12.8 8l-3.4 3.4 1.1 1.1L15 8z"/></svg></button>
+    <button class="ib" id="viewbtn" title="Reset view to the script (R)" aria-label="Reset view"><svg viewBox="0 0 16 16"><path d="M8 2a6 6 0 1 0 6 6h-2a4 4 0 1 1-1.2-2.8L8.5 7.5H14V2l-1.8 1.8A6 6 0 0 0 8 2z"/></svg></button>
+  </div>
+  <div id="tooltip"></div>
+<!-- @end:chrome -->
+</div>
+
+<script>
+/* =====================================================================
+   1. [TOPIC] THE RUNNING EXAMPLE: a 7×7 binary image with a vertical
+      stroke and a horizontal bar, one 3×3 kernel, a 5×5 feature map.
+      Every cell, caption and code comment is computed from these lines.
+   ===================================================================== */
+const N = 7, KS = 3, M = N - KS + 1;                 // image 7×7, kernel 3×3, feature map 5×5
+const STROKE0 = 1, SHIFT = 2;                         // stroke column (0-based) and the test shift
+function img(c) {                                     // vertical stroke rows 1–3 at column c, bar on row 5, columns 2–5
+  const x = Array.from({ length: N }, () => Array(N).fill(0));
+  for (let r = 1; r <= 3; r++) x[r][c] = 1;
+  for (let cc = 2; cc <= 5; cc++) x[5][cc] = 1;
+  return x;
+}
+const KV = [[-1, 2, -1], [-1, 2, -1], [-1, 2, -1]];   // vertical-stroke kernel
+const KH = KV[0].map((_, i) => KV.map(r => r[i]));    // the same kernel on its side
+const conv = (x, K) => Array.from({ length: M }, (_, i) => Array.from({ length: M }, (_, j) => {
+  let s = 0; for (let u = 0; u < KS; u++) for (let v = 0; v < KS; v++) s += K[u][v] * x[i + u][j + v]; return s; }));
+const relu = Y => Y.map(r => r.map(v => Math.max(0, v)));
+const peak = Y => { let b = { v: -Infinity, i: 0, j: 0 }; Y.forEach((r, i) => r.forEach((v, j) => { if (v > b.v) b = { v, i, j }; })); return b; };
+const products = (x, K, i, j) => K.map((r, u) => r.map((k, v) => ({ k, x: x[i + u][j + v], p: k * x[i + u][j + v] })));
+
+// the dense neuron: one weight per pixel, a template of the training stroke
+const WD = img(STROKE0).map((r, i) => r.map((_, j) => (j === STROKE0 && i >= 1 && i <= 3) ? 1 : 0));
+const dense = x => x.reduce((a, r, i) => a + r.reduce((b, v, j) => b + v * WD[i][j], 0), 0);
+const X0 = img(STROKE0), X2 = img(STROKE0 + SHIFT);
+const Y0 = conv(X0, KV), R0 = relu(Y0), Y2 = conv(X2, KV), R2 = relu(Y2);
+const PEAK0 = peak(R0), PEAK2 = peak(R2);
+const DS0 = dense(X0), DS2 = dense(X2);
+const RH = relu(conv(X0, KH)), PEAKH = peak(RH);
+const COLS = [1, 2, 3, 4, 5];                         // every column the stroke can take (0-based)
+const SWEEP = COLS.map(c => ({ c, ds: dense(img(c)), pk: peak(relu(conv(img(c), KV))) }));
+const PEAK_SAME = SWEEP.every(s => s.pk.v === PEAK0.v && s.pk.j === s.c - 1);
+const DS_HIT = SWEEP.filter(s => s.ds === DS0).map(s => s.c + 1);
+// cost of the brute-force fix, and the real-scale numbers
+const PLACES = M * M, TOY_DENSE = PLACES * N * N, TOY_CONV = KS * KS;
+const BIG_IN = 224 * 224 * 3, BIG_OUTHW = 222 * 222, BIG_K = 64, BIG_OUT = BIG_OUTHW * BIG_K;
+const BIG_CONV = BIG_K * KS * KS * 3 + BIG_K, BIG_DENSE = BIG_IN * BIG_OUT;
+
+const fmt = (v, d = 0) => (v < -0.5 * 10 ** -d ? '−' : '') + Math.abs(v).toFixed(d);
+const int = v => v.toLocaleString('en-US');
+const sci = v => { const e = Math.floor(Math.log10(v)); return `${(v / 10 ** e).toFixed(1)} × 10<sup>${e}</sup>`; };
+const a0 = v => String(v);                            // plain ASCII for code comments
+const rowStr = r => '[' + r.map(v => String(v).padStart(2)).join(', ') + ']';
+
+/* World layout (stage coordinates) */
+const IX = 110, IY = 230, C = 60;                     // image
+const KX = 650, KY = 250, KC = 64, K2Y = 560;         // kernels (middle group)
+const DX = 630, DY = 240, DC = 33;                    // dense weights (middle group)
+const MX = 990, MY = 200, MC = 64, MY2 = 560;         // feature maps
+
+/* =====================================================================
+   2. [TOPIC] THE SCRIPT. Each beat declares END values; the player
+      interpolates. The scene is a pure function of time.
+   ===================================================================== */
+const V2 = {
+  img:  { cx: 500, cy: 450, z: 1.4 },
+  full: { cx: 710, cy: 470, z: 1.05 },
+  kern: { cx: 600, cy: 440, z: 1.25 },
+  wide: { cx: 720, cy: 590, z: 0.84 },
+  tweak: { cx: 710, cy: 390, z: 1 },
+};
+const CHAPTERS = ['The question', 'One weight per pixel', 'Slide a small kernel', 'The rule', 'Move the stroke', 'Zoom out'];
+const col = c => c + 1;                               // columns as people count them
+
+const BEATS = [
+  { ch: 0, dur: 4.5, T: 1, set: { titleOp: 1, cam: V2.img }, cap: '' },
+  { ch: 0, T: 2, set: { titleOp: 0, imgOp: 1, cam: V2.img }, code: 'data',
+    cap: `This is a 7×7 image: 49 pixels, each 0 or 1. There's a short vertical stroke on the left and a horizontal bar near the bottom.` },
+  { ch: 0,
+    cap: `We want a detector that fires on vertical strokes and ignores the bar, wherever the stroke is. Move it anywhere in the frame and it should still be found. How?` },
+
+  { ch: 1, T: 2, set: { denseOp: 1 }, code: 'dense',
+    cap: () => `The obvious tool: one dense neuron, with a weight for every pixel, 49 in all. Trained on this image, its best weights are a template: <b class="cw">1</b> on the stroke's ${DS0} pixels, 0 elsewhere.` },
+  { ch: 1, set: { scoreOp: 1 },
+    cap: () => `Its output is Σ w·x: multiply each pixel by its weight and add. The stroke sits right on the template, so it scores ${DS0}, a perfect match.`,
+    predict: { q: `Move the stroke ${SHIFT} pixels to the right. What does the neuron score now?`,
+      options: [`Still ${DS0}: it's the same stroke`, `${DS2}`, `About half, ${DS0 / 2}`], correct: 1,
+      explain: `Its only non-zero weights are in column ${col(STROKE0)}. After the move, every stroke pixel lands on a weight of 0.` } },
+  { ch: 1, T: 2.5, set: { strokeC: STROKE0 + SHIFT },
+    cap: () => `${DS2}. The template only looks at column ${col(STROKE0)}. Shift the stroke by ${SHIFT} and every pixel lands on a 0 weight. This neuron has no idea a stroke can be anywhere else.` },
+  { ch: 1, T: 2, set: { strokeC: STROKE0, costOp: 1, cam: V2.full }, code: 'cost',
+    cap: () => `Brute-force fix: one template per position. A 3×3 window fits in ${PLACES} places, so ${PLACES} neurons × 49 weights = ${int(TOY_DENSE)} weights, each learned only from strokes seen at that exact spot.` },
+
+  { ch: 2, T: 2, set: { denseOp: 0, costOp: 0, scoreOp: 0, kerOp: 1, cam: V2.kern }, code: 'kernel',
+    cap: `Better idea: a stroke is local. Learn just 9 weights, a 3×3 <b class="cw">kernel</b>. Its middle column says "bright here" (<b class="cw">+2</b>), its sides say "dark here" (<b class="cn">−1</b>).` },
+  { ch: 2, T: 2, set: { winOp: 1, prodOp: 1, mapOp: 1, kPos: 0, revN: 0, cam: V2.full }, code: 'conv',
+    cap: () => `Lay it on the top-left 3×3 patch, multiply each weight by the pixel under it, and add. Two stroke pixels sit under the +2 column: total <b class="cf">${Y0[0][0]}</b>. That goes in a new grid.` },
+  { ch: 2, dur: 6, set: {},
+    cap: `Now slide the kernel one pixel to the right.`,
+    predict: { q: 'One pixel to the right. What does the kernel give?',
+      options: [`${Y0[0][0]} again: same stroke pixels`, `${fmt(Y0[0][1])}`, '0: the stroke is still in the patch but it cancels'], correct: 1,
+      explain: `The stroke now sits under the left column, weighted −1: 2 × (−1) = ${fmt(Y0[0][1])}.` } },
+  { ch: 2, T: 1.5, set: { kPos: 1, revN: 1 },
+    cap: () => `<b class="cn">${fmt(Y0[0][1])}</b>. The stroke is under a −1 column now, so the kernel reads it as "bright where it should be dark". Negative means: no stroke centred here.` },
+  { ch: 2, T: 12, set: { kPos: M * M - 1, revN: M * M - 1 },
+    cap: () => `Keep sliding: ${M} positions across, ${M} down, ${PLACES} placements, the same 9 weights every time. Each answer fills one cell of a ${M}×${M} grid, the <b class="cf">feature map</b>.` },
+  { ch: 2, T: 1.5, set: { winOp: 0, prodOp: 0 },
+    cap: () => `It peaks at <b class="cf">${PEAK0.v}</b> exactly where the whole stroke sits under the +2 column. Over the middle of the bar it's ${Y0[4][2]}: −1 + 2 − 1 cancels. Only the bar's ends leak through.` },
+  { ch: 2, T: 2, set: { reluT: 1 }, code: 'relu',
+    cap: `Negative cells mean "anti-stroke". A ReLU, max(0, y), clears them, so the map keeps only the evidence that a stroke is there.` },
+
+  { ch: 3, T: 2.5, set: { kPos: 0, winOp: 1, symOp: 1, cam: V2.full },
+    cap: `Back to a single placement: the 9 <b class="cw">kernel weights</b>, the patch of <b>pixels</b> under them, and one <b class="cf">output</b> number.` },
+  { ch: 3, T: 3, set: { eqOp: 1, morph: 1 }, code: 'full',
+    cap: `Written as a rule, that's convolution.` },
+  { ch: 3, T: 1.5, set: {},
+    cap: () => `i, j pick the placement; u, v walk over the 9 weights. <b class="cw">K</b> has no i or j, so the same 9 numbers are reused at all ${PLACES} placements. That's weight sharing, the whole trick.` },
+
+  { ch: 4, T: 2, set: { eqOp: 0, symOp: 0, morph: 0, winOp: 0, scoreOp: 1, cam: V2.full }, code: 'shift',
+    cap: `Now the test that broke the dense neuron.`,
+    predict: { q: `Move the stroke ${SHIFT} pixels right. What happens to the feature map?`,
+      options: [`Its peak moves ${SHIFT} cells right and stays ${PEAK0.v}`, `It drops to ${DS2}, like the dense neuron`, `Nothing: the map stays where it was`], correct: 0,
+      explain: `The same kernel visits every placement, so the stroke meets exactly the same 9 weights in its new spot.` } },
+  { ch: 4, T: 2.5, set: { strokeC: STROKE0 + SHIFT },
+    cap: () => `The peak moves ${PEAK2.j - PEAK0.j} cells right and stays <b class="cf">${PEAK2.v}</b>. Same weights everywhere, so shifting the input shifts the map: translation equivariance. The dense neuron: ${DS2}.` },
+  { ch: 4, T: 1.5, set: { poolOp: 1 },
+    cap: () => `To ask "is there a stroke anywhere?", take the max over the map: <b class="cf">${PEAK2.v}</b>, wherever the stroke went. The map moves with the stroke; its max doesn't.` },
+  { ch: 4, T: 1.5, set: { cam: V2.tweak }, tweak: true,
+    cap: () => `Your turn: slide the stroke across. The dense neuron only fires in column ${DS_HIT.join(', ')}. The map's max is ${PEAK0.v} ${PEAK_SAME ? 'at every position' : 'at some positions'}.` },
+
+  { ch: 5, T: 3, set: { strokeC: STROKE0, poolOp: 0, scoreOp: 0, k2Op: 1, cam: V2.wide }, code: 'layer',
+    cap: () => `A real layer learns many kernels. Turn ours on its side and it finds the bar instead: peak <b class="cf">${PEAKH.v}</b> on the bar's row. 2 kernels give 2 feature maps, stacked as channels.` },
+  { ch: 5, T: 2, set: { bigOp: 1 },
+    cap: () => `First layer of a vision net on a 224×224 colour photo: 64 kernels of 3×3×3, ${int(BIG_CONV)} weights. The next layer convolves these maps, so it finds corners, then textures, then parts.` },
+  { ch: 5, dur: 15, T: 1.5, set: { bigOp: 0, imgOp: 0, kerOp: 0, mapOp: 0, k2Op: 0, recapOp: 1 },
+    cap: `That's convolution.` },
+];
+
+const DEFAULTS = {
+  cam: V2.img, titleOp: 0, imgOp: 0, strokeC: STROKE0, denseOp: 0, scoreOp: 0, costOp: 0, kerOp: 0, winOp: 0, prodOp: 0,
+  mapOp: 0, kPos: 0, revN: 0, reluT: 0, symOp: 0, eqOp: 0, morph: 0, poolOp: 0, k2Op: 0, bigOp: 0, recapOp: 0,
+};
+const LINEAR = new Set(['kPos', 'revN']);   // the kernel hops placement by placement
+
+/* Code shown in the side panel (Python/NumPy). It computes exactly what's on screen. */
+const CODE = {
+  data: ['The running example', `import numpy as np
+def make_image(col):
+    x = np.zeros((7, 7))
+    x[1:4, col] = 1    # vertical stroke: rows 2-4
+    x[5, 2:6] = 1      # horizontal bar: row 6, columns 3-6
+    return x
+x = make_image(col=${STROKE0})   # stroke in column 2`],
+  dense: ['One dense neuron', `W = np.zeros((7, 7))
+W[1:4, 1] = 1                # template: the training stroke
+score = (W * x).sum()        # ${DS0}
+x2 = make_image(col=${STROKE0 + SHIFT})  # stroke moved ${SHIFT} right, bar stays
+(W * x2).sum()               # ${DS2}`],
+  cost: ['Brute force: a template per position', `templates = 5 * 5            # every place a 3x3 stroke fits
+weights = templates * 7 * 7  # ${TOY_DENSE}
+# each learned only from examples at its own spot`],
+  kernel: ['A 3x3 kernel', `K = np.array([[-1, 2, -1],
+              [-1, 2, -1],
+              [-1, 2, -1]])  # 9 weights, used everywhere`],
+  conv: ['One placement', `patch = x[0:3, 0:3]
+(K * patch).sum()            # ${Y0[0][0]}
+(K * x[0:3, 1:4]).sum()      # ${Y0[0][1]}  one pixel right`],
+  relu: ['Slide everywhere, then ReLU', `y = np.zeros((5, 5))
+for i in range(5):
+    for j in range(5):
+        y[i, j] = (K * x[i:i+3, j:j+3]).sum()
+# y[1] = ${rowStr(Y0[1])}
+y = np.maximum(0, y)         # ReLU: y[1] = ${rowStr(R0[1])}`],
+  full: ['Convolution', `def conv2d(x, K):
+    k = K.shape[0]
+    H, W = x.shape[0] - k + 1, x.shape[1] - k + 1
+    return np.array([[(K * x[i:i+k, j:j+k]).sum()
+                      for j in range(W)] for i in range(H)])
+# (deep-learning "convolution" is really cross-correlation:
+#  the kernel is not flipped)`],
+  shift: ['Shift the input, the map shifts', `y0 = relu(conv2d(make_image(col=${STROKE0}), K))
+y2 = relu(conv2d(make_image(col=${STROKE0 + SHIFT}), K))
+np.unravel_index(y0.argmax(), y0.shape)  # (${PEAK0.i}, ${PEAK0.j}), value ${PEAK0.v}
+np.unravel_index(y2.argmax(), y2.shape)  # (${PEAK2.i}, ${PEAK2.j}), value ${PEAK2.v}
+y0.max(), y2.max()           # ${PEAK0.v}, ${PEAK2.v}  same answer anywhere`],
+  layer: ['A layer = many kernels', `Ks = np.stack([K, K.T])      # vertical and horizontal
+maps = np.stack([relu(conv2d(x, k)) for k in Ks])
+maps.shape                   # (2, 5, 5): channels
+maps[1].max()                # ${PEAKH.v}, on the bar
+
+# real first layer: 64 kernels of 3x3x3 (+64 biases)
+64 * 3 * 3 * 3 + 64          # ${BIG_CONV}
+# dense with the same outputs: ${BIG_IN} * ${BIG_OUT}`],
+};
+
+/* =====================================================================
+   3. [ENGINE] TIMELINE, DOM HELPERS, 2D STAGE. Shared by every explainer: edit assets/engine/*, then sync.
+   ===================================================================== */
+/* @engine:timeline */
+/* ml-explainer engine: TIMELINE MATHS. The scene is a pure function of time.
+   Needs from the topic (declared earlier): BEATS, DEFAULTS. Optional: LINEAR (Set of keys that advance linearly).
+   Edit here, then run scripts/sync-engine.mjs. */
+const plain = c => String(typeof c === 'function' ? c() : c).replace(/<[^>]+>/g, '');
+// narration: per-beat audio baked in by scripts/voice.mjs (a JSON script element with id mlx-voice). Optional.
+const VOICE = (() => { try { const v = document.getElementById('mlx-voice'); return v ? JSON.parse(v.textContent) : null; } catch { return null; } })();
+const starts = []; let TOTAL = 0;
+// dur defaults to reading time: max(T + 2.5, characters / 16 + 1.5). With narration, a beat also lasts its clip + 0.9 s.
+BEATS.forEach((b, i) => {
+  b.T = b.T ?? 1.5; b.dur = b.dur ?? Math.round(Math.max(b.T + 2.5, plain(b.cap).length / 16 + 1.5));
+  const vd = VOICE && VOICE.clips[i] && VOICE.clips[i].dur; if (vd) b.dur = Math.max(b.dur, Math.ceil((vd + 0.9) * 2) / 2);
+  starts.push(TOTAL); TOTAL += b.dur;
+});
+const ends = []; {
+  let prev = { ...DEFAULTS };
+  BEATS.forEach((b, i) => { const e = { ...prev, ...b.set }; ends.push(e); prev = e; });
+}
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const ease = t => t < .5 ? 4*t*t*t : 1 - Math.pow(-2*t + 2, 3) / 2;
+const lerp = (a, b, t) => a + (b - a) * t;
+const LINEAR_KEYS = typeof LINEAR !== 'undefined' ? LINEAR : new Set();
+function beatAt(t) { let i = 0; while (i < BEATS.length - 1 && t >= starts[i + 1]) i++; return i; }
+
+// cameras are objects of numbers; 'z' (2D zoom) and 'dist' (3D distance) interpolate in log space so zooms feel even
+function lerpCam(a, b, q) {
+  const c = {};
+  for (const k in b) c[k] = (k === 'z' || k === 'dist') && a[k] > 0 && b[k] > 0 ? Math.exp(lerp(Math.log(a[k]), Math.log(b[k]), q)) : lerp(a[k] ?? b[k], b[k], q);
+  return c;
+}
+function stateAt(t) {
+  const i = beatAt(t), beat = BEATS[i], local = t - starts[i];
+  const from = i === 0 ? DEFAULTS : ends[i - 1], to = ends[i];
+  const ql = clamp(local / beat.T, 0, 1), q = ease(ql);
+  const S = { beat: i, local };
+  for (const k in to) {
+    const a = from[k], b = to[k];
+    if (k === 'cam') S.cam = lerpCam(a, b, q);
+    else if (typeof b === 'string' || typeof b === 'boolean') S[k] = b;
+    else if (k === 'pathN') S.pathN = lerp(from.pathKey === to.pathKey ? a : 0, b, ql);   // steps advance at a steady rate; a new path starts at 0
+    else if (LINEAR_KEYS.has(k)) S[k] = lerp(a, b, ql);
+    else S[k] = lerp(a, b, q);
+  }
+  return S;
+}
+/* @end:timeline */
+/* @engine:dom */
+/* ml-explainer engine: DOM + SVG helpers, tooltip, KaTeX, hero transform.
+   Edit here, then run scripts/sync-engine.mjs. */
+const $ = id => document.getElementById(id);
+const NS = 'http://www.w3.org/2000/svg';
+const svgEl = (tag, attrs, parent) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); parent && parent.appendChild(e); return e; };
+const attr = (e, a) => { for (const k in a) e.setAttribute(k, a[k]); return e; };
+function setOp(el, v) { el.style.opacity = v; el.classList.toggle('hidden', v < 0.01); }
+const tex = (src, opt = {}) => window.katex ? katex.renderToString(src, { throwOnError: false, ...opt }) : src;
+const REDUCED = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+
+const tooltip = $('tooltip');
+function showTip(html, x, y) {
+  tooltip.innerHTML = html; tooltip.style.opacity = 1;
+  tooltip.style.left = Math.max(8, Math.min(x + 14, innerWidth - tooltip.offsetWidth - 8)) + 'px';
+  tooltip.style.top = Math.min(y + 14, innerHeight - tooltip.offsetHeight - 8) + 'px';
+}
+function hideTip() { tooltip.style.opacity = 0; }
+
+/* a panel can fly to the centre of the screen and back (h: 0 → 1) */
+function heroTransform(el, h) {
+  if (h < 0.001) { el.style.transform = ''; return; }
+  const W = innerWidth, Hh = innerHeight, w = el.offsetWidth, hh = el.offsetHeight, r = el.getBoundingClientRect();
+  const cur = new DOMMatrixReadOnly(getComputedStyle(el).transform === 'none' ? undefined : getComputedStyle(el).transform);
+  const left = r.left - cur.e, top = r.top - cur.f;   // untransformed position
+  const s = Math.min(2.3, (W * 0.72) / w, (Hh * 0.52) / hh);
+  const dx = W / 2 - s * w / 2 - left, dy = Hh * 0.40 - s * hh / 2 - top;
+  const e = ease(h); el.style.transform = `translate(${dx * e}px, ${dy * e}px) scale(${1 + (s - 1) * e})`;
+}
+/* @end:dom */
+const STAGE = { portraitW: 560, portraitTop: 150 };
+/* @engine:stage2d */
+/* ml-explainer engine: 2D STAGE (SVG). viewBox camera with scroll/pinch zoom and drag pan, hand-off back to the
+   script on reset, hover tooltips on any SVG element, label projection, portrait detection.
+   Needs: <svg id="stage"> containing <g id="world">. Cameras are { cx, cy, z } (centre + zoom; z = 1 shows the whole stage).
+   Optional topic config, declared before this block: STAGE = { w, h, portraitW, portraitTop, zoom: [min, max] }.
+   Optional topic hook (function declaration): onStageClick(target, event) for clicks that were not drags.
+   Edit here, then run scripts/sync-engine.mjs. */
+const STAGE_CFG = { w: 1600, h: 900, portraitW: 910, portraitTop: 410, zoom: [0.45, 5], ...(typeof STAGE !== 'undefined' ? STAGE : {}) };
+const stage = $('stage'), world = $('world');
+const SPACES = { w: world };            // label/pick coordinate spaces; the topic can add more (e.g. SPACES.p = panelGroup)
+let portrait = false;
+let userCam = null, camBlend = null, curCam = { cx: STAGE_CFG.w / 2, cy: STAGE_CFG.h / 2, z: 1 };
+
+/* hover: tipOn(el, () => html) makes any SVG element show exact values */
+const tips = new WeakMap();
+const tipOn = (el, fn) => { tips.set(el, fn); el.style.cursor = 'help'; return el; };
+
+/* an arrow = line + head, set in stage coordinates */
+function mkArrow(parent, color, width = 3.2, head = 14) {
+  const g = svgEl('g', {}, parent);
+  const line = svgEl('line', { stroke: color, 'stroke-width': width, 'stroke-linecap': 'round' }, g);
+  const hd = svgEl('polygon', { fill: color }, g);
+  return { g, line, hd,
+    set(x1, y1, x2, y2) {
+      const dx = x2 - x1, dy = y2 - y1, L = Math.hypot(dx, dy);
+      if (L < 0.5) { g.style.display = 'none'; return; } g.style.display = '';
+      const ux = dx / L, uy = dy / L, h = Math.min(head, L * 0.45), bx = x2 - ux * h, by = y2 - uy * h;
+      attr(line, { x1, y1, x2: bx + ux * 1, y2: by + uy * 1 });
+      attr(hd, { points: `${x2},${y2} ${bx - uy * h * 0.5},${by + ux * h * 0.5} ${bx + uy * h * 0.5},${by - ux * h * 0.5}` });
+    },
+    color(c) { line.setAttribute('stroke', c); hd.setAttribute('fill', c); },
+    op(v) { setOp(g, v); } };
+}
+
+/* camera */
+function viewBoxFor(c) {
+  if (portrait) { const w = STAGE_CFG.portraitW / c.z, h = w * innerHeight / innerWidth; return [c.cx - w / 2, c.cy - STAGE_CFG.portraitTop / c.z, w, h]; }
+  const w = STAGE_CFG.w / c.z, h = STAGE_CFG.h / c.z; return [c.cx - w / 2, c.cy - h / 2, w, h];
+}
+function grabCam() { if (!userCam) { userCam = { ...curCam }; camBlend = null; $('viewbtn').classList.add('on'); const h = $('hint'); if (h) h.style.opacity = 0; } }
+function resetView() { if (!userCam) return; camBlend = REDUCED ? null : { from: { ...userCam }, t0: performance.now() }; userCam = null; $('viewbtn').classList.remove('on'); }
+function stageXY(e) { const p = stage.createSVGPoint(); p.x = e.clientX; p.y = e.clientY; return p.matrixTransform(world.getScreenCTM().inverse()); }
+function applyCam(scripted) {
+  let c = userCam || scripted || curCam;
+  if (!userCam && camBlend) {
+    const k = ease(clamp((performance.now() - camBlend.t0) / 900, 0, 1)), f = camBlend.from;
+    c = { cx: lerp(f.cx, c.cx, k), cy: lerp(f.cy, c.cy, k), z: Math.exp(lerp(Math.log(f.z), Math.log(c.z), k)) };
+    if (k >= 1) camBlend = null;
+  }
+  curCam = { ...c };
+  stage.setAttribute('viewBox', viewBoxFor(c).map(v => v.toFixed(2)).join(' '));
+}
+stage.addEventListener('wheel', e => {
+  e.preventDefault(); grabCam();
+  const before = stageXY(e);
+  userCam.z = clamp(userCam.z * Math.exp(-e.deltaY * 0.0015), STAGE_CFG.zoom[0], STAGE_CFG.zoom[1]);
+  applyCam(); const after = stageXY(e);
+  userCam.cx += before.x - after.x; userCam.cy += before.y - after.y;
+}, { passive: false });
+let drag = null;
+const pointers = new Map();
+stage.addEventListener('pointerdown', e => { pointers.set(e.pointerId, e); drag = { x: e.clientX, y: e.clientY, moved: false, d0: null }; stage.setPointerCapture(e.pointerId); });
+stage.addEventListener('pointermove', e => {
+  if (drag && e.buttons) {
+    const prev = pointers.get(e.pointerId); pointers.set(e.pointerId, e);
+    if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 5) drag.moved = true;
+    if (!drag.moved || !prev) return;
+    grabCam(); hideTip(); stage.classList.add('drag');
+    if (pointers.size === 2) {   // pinch
+      const [a, b] = [...pointers.values()], d = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+      if (drag.d0) userCam.z = clamp(userCam.z * d / drag.d0, STAGE_CFG.zoom[0], STAGE_CFG.zoom[1]); drag.d0 = d; return;
+    }
+    const m = world.getScreenCTM(); userCam.cx -= (e.clientX - prev.clientX) / m.a; userCam.cy -= (e.clientY - prev.clientY) / m.d;
+    return;
+  }
+  const fn = tips.get(e.target) || tips.get(e.target.parentNode);
+  if (fn && +getComputedStyle(e.target).opacity > 0 && !e.target.closest('.hidden')) showTip(fn(), e.clientX, e.clientY); else hideTip();
+});
+stage.addEventListener('pointerup', e => {
+  pointers.delete(e.pointerId); stage.classList.remove('drag');
+  if (drag && !drag.moved && typeof onStageClick === 'function') onStageClick(e.target, e);
+  drag = null;
+});
+stage.addEventListener('pointercancel', e => { pointers.delete(e.pointerId); drag = null; stage.classList.remove('drag'); });
+stage.addEventListener('pointerleave', hideTip);
+
+/* labels: posFn returns [x, y, space] in stage coordinates of SPACES[space] (default 'w' = world) */
+const ptS = stage.createSVGPoint();
+function labelScreen(p) {
+  ptS.x = p[0]; ptS.y = p[1]; const m = (SPACES[p[2] || 'w'] || world).getScreenCTM();
+  return m ? ptS.matrixTransform(m) : null;
+}
+
+function stageResize() { portrait = innerWidth / innerHeight < 1.05; }
+function stageRender() {}
+/* @end:stage2d */
+
+/* =====================================================================
+   4. [TOPIC] THE STAGE OBJECTS (toolkit: svgEl, attr, setOp, mkArrow, tipOn)
+   ===================================================================== */
+const gImg = $('imgG'), gMid = $('midG'), gMap = $('mapG'), gLink = $('linkG');
+SPACES.m = gMid; SPACES.p = gMap;
+const COL = { w: '#58C4DD', neg: '#E07A5F', fm: '#5CD0B3', hi: '#F4D345', bad: '#FC6255', dim: '#8b95a3', cell: '#14181e', grid: '#2a313b' };
+// portrait phones: kernel and map go under the image, at 0.75 scale
+const PT = { m: [-377.5, 502.5, 0.75], p: [-442.5, 540, 0.75] };
+const toWorld = (sp, x, y) => { if (!portrait || sp === 'w') return [x, y]; const [tx, ty, s] = PT[sp]; return [tx + s * x, ty + s * y]; };
+const txt = (parent, a, s = '') => { const e = svgEl('text', { fill: '#e6e8eb', 'font-size': 18, ...a }, parent); e.textContent = s; return e; };
+
+/* ---------- the image ---------- */
+let curX = X0;
+const imgTitle = txt(gImg, { x: IX, y: IY - 18, fill: '#a7b0bc', 'font-weight': 600 }, 'image x  ·  7 × 7');
+const scoreTxt = txt(gImg, { x: IX, y: IY - 52, 'font-size': 20, 'font-weight': 600 });
+const pix = [];
+for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
+  const r = svgEl('rect', { x: IX + j * C + 1, y: IY + i * C + 1, width: C - 2, height: C - 2, rx: 4, fill: COL.cell, stroke: COL.grid }, gImg);
+  pix.push({ i, j, r });
+  tipOn(r, () => `pixel (row ${i + 1}, col ${j + 1}) = ${curX[i][j]}${S_now && S_now.denseOp > 0.3 ? `<br><span class="cw">dense weight ${WD[i][j]}</span>` : ''}`);
+}
+const strokePx = [1, 2, 3].map(r => svgEl('rect', { width: C - 2, height: C - 2, rx: 4, fill: '#ffffff', 'pointer-events': 'none' }, gImg));
+const win = svgEl('rect', { width: 3 * C, height: 3 * C, rx: 6, fill: 'rgba(244,211,69,.10)', stroke: COL.hi, 'stroke-width': 4, 'pointer-events': 'none' }, gImg);
+
+/* ---------- middle: dense weights, the kernel(s) ---------- */
+const gDense = svgEl('g', {}, gMid);
+txt(gDense, { x: DX, y: DY - 18, fill: '#a7b0bc', 'font-weight': 600 }, 'dense weights W  ·  49');
+for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
+  const w = WD[i][j];
+  const r = svgEl('rect', { x: DX + j * DC + 1, y: DY + i * DC + 1, width: DC - 2, height: DC - 2, rx: 3, fill: w ? COL.w : COL.cell, 'fill-opacity': w ? 0.85 : 1, stroke: COL.grid }, gDense);
+  txt(gDense, { x: DX + j * DC + DC / 2, y: DY + i * DC + DC / 2 + 5, 'font-size': 13, 'text-anchor': 'middle', fill: w ? '#0b0d10' : '#4a525d', class: 'mono', 'pointer-events': 'none' }, String(w));
+  tipOn(r, () => `<span class="cw">w(row ${i + 1}, col ${j + 1}) = ${w}</span><br>× pixel ${curX[i][j]} = ${w * curX[i][j]}`);
+}
+txt(gDense, { x: DX, y: DY + N * DC + 30, 'font-size': 15, fill: COL.dim }, 'one weight tied to each pixel');
+
+function mkKernel(K, y0, title) {
+  const g = svgEl('g', {}, gMid);
+  const ttl = txt(g, { x: KX, y: y0 - 18, fill: '#a7b0bc', 'font-weight': 600 }, title);
+  const cells = [];
+  for (let u = 0; u < KS; u++) for (let v = 0; v < KS; v++) {
+    const k = K[u][v];
+    const r = svgEl('rect', { x: KX + v * KC + 1, y: y0 + u * KC + 1, width: KC - 2, height: KC - 2, rx: 5, fill: k > 0 ? COL.w : COL.neg, 'fill-opacity': k > 0 ? 0.85 : 0.55 }, g);
+    const big = txt(g, { x: KX + v * KC + KC / 2, y: y0 + u * KC + KC / 2 + 8, 'font-size': 22, 'font-weight': 600, 'text-anchor': 'middle', fill: '#0b0d10', class: 'mono', 'pointer-events': 'none' });
+    const small = txt(g, { x: KX + v * KC + KC / 2, y: y0 + u * KC + 16, 'font-size': 12, 'text-anchor': 'middle', fill: '#0b0d10', class: 'mono', 'pointer-events': 'none' });
+    cells.push({ u, v, k, r, big, small });
+  }
+  return { g, ttl, cells, K, y0 };
+}
+const ker = mkKernel(KV, KY, 'kernel K  ·  9 weights');
+const ker2 = mkKernel(KH, K2Y, 'kernel 2 = Kᵀ');
+const sumTxt = txt(gMid, { x: KX, y: KY + 3 * KC + 40, 'font-size': 19, 'font-weight': 600 });
+let curPatch = [0, 0];
+ker.cells.forEach(c => tipOn(c.r, () => { const [i, j] = curPatch, px = curX[i + c.u][j + c.v];
+  return `<span class="${c.k > 0 ? 'cw' : 'cn'}">K(${c.u + 1}, ${c.v + 1}) = ${fmt(c.k)}</span>${S_now && S_now.winOp > 0.3 ? `<br>× pixel ${px} = ${fmt(c.k * px)}` : ''}`; }));
+ker2.cells.forEach(c => tipOn(c.r, () => `<span class="${c.k > 0 ? 'cw' : 'cn'}">K₂(${c.u + 1}, ${c.v + 1}) = ${fmt(c.k)}</span>`));
+
+/* ---------- feature maps ---------- */
+function mkMap(y0, title) {
+  const g = svgEl('g', {}, gMap);
+  const ttl = txt(g, { x: MX, y: y0 - 18, fill: '#a7b0bc', 'font-weight': 600 }, title);
+  const cells = [];
+  for (let i = 0; i < M; i++) for (let j = 0; j < M; j++) {
+    const r = svgEl('rect', { x: MX + j * MC + 1, y: y0 + i * MC + 1, width: MC - 2, height: MC - 2, rx: 5, fill: COL.fm }, g);
+    const t = txt(g, { x: MX + j * MC + MC / 2, y: y0 + i * MC + MC / 2 + 8, 'font-size': 22, 'font-weight': 600, 'text-anchor': 'middle', class: 'mono', 'pointer-events': 'none' });
+    cells.push({ i, j, r, t, val: 0, raw: 0 });
+  }
+  const frame = svgEl('rect', { x: MX, y: y0, width: M * MC, height: M * MC, rx: 6, fill: 'none', stroke: COL.grid, 'stroke-width': 1.5 }, g);
+  const cur = svgEl('rect', { width: MC, height: MC, rx: 6, fill: 'none', stroke: COL.hi, 'stroke-width': 4, 'pointer-events': 'none' }, g);
+  const pk = svgEl('rect', { width: MC, height: MC, rx: 6, fill: 'none', stroke: '#ffffff', 'stroke-width': 4, 'pointer-events': 'none' }, g);
+  return { g, ttl, cells, frame, cur, pk, y0 };
+}
+const map1 = mkMap(MY, 'feature map y  ·  5 × 5');
+const map2 = mkMap(MY2, 'feature map 2  ·  bars');
+map1.cells.forEach(c => tipOn(c.r, () => `<span class="cf">y(${c.i + 1}, ${c.j + 1}) = ${fmt(c.val)}</span><br>kernel on rows ${c.i + 1}–${c.i + 3}, cols ${c.j + 1}–${c.j + 3}${c.raw < 0 ? `<br>before ReLU: ${fmt(c.raw)}` : ''}`));
+map2.cells.forEach(c => tipOn(c.r, () => `<span class="cf">y₂(${c.i + 1}, ${c.j + 1}) = ${fmt(c.val)}</span><br>after ReLU${c.raw < 0 ? ` (was ${fmt(c.raw)})` : ''}`));
+const link = mkArrow(gLink, COL.hi, 3, 14);
+
+/* =====================================================================
+   5. LABELS anchored to stage points, and the morph into the equation.
+      [ENGINE] addLabel/morphLab/updateLabels; [TOPIC] the label declarations
+   ===================================================================== */
+/* @engine:labels */
+/* ml-explainer engine: LABELS anchored to stage points, and the morph into the equation.
+   Needs from the stage block: labelScreen(pos) → { x, y } in screen px, or null when off-screen/behind the camera.
+   addLabel(html, cls, posFn(S), opFn(S), { target: 'eq-id' }) — a label with a target flies into that DOM element as S.morph goes 0 → 1.
+   Edit here, then run scripts/sync-engine.mjs. */
+const labelsEl = $('labels');
+const labels = [];
+function addLabel(html, cls, pos, op, extra = {}) {
+  const el = document.createElement('div'); el.className = 'lab ' + (cls || ''); el.innerHTML = html; labelsEl.appendChild(el);
+  const L = { el, pos, op, ...extra }; labels.push(L); return L;
+}
+// a label that takes part in the morph: KaTeX symbol in its colour, optional value underneath (fades during flight)
+const morphLab = (src, color, val, pos, target, op) =>
+  addLabel(`<span style="color:${color}">${tex(src)}</span>${val ? `<small style="color:${color}">${val}</small>` : ''}`, 'big', pos, op, { target });
+let morphTerms = [];   // set by the topic: the equation elements (\htmlId) that appear when the morph lands
+function updateLabels(S) {
+  const m = ease(clamp(S.morph ?? 0, 0, 1));
+  for (const L of labels) {
+    let op = clamp(L.op(S), 0, 1);
+    if (L.target && m >= 0.995) op = 0;                       // the equation term has taken over
+    if (op < 0.01) { L.el.style.opacity = 0; continue; }
+    const p = labelScreen(L.pos(S));
+    if (!p) { L.el.style.opacity = 0; continue; }
+    let sx = p.x, sy = p.y;
+    if (L.target && m > 0) {
+      const el = document.getElementById(L.target);
+      if (el) { const r = el.getBoundingClientRect(); sx = lerp(sx, r.left + r.width / 2, m); sy = lerp(sy, r.top + r.height / 2, m); }
+      const sm = L.el.querySelector('small'); if (sm) sm.style.opacity = 1 - m;
+    }
+    L.el.style.opacity = op;
+    L.el.style.transform = `translate(${sx}px, ${sy}px) translate(-50%,-50%)`;
+  }
+  morphTerms.forEach(e => e.style.opacity = m >= 0.995 ? 1 : 0);
+}
+/* @end:labels */
+const patchAt = k => [Math.floor(k / M), k % M];
+morphLab('K_{uv}', 'var(--w)', '', () => portrait ? [KX + 1.5 * KC, KY + 3 * KC + 44, 'm'] : [KX - 46, KY + 1.5 * KC, 'm'], 'eq-k', S => S.symOp);
+morphLab('x_{i+u,\\,j+v}', '#ffffff', '', S => { const [i, j] = patchAt(Math.round(S.kPos)); return [IX + (j + 1.5) * C, IY - 62, 'w']; }, 'eq-x', S => S.symOp);
+morphLab('y_{ij}', 'var(--fm)', '', S => { const [i, j] = patchAt(Math.round(S.kPos)); return portrait ? [MX + M * MC + 46, MY + (i + 0.5) * MC, 'p'] : [MX - 44, MY + (i + 0.5) * MC, 'p']; }, 'eq-y', S => S.symOp);
+
+/* =====================================================================
+   6. [TOPIC] OVERLAYS: card contents
+   ===================================================================== */
+const K_ = tex;
+const cW = s => `\\textcolor{#58C4DD}{${s}}`, cF = s => `\\textcolor{#5CD0B3}{${s}}`;
+$('eqbody').innerHTML = K_(String.raw`\htmlId{eq-y}{${cF('y_{ij}')}} = \sum_{u,v} \htmlId{eq-k}{${cW('K_{uv}')}}\;\htmlId{eq-x}{x_{i+u,\,j+v}} \qquad\text{then}\ \max(0,\,${cF('y')})`,
+  { displayMode: true, trust: true, strict: false });
+morphTerms = ['eq-y', 'eq-k', 'eq-x'].map(id => document.getElementById(id)).filter(Boolean);
+$('naivebody').innerHTML = `<table>
+  <tr><td>positions a 3×3 stroke fits</td><td class="n">${PLACES}</td></tr>
+  <tr><td>weights per template neuron</td><td class="n">${N * N}</td></tr>
+  <tr><td>total weights</td><td class="n cl">${int(TOY_DENSE)}</td></tr>
+  <tr><td>a kernel (next chapter)</td><td class="n cw">${TOY_CONV}</td></tr></table>
+  <div style="color:var(--dim);font-size:12px;margin-top:6px">and each template only learns from strokes at its own spot</div>`;
+$('bigbody').innerHTML = `<table>
+  <tr><td>input: 224 × 224 × 3 colour photo</td><td class="n">${int(BIG_IN)} numbers</td></tr>
+  <tr><td>output: 64 maps of 222 × 222</td><td class="n">${int(BIG_OUT)} numbers</td></tr>
+  <tr><td>conv layer: 64 kernels 3×3×3 + 64 biases</td><td class="n cw">${int(BIG_CONV)}</td></tr>
+  <tr><td>dense layer, same in and out</td><td class="n cl">${sci(BIG_DENSE)}</td></tr></table>
+  <div style="color:var(--dim);font-size:12px;margin-top:6px">computed on this page; real nets stack dozens of conv layers, then pool</div>`;
+$('recapol').innerHTML = [
+  `A dense neuron ties each weight to one pixel, so a pattern it learned in one place scores ${DS2} once it moves.`,
+  `A convolution slides one small <b class="cw">kernel</b> over every patch: the same 9 weights at all ${PLACES} placements make a <b class="cf">feature map</b>.`,
+  `Shift the stroke and the peak shifts with it, still <b class="cf">${PEAK0.v}</b>. A max over the map finds it anywhere.`,
+].map(s => `<li>${s}</li>`).join('');
+
+/* =====================================================================
+   7. [ENGINE] PLAYER: timeline, chapter map, keys, predict, captions, code panel
+   ===================================================================== */
+/* @engine:player */
+/* ml-explainer engine: PLAYER. Timeline state, chapter map, transport + keys, pause-and-predict, captions, code panel.
+   Needs from the topic: BEATS, CHAPTERS, CODE. Optional (function declaration): rerunUser() for the tweak beat.
+   Edit here, then run scripts/sync-engine.mjs. */
+let t = 0, playing = false, speed = 1, lastBeat = -1, S_now = null;
+const answered = new Map();      // beat index → chosen option
+let userAnimStart = performance.now();   // the tweak beat's own clock (the viewer's run animates while paused)
+
+// chapter map: one segment per chapter sized by duration, a tick per beat; click or drag to scrub
+const segs = $('segs'); const chDur = CHAPTERS.map(() => 0), chStart = CHAPTERS.map(() => Infinity);
+BEATS.forEach((b, i) => { chDur[b.ch] += b.dur; chStart[b.ch] = Math.min(chStart[b.ch], starts[i]); });
+const segEls = CHAPTERS.map((name, c) => {
+  const s = document.createElement('div'); s.className = 'seg'; s.style.flex = chDur[c];
+  s.innerHTML = `<i></i><span>${name}</span>`;
+  BEATS.forEach((b, i) => { if (b.ch === c && starts[i] > chStart[c]) { const tk = document.createElement('div'); tk.className = 'tick'; tk.style.left = ((starts[i] - chStart[c]) / chDur[c] * 100) + '%'; s.appendChild(tk); } });
+  segs.appendChild(s); return s;
+});
+function timeFromX(clientX) {
+  for (let c = 0; c < segEls.length; c++) {
+    const r = segEls[c].getBoundingClientRect();
+    if (clientX <= r.right + 2 || c === segEls.length - 1) return clamp(chStart[c] + clamp((clientX - r.left) / r.width, 0, 1) * chDur[c], 0, TOTAL - 0.01);
+  }
+}
+let scrubbing = false;
+$('track').addEventListener('pointerdown', e => { scrubbing = true; $('track').setPointerCapture(e.pointerId); seek(timeFromX(e.clientX)); });
+$('track').addEventListener('pointermove', e => { if (scrubbing) seek(timeFromX(e.clientX)); });
+$('track').addEventListener('pointerup', () => scrubbing = false);
+$('track').addEventListener('keydown', e => { if (e.key === 'Home') seek(0); else if (e.key === 'End') seek(TOTAL); });
+
+function seek(nt) { t = clamp(nt, 0, TOTAL - 0.01); holdVoice = false; }
+function setPlaying(p) {
+  playing = p; if (p) { holdVoice = false; const vs = $('voicestart'); if (vs) vs.classList.remove('show'); }
+  $('playicon').innerHTML = p ? '<path d="M3 2h4v12H3zM9 2h4v12H9z"/>' : '<path d="M4 2l10 6-10 6z"/>';
+  $('play').setAttribute('aria-label', p ? 'Pause' : 'Play');
+}
+function gotoBeat(i) { i = clamp(i, 0, BEATS.length - 1); seek(starts[i] + 0.001); }
+$('play').onclick = () => { if (t >= TOTAL - 0.05) seek(0); setPlaying(!playing); };
+$('next').onclick = () => gotoBeat(beatAt(t) + 1);
+$('prev').onclick = () => { const i = beatAt(t); gotoBeat(t - starts[i] > 1.5 ? i : i - 1); };
+$('speed').onchange = e => speed = +e.target.value;
+$('codebtn').onclick = () => { $('code').classList.toggle('open'); $('codebtn').classList.toggle('on'); };
+$('viewbtn').onclick = () => resetView();
+// transcript on/off: remembered per viewer (storage can be blocked: then it just resets on reload)
+const store = { get(k) { try { return localStorage.getItem('mlx.' + k); } catch { return null; } }, set(k, v) { try { localStorage.setItem('mlx.' + k, v); } catch {} } };
+function setCaptions(on) {
+  document.body.classList.toggle('nocap', !on); const b = $('capbtn');
+  b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); b.title = on ? 'Hide transcript (T)' : 'Show transcript (T)';
+  store.set('captions', on ? '1' : '0');
+}
+$('capbtn').onclick = () => setCaptions(document.body.classList.contains('nocap'));
+setCaptions(store.get('captions') !== '0');
+
+// narration: one <audio> follows the timeline (seek, pause, speed). At a predict/tweak pause the sentence is allowed to finish.
+let holdVoice = false, voiceOn = !!VOICE && store.get('voice') !== '0', voiceStarting = false, voiceTried = false;
+const audio = new Audio(); audio.preload = 'auto';
+let audioBeat = -1;
+$('voicebtn').style.display = VOICE ? '' : 'none';
+function setVoice(on) {
+  voiceOn = on && !!VOICE; const b = $('voicebtn');
+  b.classList.toggle('on', voiceOn); b.setAttribute('aria-pressed', voiceOn); b.title = voiceOn ? 'Mute narration (V)' : 'Turn on narration (V)';
+  $('voiceicon').innerHTML = voiceOn ? '<path d="M2 6h3l4-3v10l-4-3H2zM11 5.2a4 4 0 0 1 0 5.6l-.9-.9a2.7 2.7 0 0 0 0-3.8zM12.8 3.4a6.5 6.5 0 0 1 0 9.2l-.9-.9a5.2 5.2 0 0 0 0-7.4z"/>'
+                                    : '<path d="M2 6h3l4-3v10l-4-3H2zM10.6 6.1l.9-.9L13 6.7l1.5-1.5.9.9L13.9 7.6l1.5 1.5-.9.9L13 8.5 11.5 10l-.9-.9 1.5-1.5z"/>';
+  if (VOICE) store.set('voice', voiceOn ? '1' : '0');
+  if (!voiceOn) audio.pause();
+}
+$('voicebtn').onclick = () => setVoice(!voiceOn);
+setVoice(voiceOn);
+$('voicestart').onclick = () => setPlaying(true);
+// test once at load whether this browser lets sound start before a click; if not, wait at the start with a big play button
+if (VOICE && voiceOn && !REDUCED) {
+  const probe = new Audio(VOICE.clips.find(Boolean).src); probe.volume = 0;
+  probe.play().then(() => { probe.pause(); voiceTried = true; }).catch(e => {
+    if (e.name !== 'NotAllowedError') return; voiceTried = true; seek(0); setPlaying(false); $('voicestart').classList.add('show'); });
+}
+function voiceTick(S) {
+  const clip = VOICE && VOICE.clips[S.beat];
+  if (!voiceOn || !clip) { if (!audio.paused) audio.pause(); return; }
+  if (audioBeat !== S.beat) { audio.pause(); audio.src = clip.src; audioBeat = S.beat; voiceStarting = false; }
+  if (playing) {
+    audio.playbackRate = speed;
+    if (S.local >= clip.dur - 0.05) return;
+    if (audio.paused) {
+      if (voiceStarting) return; voiceStarting = true;
+      const go = () => { try { audio.currentTime = S_now ? S_now.local : S.local; } catch {}
+        audio.play().then(() => { voiceStarting = false; voiceTried = true; }).catch(e => {
+          voiceStarting = false;
+          // the browser blocks sound until the viewer interacts: the first time, wait at the start with a big play button
+          if (e.name === 'NotAllowedError' && !voiceTried) { voiceTried = true; setPlaying(false); $('voicestart').classList.add('show'); }
+        }); };
+      audio.readyState >= 1 ? go() : audio.addEventListener('loadedmetadata', go, { once: true });
+    } else if (Math.abs(audio.currentTime - S.local) > 0.35 * Math.max(1, speed)) audio.currentTime = S.local;
+  } else if (!holdVoice && !audio.paused) audio.pause();
+}
+addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+  if (e.code === 'Space') { e.preventDefault(); $('play').click(); }
+  else if (e.code === 'ArrowRight') $('next').click();
+  else if (e.code === 'ArrowLeft') $('prev').click();
+  else if (e.key === 'c' || e.key === 'C') $('codebtn').click();
+  else if (e.key === 'r' || e.key === 'R') resetView();
+  else if (e.key === 't' || e.key === 'T') $('capbtn').click();
+  else if (e.key === 'v' || e.key === 'V') $('voicebtn').click();
+});
+if ($('tnext')) $('tnext').onclick = () => { gotoBeat(beatAt(t) + 1); setPlaying(true); };
+
+// pause-and-predict: the beat with `predict` asks; the next beat answers
+function renderPredict(i) {
+  const b = BEATS[i], p = b.predict, el = $('predict'), ans = answered.get(i);
+  el.innerHTML = `<div class="q">${p.q}</div><div class="opts">${p.options.map((o, j) =>
+    `<button class="opt ${ans !== undefined ? (j === p.correct ? 'right' : (j === ans ? 'wrong' : '')) : ''}" data-j="${j}" ${ans !== undefined ? 'disabled' : ''}>${o}</button>`).join('')}</div>
+    <div class="fb">${ans !== undefined ? (ans === p.correct ? '✓ ' : 'Not quite. ') + p.explain : 'Pick one. The video waits for you.'}</div>
+    ${ans !== undefined ? '<div style="margin-top:10px"><button class="btn primary" id="pcont">Show me ▸</button></div>' : ''}`;
+  el.querySelectorAll('.opt').forEach(btn => btn.onclick = () => { answered.set(i, +btn.dataset.j); renderPredict(i); });
+  const pc = $('pcont'); if (pc) pc.onclick = () => { gotoBeat(i + 1); setPlaying(true); };
+}
+
+// captions, chapter label and code follow the beat
+const capEl = $('captext'), chapEl = $('chapname');
+function onBeatChange(i) {
+  const b = BEATS[i];
+  const put = () => { capEl.innerHTML = typeof b.cap === 'function' ? b.cap() : b.cap; capEl.classList.remove('fade'); };
+  if (lastBeat === -1 || REDUCED) put(); else { capEl.classList.add('fade'); setTimeout(put, 220); }
+  chapEl.textContent = i === 0 ? '' : `${b.ch + 1} · ${CHAPTERS[b.ch]}`;
+  const code = CODE[b.code || codeFor(i)];
+  if (code) { $('codenote').textContent = code[0]; $('codepre').innerHTML = hl(code[1]); }
+  if (b.predict) renderPredict(i);
+  if (b.tweak) { userAnimStart = performance.now(); if (typeof rerunUser === 'function') rerunUser(); }
+  segEls.forEach((s, c) => s.classList.toggle('cur', c === b.ch));
+}
+function codeFor(i) { for (let j = i; j >= 0; j--) if (BEATS[j].code) return BEATS[j].code; return Object.keys(CODE)[0]; }
+function hl(src) {
+  const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  return src.split('\n').map(line => {
+    const ci = line.indexOf('#'); let code = ci >= 0 ? line.slice(0, ci) : line, cm = ci >= 0 ? line.slice(ci) : '';
+    code = esc(code).replace(/\b(import|from|as|def|return|for|in|if|else|print|range|lambda|class|while|not|and|or)\b/g, '<span class="kw">$1</span>')
+                    .replace(/(?<![\w.])(-?\d+\.?\d*(?:e-?\d+)?)/g, '<span class="nu">$1</span>');
+    return code + (cm ? `<span class="cm">${esc(cm)}</span>` : '');
+  }).join('\n');
+}
+
+// series: <link rel="next" href="02-....html" title="..."> in <head> shows a "Next episode" button on the last beat
+const nextLink = document.querySelector('link[rel=next]');
+if (nextLink) { $('nextep').href = nextLink.getAttribute('href'); $('nextep').textContent = `Next: ${nextLink.title || 'next episode'} ▸`; }
+
+// everything the engine draws itself: predict/tweak cards, chapter progress, clock, next-episode button
+const fmtClock = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+function applyChrome(S) {
+  const beat = BEATS[S.beat];
+  setOp($('predict'), beat.predict && S.local >= beat.T - 0.2 ? 1 : 0);
+  if ($('tweak')) setOp($('tweak'), beat.tweak && S.local >= beat.T * 0.6 ? 1 : 0);
+  segEls.forEach((s, c) => { s.firstChild.style.width = (clamp((t - chStart[c]) / chDur[c], 0, 1) * 100) + '%'; });
+  $('time').textContent = `${fmtClock(t)} / ${fmtClock(TOTAL)}`;
+  if (nextLink) $('nextep').classList.toggle('show', S.beat === BEATS.length - 1 && S.local > beat.T);
+}
+/* @end:player */
+
+/* =====================================================================
+   8. [TOPIC] the tweak card (rerunUser)
+   ===================================================================== */
+const user = { c: STROKE0 + SHIFT };
+const scIn = $('sc');
+function rerunUser() {
+  user.c = +scIn.value - 1; $('scv').textContent = col(user.c);
+  const x = img(user.c), ds = dense(x), pk = peak(relu(conv(x, KV)));
+  const moved = pk.j - PEAK0.j;
+  $('tres').innerHTML = `Dense neuron: Σ w·x = <b class="${ds === DS0 ? 'cw' : 'cl'}">${ds}</b> → ${ds === DS0 ? 'finds it' : '<b class="cl">misses it</b>'}<br>
+    Feature map: max <b class="cf">${pk.v}</b> at row ${pk.i + 1}, col ${pk.j + 1} → <b class="cf">${pk.v === PEAK0.v ? 'finds it' : 'weaker'}</b><br>
+    <span style="color:var(--dim)">peak moved ${moved} cell${Math.abs(moved) === 1 ? '' : 's'}, stroke moved ${user.c - STROKE0}</span>`;
+}
+scIn.addEventListener('input', rerunUser);
+$('treset').onclick = () => { scIn.value = col(STROKE0 + SHIFT); rerunUser(); };
+rerunUser();
+
+/* =====================================================================
+   9. [TOPIC] APPLY STATE → SCREEN. The engine then applies the camera, labels and player chrome.
+   ===================================================================== */
+const el = { title: $('title'), eq: $('eq'), naive: $('naive'), big: $('big'), recap: $('recap') };
+
+function drawMap(mp, Y, S, op, revealed) {
+  let best = -1, bi = 0, bj = 0;
+  mp.cells.forEach(c => {
+    const raw = Y[c.i][c.j], v = lerp(raw, Math.max(0, raw), S.reluT);
+    c.raw = raw; c.val = Math.round(v * 100) / 100;
+    const show = revealed(c.i * M + c.j);
+    const pos = v >= 0;
+    attr(c.r, { fill: pos ? COL.fm : COL.neg, 'fill-opacity': Math.abs(v) < 0.05 ? 0.06 : 0.12 + 0.88 * clamp(Math.abs(v) / 6, 0, 1) });
+    attr(c.t, { fill: Math.abs(v) / 6 > 0.45 ? '#0b0d10' : '#e6e8eb' });
+    c.t.textContent = fmt(S.reluT > 0.5 ? Math.max(0, raw) : raw);
+    setOp(c.r, show ? op : 0); setOp(c.t, show ? op : 0);
+    if (raw > best) { best = raw; bi = c.i; bj = c.j; }
+  });
+  setOp(mp.ttl, op); setOp(mp.frame, op);
+  attr(mp.pk, { x: MX + bj * MC, y: mp.y0 + bi * MC });
+  return { v: best, i: bi, j: bj };
+}
+
+function apply(S) {
+  const beat = BEATS[S.beat], tw = !!beat.tweak;
+  const dimAll = 1 - 0.85 * S.bigOp;
+  setOp(el.title, S.titleOp); setOp(el.eq, S.eqOp); setOp(el.naive, S.costOp); setOp(el.big, S.bigOp); setOp(el.recap, S.recapOp);
+
+  // portrait: re-lay the kernel and map under the image
+  for (const [g, k] of [[gMid, 'm'], [gMap, 'p']]) { const [tx, ty, s] = PT[k]; g.setAttribute('transform', portrait ? `translate(${tx} ${ty}) scale(${s})` : ''); }
+
+  // the image: stroke column (continuous while it slides; the viewer's choice in the tweak beat)
+  const sc = tw ? user.c : S.strokeC, cRound = Math.round(sc);
+  curX = img(cRound);
+  setOp(gImg, S.imgOp * dimAll);
+  pix.forEach(p => { const bar = p.i === 5 && p.j >= 2 && p.j <= 5; attr(p.r, { fill: bar ? '#ffffff' : COL.cell }); });
+  strokePx.forEach((r, k) => attr(r, { x: IX + sc * C + 1, y: IY + (k + 1) * C + 1 }));
+  const ds = dense(curX);
+  scoreTxt.innerHTML = `dense neuron: Σ w·x = <tspan fill="${ds === DS0 ? '#58C4DD' : COL.bad}">${ds}</tspan>`;
+  setOp(scoreTxt, S.scoreOp); setOp(imgTitle, 1 - S.scoreOp);
+
+  // dense weights
+  setOp(gDense, S.denseOp * dimAll);
+
+  // kernel window: hop placement to placement (the last 40% of each step is the hop)
+  const k0 = Math.floor(S.kPos + 1e-6), fr = S.kPos - k0, hop = ease(clamp((fr - 0.6) / 0.4, 0, 1));
+  const [i0, j0] = patchAt(Math.min(k0, M * M - 1)), [i1, j1] = patchAt(Math.min(k0 + 1, M * M - 1));
+  const wi = lerp(i0, i1, hop), wj = lerp(j0, j1, hop);
+  curPatch = hop > 0.5 ? [i1, j1] : [i0, j0];
+  attr(win, { x: IX + wj * C, y: IY + wi * C }); setOp(win, S.winOp * S.imgOp);
+
+  // the kernel, showing weight × pixel while the window is on the image
+  setOp(ker.g, S.kerOp * dimAll);
+  const pr = products(curX, KV, curPatch[0], curPatch[1]), showP = S.prodOp > 0.5 && S.winOp > 0.5;
+  let sum = 0;
+  ker.cells.forEach(c => { const q = pr[c.u][c.v]; sum += q.p;
+    c.big.textContent = showP ? fmt(q.p) : (c.k > 0 ? '+' : '') + fmt(c.k);
+    c.small.textContent = showP ? `${fmt(c.k)}×${q.x}` : ''; });
+  sumTxt.innerHTML = `sum of the 9 products = <tspan fill="${sum >= 0 ? COL.fm : COL.neg}">${fmt(sum)}</tspan>`;
+  setOp(sumTxt, S.prodOp * S.winOp * S.kerOp);
+  ker2.cells.forEach(c => { c.big.textContent = (c.k > 0 ? '+' : '') + fmt(c.k); });
+  setOp(ker2.g, S.k2Op * S.kerOp * dimAll);
+
+  // feature maps
+  const Y = conv(curX, KV);
+  const rev = n => n <= Math.floor(S.revN + 0.2);   // a cell appears as the window lands on it
+  const pk = drawMap(map1, Y, S, S.mapOp * dimAll, rev);
+  attr(map1.cur, { x: MX + wj * MC, y: MY + wi * MC }); setOp(map1.cur, S.winOp * S.mapOp);
+  setOp(map1.pk, S.poolOp * S.mapOp);
+  map1.ttl.textContent = S.poolOp > 0.5 ? `max over the map = ${fmt(Math.max(0, pk.v))}  ·  row ${pk.i + 1}, col ${pk.j + 1}` : 'feature map y  ·  5 × 5';
+  attr(map1.ttl, { fill: S.poolOp > 0.5 ? '#ffffff' : '#a7b0bc' });
+  drawMap(map2, conv(curX, KH), { ...S, reluT: 1 }, S.k2Op * S.mapOp * dimAll, () => true);
+  setOp(map2.cur, 0); setOp(map2.pk, S.k2Op * S.mapOp * dimAll);
+
+  // link from the window to the cell it fills
+  const [ax, ay] = toWorld('w', IX + (wj + 1.5) * C, IY + (wi + 1.5) * C), [bx, by] = toWorld('p', MX + wj * MC, MY + (wi + 0.5) * MC);
+  link.set(ax + 30, ay, bx - 8, by); link.op(S.winOp * S.mapOp * (1 - S.symOp) * (portrait ? 0 : 1));
+}
+// portrait phones: one fixed camera over the stacked column
+function scriptedCam(S) { return portrait ? { cx: 330, cy: lerp(230, 560, S.k2Op * (1 - S.bigOp)), z: 1 } : { ...S.cam }; }
+const TEST = { Y0, R0, PEAK0, PEAK2, DS0, DS2, SWEEP, PEAK_SAME, PEAKH, user, rerunUser, BIG_CONV, BIG_DENSE };
+
+/* =====================================================================
+   10. [ENGINE] FRAME LOOP. Keep last.
+   ===================================================================== */
+/* @engine:loop */
+/* ml-explainer engine: FRAME LOOP + test hook. Must be the last block of the main script.
+   Needs from the topic: apply(S). Optional: scriptedCam(S) → camera to use instead of S.cam (e.g. a portrait layout),
+   TEST = { ... } extra data exposed on window.__gd for probe checks.
+   Edit here, then run scripts/sync-engine.mjs. */
+addEventListener('resize', stageResize); stageResize();
+let prevNow = performance.now();
+function frame(now) {
+  const dt = Math.min(0.1, (now - prevNow) / 1000); prevNow = now;
+  if (playing) {
+    const i = beatAt(t), b = BEATS[i], pauseAt = starts[i] + b.T;
+    const nt = t + dt * speed;
+    // the video waits at pause-and-predict and tweak beats
+    if (((b.predict && !answered.has(i)) || b.tweak) && t < pauseAt && nt >= pauseAt) { t = pauseAt; setPlaying(false); holdVoice = true; }
+    else t = nt;
+    if (t >= TOTAL - 0.01) { t = TOTAL - 0.01; setPlaying(false); }
+  }
+  const S = stateAt(t); S_now = S;
+  if (S.beat !== lastBeat) { onBeatChange(S.beat); lastBeat = S.beat; }
+  apply(S);
+  applyCam(typeof scriptedCam === 'function' ? scriptedCam(S) : { ...S.cam });
+  updateLabels(S);
+  applyChrome(S);
+  voiceTick(S);
+  stageRender();
+  requestAnimationFrame(frame);
+}
+window.__gd = { stateAt, BEATS, CHAPTERS, DEFAULTS, CODE, starts, TOTAL, answered, seek: v => seek(v), gotoBeat,
+  get t() { return t; }, setPlaying, VOICE, get voice() { return { on: voiceOn, paused: audio.paused, time: audio.currentTime, beat: audioBeat, hold: holdVoice }; }, setVoice, ...(typeof TEST !== 'undefined' ? TEST : {}) };
+requestAnimationFrame(frame);
+if (!REDUCED) setPlaying(true);   // with reduced motion the viewer starts it
+/* @end:loop */
+</script>
+<script>
+addEventListener('error', e => { const el = document.getElementById('err'); el.style.display = 'block'; el.textContent = 'Error: ' + e.message; });
+</script>
+</body>
+</html>

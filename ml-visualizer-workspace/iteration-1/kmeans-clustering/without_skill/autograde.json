@@ -1,0 +1,20 @@
+{
+  "html_files": [
+    "kmeans-demo.html"
+  ],
+  "bytes": 28368,
+  "external": [],
+  "unpinned": [],
+  "load_errors": [],
+  "monkey_errors": [],
+  "monkey_interactions": 22,
+  "phone": {
+    "vw": 390,
+    "sw": 390
+  },
+  "theme": {
+    "toggle": false
+  },
+  "sections": 5,
+  "has_quiz": false
+}

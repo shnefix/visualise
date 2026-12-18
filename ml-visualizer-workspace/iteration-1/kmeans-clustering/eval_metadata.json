@@ -1,0 +1,15 @@
+{
+  "eval_name": "kmeans-clustering",
+  "prompt": "build me an interactive k-means clustering demo for my intro ML class. students should be able to change k, step through the iterations and watch the centroids move until it converges",
+  "assertions": [
+    "The deliverable is a single standalone HTML file that loads in Chrome with no uncaught JavaScript errors",
+    "Exercising every control (select options, slider extremes, checkboxes, buttons, a click on each canvas) raises no JavaScript errors",
+    "The page has no horizontal overflow at a 390px phone width",
+    "Every external script and stylesheet (other than Google Fonts) is pinned to an exact version",
+    "A control for k changes the number of clusters/centroids",
+    "A step control advances the algorithm one iteration (or one assign/update phase) at a time",
+    "After an update step, each centroid sits at the mean of the points assigned to it",
+    "The page shows when k-means has converged (assignments stop changing)",
+    "Has a working light/dark theme toggle"
+  ]
+}

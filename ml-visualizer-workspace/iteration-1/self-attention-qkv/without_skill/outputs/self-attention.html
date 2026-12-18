@@ -1,0 +1,436 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Self-Attention, Step by Step</title>
+<style>
+:root{
+  --bg:#f7f6f2; --panel:#ffffff; --ink:#1d1d1f; --muted:#6b6b70; --line:#e3e1da;
+  --q:#2f6fde; --k:#d9822b; --v:#2a9d6f; --a:#8b5cf6; --warn:#c2410c;
+  --qbg:#e8f0fd; --kbg:#fbefe2; --vbg:#e4f5ee; --abg:#f1ebfe;
+  --hl:#fff1a8; --code:#f1efe8;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#141416; --panel:#1d1d21; --ink:#ececef; --muted:#9a9aa3; --line:#2e2e35;
+    --q:#6ea0ff; --k:#f0a35a; --v:#4fc99a; --a:#b394ff; --warn:#fb923c;
+    --qbg:#1d2a44; --kbg:#3a2a1a; --vbg:#16352a; --abg:#2c2246;
+    --hl:#5a4e14; --code:#26262c;
+  }
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.wrap{max-width:1100px;margin:0 auto;padding:20px 16px 60px}
+h1{font-size:1.6rem;margin:.2em 0 .1em}
+.sub{color:var(--muted);margin:0 0 16px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;margin:12px 0}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+input[type=text]{font:inherit;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);min-width:240px;flex:1;max-width:420px}
+button{font:inherit;padding:7px 12px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--muted)}
+button.primary{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button:disabled{opacity:.4;cursor:default}
+label.chk{display:inline-flex;gap:6px;align-items:center;color:var(--muted);font-size:.92rem;cursor:pointer}
+.tokens{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.tok{padding:6px 12px;border-radius:999px;border:1.5px solid var(--line);cursor:pointer;font-weight:600;background:var(--bg);user-select:none}
+.tok.sel{border-color:var(--q);background:var(--qbg);color:var(--q)}
+.tok small{font-weight:400;color:var(--muted);margin-left:4px}
+.steps{display:flex;gap:4px;flex-wrap:wrap;margin:14px 0 4px}
+.steps button{font-size:.85rem;padding:5px 10px;border-radius:999px}
+.steps button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.formula{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;background:var(--code);padding:2px 6px;border-radius:5px;font-size:.92em}
+.big-formula{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:1.1rem;background:var(--code);padding:10px 14px;border-radius:8px;display:inline-block;margin:6px 0}
+h2{font-size:1.25rem;margin:0 0 6px}
+.mats{display:flex;flex-wrap:wrap;gap:18px;align-items:flex-start;margin:12px 0}
+.op{align-self:center;font-size:1.4rem;color:var(--muted);padding:0 2px}
+.mat{display:inline-block}
+.mat .title{font-weight:700;font-size:.9rem;margin-bottom:4px}
+.mat .dims{font-weight:400;color:var(--muted);font-size:.8rem;margin-left:4px}
+table.m{border-collapse:separate;border-spacing:2px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.82rem}
+table.m td,table.m th{padding:3px 6px;text-align:right;min-width:46px;border-radius:4px}
+table.m th{color:var(--muted);font-weight:500;font-size:.75rem}
+table.m th.rl{text-align:right;padding-right:8px;font-family:system-ui,sans-serif;font-size:.8rem;color:var(--ink)}
+table.m td{background:var(--code);cursor:default;transition:background .15s, outline .15s}
+table.m td.hot{outline:2px solid var(--ink)}
+table.m td.lit{background:var(--hl)!important;color:var(--ink)!important}
+table.m td.dim{opacity:.35}
+table.m td.masked{color:var(--muted);text-decoration:line-through}
+.explain{background:var(--code);border-radius:8px;padding:10px 12px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.85rem;min-height:44px;white-space:pre-wrap;overflow-x:auto}
+.hint{color:var(--muted);font-size:.88rem}
+.callout{border-left:3px solid var(--a);padding:6px 12px;margin:10px 0;background:var(--abg);border-radius:0 8px 8px 0}
+.callout.warn{border-color:var(--warn);background:transparent}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media (max-width:760px){.grid2{grid-template-columns:1fr}}
+.grid2>*{min-width:0}
+.mat{max-width:100%;overflow-x:auto}
+.panel{min-width:0;overflow-x:auto}
+.steps button{white-space:nowrap}
+.bars{display:flex;flex-direction:column;gap:4px;margin-top:6px}
+.bar{display:grid;grid-template-columns:70px 1fr 56px;gap:8px;align-items:center;font-size:.85rem}
+.bar .track{background:var(--code);border-radius:4px;height:16px;overflow:hidden}
+.bar .fill{height:100%;background:var(--a);border-radius:4px;transition:width .35s}
+.bar .fill.grey{background:var(--muted)}
+.bar .num{font-family:ui-monospace,monospace;text-align:right}
+.scroll{overflow-x:auto;max-width:100%}
+svg text{fill:var(--ink);font:600 14px system-ui,sans-serif}
+.navbar{display:flex;justify-content:space-between;align-items:center;margin-top:14px;gap:10px}
+.kbd{border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;padding:0 5px;font-size:.8rem}
+.qc{color:var(--q);font-weight:700}.kc{color:var(--k);font-weight:700}.vc{color:var(--v);font-weight:700}.ac{color:var(--a);font-weight:700}
+input[type=range]{width:200px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Self-Attention, Step by Step</h1>
+  <p class="sub">A tiny, fully worked transformer attention head on a real sentence. Every number on this page is actually computed. Hover any cell to see where it came from.</p>
+
+  <div class="panel">
+    <div class="row">
+      <input id="sentence" type="text" value="the cat sat on the mat" aria-label="Sentence">
+      <button id="apply" class="primary">Use sentence</button>
+      <button id="reseed" title="Pick new random W_Q, W_K, W_V">New random weights</button>
+      <button id="resetw" title="Go back to the hand-picked weights">Default weights</button>
+    </div>
+    <div class="row" style="margin-top:8px">
+      <label class="chk"><input type="checkbox" id="posenc"> add positional encoding</label>
+      <label class="chk"><input type="checkbox" id="causal"> causal mask (GPT-style: no peeking ahead)</label>
+    </div>
+    <div class="hint" style="margin-top:6px">Click a word to make it the <span class="qc">query</span> we follow through the steps. Up to 8 words.</div>
+    <div class="tokens" id="tokens"></div>
+  </div>
+
+  <div class="steps" id="stepbar"></div>
+
+  <div class="panel" id="stage"></div>
+
+  <div class="navbar">
+    <button id="prev">&larr; Back</button>
+    <span class="hint">Use <span class="kbd">&larr;</span> <span class="kbd">&rarr;</span> keys too</span>
+    <button id="next" class="primary">Next &rarr;</button>
+  </div>
+</div>
+
+<script>
+// ---------------- tiny linear algebra ----------------
+const matmul=(A,B)=>A.map(r=>B[0].map((_,j)=>r.reduce((s,a,k)=>s+a*B[k][j],0)));
+const T=A=>A[0].map((_,j)=>A.map(r=>r[j]));
+const f2=x=>(Math.abs(x)<0.005?0:x).toFixed(2);
+function softmaxRow(r){const m=Math.max(...r.filter(isFinite));const e=r.map(x=>isFinite(x)?Math.exp(x-m):0);const s=e.reduce((a,b)=>a+b,0);return e.map(x=>x/s);}
+function rng(seed){let s=seed>>>0;return()=>{s=(s*1664525+1013904223)>>>0;return s/4294967296;}}
+function hash(str){let h=2166136261;for(const c of str){h^=c.charCodeAt(0);h=Math.imul(h,16777619);}return h>>>0;}
+
+// ---------------- model ----------------
+const D=4, DK=3;
+// Hand-designed 4-d embeddings. Dimensions loosely mean:
+// [is-a-thing(noun), is-an-action(verb), is-a-place/location, is-a-function-word]
+const EMB={
+  the:[0.1,0.0,0.0,1.0], a:[0.1,0.0,0.0,0.9],
+  cat:[1.0,0.1,0.0,0.0], dog:[1.0,0.2,0.0,0.0], bird:[0.9,0.2,0.1,0.0],
+  sat:[0.1,1.0,0.3,0.0], ran:[0.1,1.0,0.1,0.0], slept:[0.1,0.9,0.4,0.0], chased:[0.2,1.0,0.0,0.0],
+  on:[0.0,0.2,0.8,0.6], in:[0.0,0.1,0.9,0.6], under:[0.0,0.1,0.9,0.5],
+  mat:[0.8,0.0,0.8,0.0], rug:[0.8,0.0,0.8,0.0], sofa:[0.8,0.0,0.9,0.0], tree:[0.8,0.0,0.7,0.0], park:[0.6,0.0,1.0,0.0]
+};
+function embed(w){
+  if(EMB[w]) return EMB[w].slice();
+  const r=rng(hash(w)); return Array.from({length:D},()=>+(r()*1.6-0.4).toFixed(2));
+}
+// Hand-picked weights so the default sentence gives readable attention
+// (verbs look for nouns, nouns look for verbs/places, function words look at nouns).
+const W_DEFAULT={
+  Q:[[ 0.4, 2.4, 0.0],   // noun  -> asks "where's my verb?"
+     [ 2.2, 0.0, 1.4],   // verb  -> asks "who did it / where?"
+     [ 0.0, 0.6, 0.4],
+     [ 1.6, 0.0, 0.6]],  // func  -> asks "which thing am I attached to?"
+  K:[[ 1.2, 0.0, 0.2],   // noun  -> advertises "I'm a thing"
+     [ 0.0, 1.2, 0.0],   // verb  -> advertises "I'm an action"
+     [ 0.2, 0.0, 1.2],   // place -> advertises "I'm a location"
+     [ 0.0, 0.0, 0.0]],  // func words advertise nothing
+  V:[[ 1.0, 0.0, 0.2],
+     [ 0.0, 1.0, 0.0],
+     [ 0.1, 0.0, 1.0],
+     [ 0.3, 0.3, 0.3]]
+};
+let W=JSON.parse(JSON.stringify(W_DEFAULT));
+function randomW(seed){const r=rng(seed);const g=()=>+((r()*2-1)*1.2).toFixed(2);
+  const m=()=>Array.from({length:D},()=>Array.from({length:DK},g));return{Q:m(),K:m(),V:m()};}
+
+let S={tokens:[],sel:1,step:0,pos:false,causal:false};
+let C={}; // computed results
+
+function posEnc(i){ // standard sinusoidal PE, d=4
+  return [Math.sin(i), Math.cos(i), Math.sin(i/100**(2/4)), Math.cos(i/100**(2/4))].map(x=>x*0.5);
+}
+function compute(){
+  const X0=S.tokens.map(embed);
+  const P=S.tokens.map((_,i)=>posEnc(i));
+  const X=S.pos?X0.map((r,i)=>r.map((x,j)=>x+P[i][j])):X0;
+  const Q=matmul(X,W.Q),K=matmul(X,W.K),V=matmul(X,W.V);
+  const Sc=matmul(Q,T(K));
+  const sq=Math.sqrt(DK);
+  let Ss=Sc.map(r=>r.map(x=>x/sq));
+  if(S.causal) Ss=Ss.map((r,i)=>r.map((x,j)=>j>i?-Infinity:x));
+  const A=Ss.map(softmaxRow);
+  const Araw=(S.causal?Sc.map((r,i)=>r.map((x,j)=>j>i?-Infinity:x)):Sc).map(softmaxRow);
+  const O=matmul(A,V);
+  C={X0,P,X,Q,K,V,Sc,Ss,A,Araw,O,sq};
+}
+
+// ---------------- rendering helpers ----------------
+function heat(v,max,color){ // returns css background mixing color with transparent
+  const a=Math.min(1,Math.abs(v)/(max||1));
+  return `color-mix(in srgb, ${color} ${Math.round(a*70)}%, transparent)`;
+}
+/* matrix(id, title, M, opts) -> html string. opts: rows, cols, color, cls(i,j), fmt, heatMax */
+function matrix(id,title,M,o={}){
+  const rows=o.rows||M.map((_,i)=>i), cols=o.cols||M[0].map((_,j)=>j);
+  const max=o.heatMax??Math.max(...M.flat().filter(isFinite).map(Math.abs));
+  let h=`<div class="mat"><div class="title">${title}<span class="dims">${M.length}×${M[0].length}</span></div><table class="m" id="${id}"><tr><th></th>${cols.map(c=>`<th>${c}</th>`).join('')}</tr>`;
+  M.forEach((r,i)=>{h+=`<tr><th class="rl">${rows[i]}</th>`;r.forEach((v,j)=>{
+    const cls=o.cls?o.cls(i,j):'';const bg=o.color&&isFinite(v)?`background:${heat(v,max,o.color)}`:'';
+    const txt=isFinite(v)?(o.fmt||f2)(v):'−∞';
+    h+=`<td data-i="${i}" data-j="${j}" class="${cls}" style="${bg}">${txt}</td>`;});h+='</tr>';});
+  return h+'</table></div>';
+}
+const $=s=>document.querySelector(s);
+const tokLabels=()=>S.tokens.map((t,i)=>`${t}<sub style="color:var(--muted)">${i}</sub>`);
+function hoverTable(id,fn){const t=document.getElementById(id);if(!t)return;
+  t.addEventListener('mouseover',e=>{const td=e.target.closest('td');if(!td)return;fn(+td.dataset.i,+td.dataset.j);});
+  t.addEventListener('click',e=>{const td=e.target.closest('td');if(!td)return;fn(+td.dataset.i,+td.dataset.j);});}
+function clearMarks(){document.querySelectorAll('td.lit,td.hot').forEach(td=>td.classList.remove('lit','hot'));}
+function mark(id,pred,cls='lit'){const t=document.getElementById(id);if(!t)return;t.querySelectorAll('td').forEach(td=>{if(pred(+td.dataset.i,+td.dataset.j))td.classList.add(cls);});}
+function dotStr(a,b){return a.map((x,k)=>`(${f2(x)}×${f2(b[k])})`).join(' + ');}
+
+// ---------------- steps ----------------
+const STEPS=[
+ {name:'0 · Big picture',render:stepIntro},
+ {name:'1 · Embeddings',render:stepEmbed},
+ {name:'2 · Q, K, V',render:stepQKV},
+ {name:'3 · Scores QKᵀ',render:stepScores},
+ {name:'4 · Scale ÷√dₖ',render:stepScale},
+ {name:'5 · Softmax',render:stepSoftmax},
+ {name:'6 · Weighted sum of V',render:stepOutput},
+ {name:'7 · Recap',render:stepRecap},
+];
+
+function stepIntro(el){
+  const w=S.tokens[S.sel];
+  el.innerHTML=`<h2>What problem is attention solving?</h2>
+  <p>Each word starts with a vector that only describes the word <em>in isolation</em>. "<b>${w}</b>" doesn't yet know anything about the words around it. Self-attention lets every word build a new vector by <b>mixing in information from the other words</b>, with weights that the model decides on the fly.</p>
+  <p>The whole thing is one line:</p>
+  <div class="big-formula">Attention(Q, K, V) = softmax( Q·Kᵀ / √d<sub>k</sub> ) · V</div>
+  <p>Think of it as a soft dictionary lookup. Each word produces three vectors:</p>
+  <ul>
+   <li><span class="qc">Query q</span> — "what am I looking for?"</li>
+   <li><span class="kc">Key k</span> — "what do I contain / advertise?"</li>
+   <li><span class="vc">Value v</span> — "what will I hand over if you pick me?"</li>
+  </ul>
+  <p>A word compares its query against every key (dot product = similarity), turns those similarities into percentages (softmax), and takes that percentage-weighted average of the values.</p>
+  <div class="callout">This page uses a real but tiny head: embeddings of size <b>d<sub>model</sub> = ${D}</b> and query/key/value size <b>d<sub>k</sub> = ${DK}</b>. Real models use 512–12288 and 64–128, but the arithmetic is identical. The weights here are hand-picked so the pattern is readable; in a real model they are learned by gradient descent.</div>
+  ${arcSVG(C.A,S.sel,'Preview: where each word ends up looking (we will build this)')}`;
+}
+
+function stepEmbed(el){
+  const dimNames=['noun-ish','verb-ish','place-ish','function-word'];
+  el.innerHTML=`<h2>Step 1 · Turn words into vectors: X</h2>
+  <p>Each token is looked up in an embedding table, giving one row per token. Stack the rows and you get the matrix <b>X</b> (${S.tokens.length} tokens × ${D} dims). In this toy, the 4 dimensions have human meanings (real embeddings are not this interpretable): <span class="formula">${dimNames.join(', ')}</span>.</p>
+  <div class="mats">${matrix('mX','X'+(S.pos?' = embedding + position':' (embeddings)'),C.X,{rows:tokLabels(),cols:dimNames.map(n=>n.split('-')[0]),color:'var(--muted)'})}</div>
+  ${S.pos?`<p class="hint">Positional encoding is on: a small sine/cosine vector depending on position i was added to each row, so identical words at different positions now get different rows.</p>`:
+  (new Set(S.tokens).size<S.tokens.length?`<div class="callout warn"><b>Notice:</b> repeated words have <em>identical</em> rows. Attention by itself has no idea about word order: it treats the sentence as a bag of words. That's why transformers add a <b>positional encoding</b>. Tick "add positional encoding" above to see the rows separate.</div>`:'')}
+  <p class="hint">Words outside the toy vocabulary get a deterministic pseudo-random vector, so you can type anything.</p>`;
+}
+
+let qkvTab='Q';
+function stepQKV(el){
+  const col={Q:'var(--q)',K:'var(--k)',V:'var(--v)'}[qkvTab];
+  const meaning={Q:'what each word is looking for',K:'what each word offers to be matched on',V:'the content each word will pass along'}[qkvTab];
+  el.innerHTML=`<h2>Step 2 · Project X three ways: Q = XW<sub>Q</sub>, K = XW<sub>K</sub>, V = XW<sub>V</sub></h2>
+  <p>The same input X is multiplied by three different learned weight matrices (each ${D}×${DK}). This is just three linear layers. They let the model use <em>different</em> features for asking, for being found, and for the content it passes on.</p>
+  <div class="row">${['Q','K','V'].map(t=>`<button class="${t===qkvTab?'primary':''}" data-tab="${t}">${t} = X·W<sub>${t}</sub></button>`).join('')}</div>
+  <p><b>${qkvTab}</b> holds ${meaning}.</p>
+  <div class="scroll"><div class="mats">
+   ${matrix('mX2','X',C.X,{rows:tokLabels()})}
+   <span class="op">×</span>
+   ${matrix('mW','W<sub>'+qkvTab+'</sub>',W[qkvTab],{rows:['d0','d1','d2','d3'],color:col})}
+   <span class="op">=</span>
+   ${matrix('mR',qkvTab,C[qkvTab],{rows:tokLabels(),color:col,cls:(i)=>i===S.sel?'hot':''})}
+  </div></div>
+  <div class="explain" id="ex">Hover a cell of ${qkvTab} to see its dot product.</div>`;
+  el.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{qkvTab=b.dataset.tab;render();});
+  const show=(i,j)=>{clearMarks();mark('mX2',r=>r===i);mark('mW',(r,c)=>c===j);mark('mR',(r,c)=>r===i&&c===j,'hot');
+    const x=C.X[i],w=W[qkvTab].map(r=>r[j]);
+    $('#ex').textContent=`${qkvTab}[${S.tokens[i]}, ${j}] = row "${S.tokens[i]}" of X · column ${j} of W_${qkvTab}\n= ${dotStr(x,w)}\n= ${f2(C[qkvTab][i][j])}`;};
+  hoverTable('mR',show); show(S.sel,0);
+}
+
+function stepScores(el){
+  const i=S.sel;
+  el.innerHTML=`<h2>Step 3 · Compare every query with every key: Q·Kᵀ</h2>
+  <p>Score[i][j] = <span class="qc">q<sub>i</sub></span> · <span class="kc">k<sub>j</sub></span>: how well word i's question matches word j's advertisement. Doing it for all pairs at once is a single matrix multiply, Q (${S.tokens.length}×${DK}) times Kᵀ (${DK}×${S.tokens.length}), giving an ${S.tokens.length}×${S.tokens.length} grid. <b>Row i = everything word i thinks about the others.</b></p>
+  <div class="scroll"><div class="mats">
+   ${matrix('mQ','Q',C.Q,{rows:tokLabels(),color:'var(--q)'})}
+   <span class="op">×</span>
+   ${matrix('mKT','Kᵀ',T(C.K),{rows:['k0','k1','k2'],cols:S.tokens,color:'var(--k)'})}
+   <span class="op">=</span>
+   ${matrix('mS','Scores',C.Sc,{rows:tokLabels(),cols:S.tokens,color:'var(--a)',cls:(r)=>r===i?'':'dim'})}
+  </div></div>
+  <div class="explain" id="ex"></div>
+  <p class="hint">Rows other than the selected query are faded. Click a word chip above (or any cell) to follow a different row. Note the grid is <b>not symmetric</b>: "cat looks at sat" uses q<sub>cat</sub>·k<sub>sat</sub>, while "sat looks at cat" uses q<sub>sat</sub>·k<sub>cat</sub>.</p>`;
+  const show=(r,c)=>{clearMarks();mark('mQ',x=>x===r);mark('mKT',(x,y)=>y===c);mark('mS',(x,y)=>x===r&&y===c,'hot');
+    $('#ex').textContent=`score(${S.tokens[r]} → ${S.tokens[c]}) = q_${S.tokens[r]} · k_${S.tokens[c]}\n= ${dotStr(C.Q[r],C.K[c])}\n= ${f2(C.Sc[r][c])}`;};
+  hoverTable('mS',(r,c)=>{if(r!==S.sel){S.sel=r;renderTokens();render();return;}show(r,c);});
+  show(i,C.Sc[i].indexOf(Math.max(...C.Sc[i])));
+}
+
+let demoD=64;
+function stepScale(el){
+  const i=S.sel;
+  el.innerHTML=`<h2>Step 4 · Scale by √d<sub>k</sub></h2>
+  <p>Divide every score by √d<sub>k</sub> = √${DK} = <b>${f2(C.sq)}</b>. Why? A dot product is a sum of d<sub>k</sub> terms. If the entries of q and k are roughly unit-variance and independent, the sum has variance ≈ d<sub>k</sub>, so its typical size grows like √d<sub>k</sub>. Dividing brings it back to ≈ 1 no matter how big the head is.</p>
+  <div class="scroll"><div class="mats">
+   ${matrix('mS1','Scores',[C.Sc[i]],{rows:[S.tokens[i]],cols:S.tokens,color:'var(--a)'})}
+   <span class="op">÷ ${f2(C.sq)} =</span>
+   ${matrix('mS2','Scaled',[C.Ss[i]],{rows:[S.tokens[i]],cols:S.tokens,color:'var(--a)'})}
+  </div></div>
+  <h2 style="margin-top:18px">Why it matters: try it with a bigger d<sub>k</sub></h2>
+  <p>Below are ${S.tokens.length} scores made from random unit-variance q and k vectors of size <b>d<sub>k</sub> = <span id="dval">${demoD}</span></b>. Drag the slider and watch what softmax does without scaling.</p>
+  <div class="row"><input type="range" id="dslider" min="1" max="10" step="1" value="${Math.log2(demoD)}"><button id="resample">Resample</button></div>
+  <div class="grid2">
+   <div><b>Unscaled</b> softmax(q·k) <div class="bars" id="b1"></div><div class="hint" id="s1"></div></div>
+   <div><b>Scaled</b> softmax(q·k / √d<sub>k</sub>) <div class="bars" id="b2"></div><div class="hint" id="s2"></div></div>
+  </div>
+  <div class="callout">With large d<sub>k</sub>, unscaled scores spread over a wide range (tens), softmax turns into a near one-hot argmax, and its gradient for every other entry is ≈ 0, so the model can barely learn. Scaling keeps softmax in its "soft", trainable range.</div>`;
+  let seed=7;
+  const draw=()=>{const r=rng(seed*1000+demoD);const gauss=()=>{let u=r()||1e-9,v=r();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);};
+    const q=Array.from({length:demoD},gauss);
+    const sc=S.tokens.map(()=>{const k=Array.from({length:demoD},gauss);return q.reduce((s,x,j)=>s+x*k[j],0);});
+    const p1=softmaxRow(sc),p2=softmaxRow(sc.map(x=>x/Math.sqrt(demoD)));
+    $('#b1').innerHTML=bars(S.tokens,p1);$('#b2').innerHTML=bars(S.tokens,p2);
+    const rngStr=a=>`scores range ${f2(Math.min(...a))} … ${f2(Math.max(...a))}`;
+    $('#s1').textContent=rngStr(sc)+` · max weight ${(100*Math.max(...p1)).toFixed(1)}%`;
+    $('#s2').textContent=rngStr(sc.map(x=>x/Math.sqrt(demoD)))+` · max weight ${(100*Math.max(...p2)).toFixed(1)}%`;
+    $('#dval').textContent=demoD;};
+  $('#dslider').oninput=e=>{demoD=2**(+e.target.value);draw();};
+  $('#resample').onclick=()=>{seed++;draw();};
+  draw();
+}
+function bars(labels,p,grey){return labels.map((l,k)=>`<div class="bar"><span>${l}</span><div class="track"><div class="fill ${grey?'grey':''}" style="width:${(p[k]*100).toFixed(1)}%"></div></div><span class="num">${(p[k]*100).toFixed(1)}%</span></div>`).join('');}
+
+function stepSoftmax(el){
+  const i=S.sel,row=C.Ss[i];
+  const fin=row.filter(isFinite),m=Math.max(...fin);
+  const ex=row.map(x=>isFinite(x)?Math.exp(x):0),sum=ex.reduce((a,b)=>a+b,0);
+  el.innerHTML=`<h2>Step 5 · Softmax each row into attention weights</h2>
+  <p>Softmax turns a row of arbitrary scores into positive weights that sum to 1: <span class="formula">a<sub>j</sub> = e<sup>s<sub>j</sub></sup> / Σ<sub>m</sub> e<sup>s<sub>m</sub></sup></span>. It's applied <b>row by row</b>, so each word gets its own probability distribution over which words to read from.</p>
+  <p>Worked for the query <span class="qc">"${S.tokens[i]}"</span>:</p>
+  <div class="scroll"><table class="m" id="sm"><tr><th></th>${S.tokens.map(t=>`<th>${t}</th>`).join('')}<th>Σ</th></tr>
+   <tr><th class="rl">scaled score s</th>${row.map(x=>`<td class="${isFinite(x)?'':'masked'}">${isFinite(x)?f2(x):'−∞'}</td>`).join('')}<td></td></tr>
+   <tr><th class="rl">e<sup>s</sup></th>${ex.map(x=>`<td>${x.toFixed(3)}</td>`).join('')}<td><b>${sum.toFixed(3)}</b></td></tr>
+   <tr><th class="rl">e<sup>s</sup> / Σ</th>${C.A[i].map(x=>`<td style="background:${heat(x,1,'var(--a)')}"><b>${x.toFixed(3)}</b></td>`).join('')}<td>${C.A[i].reduce((a,b)=>a+b,0).toFixed(3)}</td></tr>
+  </table></div>
+  ${S.causal?`<p class="hint">Causal mask is on: scores for later words were set to −∞ before softmax, so e<sup>−∞</sup> = 0 and "${S.tokens[i]}" cannot look ahead.</p>`:''}
+  <div class="grid2" style="margin-top:12px">
+   <div>${matrix('mA','Attention weights A (all rows)',C.A,{rows:tokLabels(),cols:S.tokens,color:'var(--a)',heatMax:1,cls:r=>r===i?'hot':''})}
+    <p class="hint">Every row sums to 1. Click a row to switch query.</p></div>
+   <div>${arcSVG(C.A,i,'Who "'+S.tokens[i]+'" attends to')}</div>
+  </div>
+  <p class="hint">(Implementations subtract the row max, here ${f2(m)}, before exponentiating to avoid overflow. It doesn't change the result because it cancels in the fraction.)</p>`;
+  hoverTable('mA',(r)=>{if(r!==S.sel){S.sel=r;renderTokens();render();}});
+}
+
+function stepOutput(el){
+  const i=S.sel,a=C.A[i];
+  const parts=S.tokens.map((t,j)=>({t,j,a:a[j],v:C.V[j]})).sort((x,y)=>y.a-x.a);
+  el.innerHTML=`<h2>Step 6 · Mix the values: output = A · V</h2>
+  <p>The new vector for <span class="qc">"${S.tokens[i]}"</span> is the attention-weighted average of all the <span class="vc">value</span> vectors: <span class="formula">z<sub>${S.tokens[i]}</sub> = Σ<sub>j</sub> a<sub>j</sub> · v<sub>j</sub></span>. Words with high weight contribute most of their content.</p>
+  <div class="grid2">
+   <div><b>Contributions, biggest first</b>
+    <div class="explain" id="mix">${parts.map(p=>`${(p.a*100).toFixed(1).padStart(5)}% × v_${p.t.padEnd(6)} [${p.v.map(f2).join(', ')}]`).join('\n')}\n${'─'.repeat(44)}\n   z_${S.tokens[i]} = [${C.O[i].map(f2).join(', ')}]</div>
+    <div class="bars">${bars(S.tokens,a)}</div>
+   </div>
+   <div><b>Before vs after for "${S.tokens[i]}"</b>
+    <div class="mats">${matrix('mVi','v (own value)',[C.V[i]],{rows:[S.tokens[i]],color:'var(--v)'})}${matrix('mOi','z (attention output)',[C.O[i]],{rows:[S.tokens[i]],color:'var(--a)'})}</div>
+    <p class="hint">z now blends in context. If ${S.tokens[i]} had only looked at itself, z would equal v.</p>
+   </div>
+  </div>
+  <h2 style="margin-top:14px">All rows at once</h2>
+  <div class="scroll"><div class="mats">
+   ${matrix('mA2','A',C.A,{rows:tokLabels(),cols:S.tokens,color:'var(--a)',heatMax:1})}
+   <span class="op">×</span>
+   ${matrix('mV2','V',C.V,{rows:tokLabels(),color:'var(--v)'})}
+   <span class="op">=</span>
+   ${matrix('mO','Z',C.O,{rows:tokLabels(),color:'var(--a)',cls:r=>r===i?'hot':''})}
+  </div></div>
+  <div class="explain" id="ex">Hover a cell of Z.</div>`;
+  const show=(r,c)=>{clearMarks();mark('mA2',x=>x===r);mark('mV2',(x,y)=>y===c);mark('mO',(x,y)=>x===r&&y===c,'hot');
+    $('#ex').textContent=`Z[${S.tokens[r]}, ${c}] = Σ_j A[${S.tokens[r]}, j] × V[j, ${c}]\n= ${dotStr(C.A[r],C.V.map(v=>v[c]))}\n= ${f2(C.O[r][c])}`;};
+  hoverTable('mO',show);
+}
+
+function stepRecap(el){
+  const n=S.tokens.length;
+  el.innerHTML=`<h2>Recap: the shapes tell the story</h2>
+  <div class="scroll"><table class="m" style="font-size:.9rem">
+   <tr><th class="rl">step</th><th style="text-align:left">operation</th><th style="text-align:left">shape</th></tr>
+   <tr><th class="rl">1</th><td style="text-align:left">X = embed(tokens)</td><td style="text-align:left">${n}×${D}</td></tr>
+   <tr><th class="rl">2</th><td style="text-align:left">Q = XW<sub>Q</sub>, K = XW<sub>K</sub>, V = XW<sub>V</sub></td><td style="text-align:left">${n}×${DK} each</td></tr>
+   <tr><th class="rl">3</th><td style="text-align:left">S = QKᵀ</td><td style="text-align:left">${n}×${n}</td></tr>
+   <tr><th class="rl">4</th><td style="text-align:left">S / √d<sub>k</sub></td><td style="text-align:left">${n}×${n}</td></tr>
+   <tr><th class="rl">5</th><td style="text-align:left">A = softmax(row-wise)${S.causal?' (with mask)':''}</td><td style="text-align:left">${n}×${n}, rows sum to 1</td></tr>
+   <tr><th class="rl">6</th><td style="text-align:left">Z = AV</td><td style="text-align:left">${n}×${DK}</td></tr>
+  </table></div>
+  <ul>
+   <li><b>Q and K only decide <em>where</em> to look</b>; V decides <em>what</em> gets moved. That's why they're separate projections.</li>
+   <li>The n×n attention matrix is why attention costs O(n²) in sequence length.</li>
+   <li><b>Multi-head attention</b> just runs several of these heads in parallel (each with its own W<sub>Q</sub>, W<sub>K</sub>, W<sub>V</sub>), concatenates the Z's, and multiplies by an output matrix W<sub>O</sub>.</li>
+   <li>In a transformer block, Z (after W<sub>O</sub>) is added back to X (residual connection), normalised, and passed through a feed-forward layer.</li>
+  </ul>
+  <div class="callout">Experiments to try: (1) click "New random weights" and see that the <em>mechanism</em> stays the same while the pattern changes, which is exactly what training tunes. (2) Turn on the causal mask and look at step 5: the matrix becomes lower-triangular. (3) Type your own sentence, e.g. "the dog chased the bird in the park".</div>
+  ${arcSVG(C.A,S.sel,'Final attention pattern for "'+S.tokens[S.sel]+'"')}`;
+}
+
+// arc diagram: tokens on a line, arcs from selected query to each key, thickness = weight
+function arcSVG(A,i,title){
+  const n=S.tokens.length,gap=Math.max(70,Math.min(110,640/n)),W0=gap*n+20,H=190,y=H-48;
+  const x=j=>10+gap*j+gap/2;
+  let arcs='';A[i].forEach((w,j)=>{if(w<0.005)return;
+    if(j===i){arcs+=`<circle cx="${x(j)}" cy="${y-24}" r="${3+w*14}" fill="var(--a)" opacity="${0.25+0.75*w}"/>`;return;}
+    const mx=(x(i)+x(j))/2,h=Math.min(120,24+Math.abs(x(j)-x(i))*0.45);
+    arcs+=`<path d="M${x(i)},${y-18} Q${mx},${y-18-h} ${x(j)},${y-18}" fill="none" stroke="var(--a)" stroke-width="${1+w*14}" stroke-linecap="round" opacity="${0.25+0.75*w}"/>`;});
+  const labels=S.tokens.map((t,j)=>`<text x="${x(j)}" y="${y+6}" text-anchor="middle" style="${j===i?'fill:var(--q)':''}">${t}</text>
+    <text x="${x(j)}" y="${y+26}" text-anchor="middle" style="font-size:12px;font-weight:500;fill:var(--muted)">${(A[i][j]*100).toFixed(0)}%${j===i?' (self)':''}</text>`).join('');
+  return `<div style="margin-top:10px"><b>${title}</b><div class="hint">Line thickness = attention weight. The dot is how much "${S.tokens[i]}" attends to itself.</div><div class="scroll"><svg viewBox="0 0 ${W0} ${H}" width="${W0}" height="${H}" role="img" aria-label="${title}">${arcs}${labels}</svg></div></div>`;
+}
+
+// ---------------- app wiring ----------------
+function renderTokens(){
+  $('#tokens').innerHTML=S.tokens.map((t,i)=>`<span class="tok ${i===S.sel?'sel':''}" data-i="${i}">${t}<small>${i}</small></span>`).join('');
+  document.querySelectorAll('.tok').forEach(e=>e.onclick=()=>{S.sel=+e.dataset.i;renderTokens();render();});
+}
+function render(){
+  $('#stepbar').innerHTML=STEPS.map((s,k)=>`<button class="${k===S.step?'on':''}" data-k="${k}">${s.name}</button>`).join('');
+  document.querySelectorAll('#stepbar button').forEach(b=>b.onclick=()=>{S.step=+b.dataset.k;render();});
+  STEPS[S.step].render($('#stage'));
+  $('#prev').disabled=S.step===0;$('#next').disabled=S.step===STEPS.length-1;
+}
+function setSentence(txt){
+  let toks=txt.toLowerCase().replace(/[^a-z0-9'\s]/g,' ').split(/\s+/).filter(Boolean).slice(0,8);
+  if(toks.length<2)toks=['the','cat','sat','on','the','mat'];
+  S.tokens=toks;S.sel=Math.min(S.sel,toks.length-1);compute();renderTokens();render();
+}
+$('#apply').onclick=()=>setSentence($('#sentence').value);
+$('#sentence').onkeydown=e=>{if(e.key==='Enter')setSentence(e.target.value);};
+$('#reseed').onclick=()=>{W=randomW(Date.now());compute();render();};
+$('#resetw').onclick=()=>{W=JSON.parse(JSON.stringify(W_DEFAULT));compute();render();};
+$('#posenc').onchange=e=>{S.pos=e.target.checked;compute();render();};
+$('#causal').onchange=e=>{S.causal=e.target.checked;compute();render();};
+$('#prev').onclick=()=>{if(S.step>0){S.step--;render();}};
+$('#next').onclick=()=>{if(S.step<STEPS.length-1){S.step++;render();}};
+document.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;
+  if(e.key==='ArrowRight')$('#next').click();if(e.key==='ArrowLeft')$('#prev').click();});
+// expose for testing
+window.__attn={get C(){return C},get S(){return S},matmul,softmaxRow};
+setSentence($('#sentence').value);
+</script>
+</body>
+</html>

@@ -1,0 +1,59 @@
+{
+  "expectations": [
+    {
+      "text": "The deliverable is a single standalone HTML file that loads in Chrome with no uncaught JavaScript errors",
+      "passed": true,
+      "evidence": "Loads in headless Chrome via CDP; uncaught exceptions: none"
+    },
+    {
+      "text": "Exercising every control (select options, slider extremes, checkboxes, buttons, a click on each canvas) raises no JavaScript errors",
+      "passed": true,
+      "evidence": "Real-time interaction pass (114 interactions incl. every select option, slider extreme, checkbox, button, canvas click): errors none"
+    },
+    {
+      "text": "The page has no horizontal overflow at a 390px phone width",
+      "passed": true,
+      "evidence": "At a true 390px viewport scrollWidth=390, innerWidth=390"
+    },
+    {
+      "text": "Every external script and stylesheet (other than Google Fonts) is pinned to an exact version",
+      "passed": true,
+      "evidence": "External URLs: ['https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js', 'https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css', 'https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js', 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js', 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/']; unpinned: none"
+    },
+    {
+      "text": "A control for k changes the number of clusters/centroids",
+      "passed": true,
+      "evidence": "k slider 1-8; changing it re-seeds that many centroids"
+    },
+    {
+      "text": "A step control advances the algorithm one iteration (or one assign/update phase) at a time",
+      "passed": true,
+      "evidence": "Step button advances one phase and labels it ('Step: assign' / 'Step: update'); Back, Play, To end also present"
+    },
+    {
+      "text": "After an update step, each centroid sits at the mean of the points assigned to it",
+      "passed": true,
+      "evidence": "update(): each centroid = (\u03a3x/n, \u03a3y/n) over points with A[i]===j; an empty cluster keeps its centroid"
+    },
+    {
+      "text": "The page shows when k-means has converged (assignments stop changing)",
+      "passed": true,
+      "evidence": "Readout shows points switched and a converged state once assignments stop changing"
+    },
+    {
+      "text": "Has a working light/dark theme toggle",
+      "passed": true,
+      "evidence": "Toggle found; clicking it changed the body background rgb(7, 11, 22) -> rgb(244, 246, 251)"
+    }
+  ],
+  "summary": {
+    "passed": 9,
+    "failed": 0,
+    "total": 9,
+    "pass_rate": 1.0
+  },
+  "timing": {
+    "executor_duration_seconds": 701.6,
+    "total_duration_seconds": 701.6
+  }
+}

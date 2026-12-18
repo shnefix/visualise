@@ -1,0 +1,1069 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gradient Descent</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+<script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
+<style>
+:root{
+  --bg:#0b0d10; --fg:#e6e8eb; --dim:#8b95a3; --faint:#454d58;
+  --panel:rgba(15,18,23,.88); --line:rgba(255,255,255,.09);
+  /* one meaning per colour, shared by 3D, overlays, maths and code */
+  --w:#58C4DD; --b:#83C167; --loss:#FC6255; --grad:#F4D345; --step:#FF9F43;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);
+  font:15px/1.45 Inter,system-ui,sans-serif;overflow:hidden;-webkit-font-smoothing:antialiased}
+#app{position:fixed;inset:0}
+#gl{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none}
+.cw{color:var(--w)} .cb{color:var(--b)} .cl{color:var(--loss)} .cg{color:var(--grad)} .cs{color:var(--step)}
+b.cw,b.cb,b.cl,b.cg,b.cs{font-weight:600}
+
+/* 3D-anchored labels */
+#labels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.lab{position:absolute;left:0;top:0;white-space:nowrap;font-size:12px;color:var(--dim);
+  transform:translate(-50%,-50%);will-change:transform,opacity;text-shadow:0 1px 3px #000}
+.lab.big{font-size:19px;font-weight:600}
+.lab.tag{background:rgba(11,13,16,.75);border:1px solid var(--line);padding:3px 8px;border-radius:6px;color:var(--fg)}
+.lab .katex{font-size:1.15em}
+.lab small{display:block;text-align:center;font-size:11px;opacity:.9}
+
+/* panels */
+.panel,.card{position:absolute;background:var(--panel);border:1px solid var(--line);border-radius:12px;
+  backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+#side{position:absolute;top:16px;right:16px;width:290px;display:flex;flex-direction:column;gap:10px;pointer-events:none}
+#side .panel{position:relative;pointer-events:auto;transform-origin:0 0;will-change:transform}
+.ptitle{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--dim);padding:10px 12px 0}
+#inset svg,#losschart svg{display:block;width:100%;height:auto}
+#readout{font:13px/1.4 "JetBrains Mono",monospace;padding:0 12px 10px;display:flex;gap:12px;flex-wrap:wrap}
+svg text{font-family:Inter,sans-serif}
+.card{top:16px;left:16px;max-width:min(470px,calc(100vw - 340px));padding:14px 18px;pointer-events:auto}
+.card h4{margin:0 0 6px;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--dim);font-weight:600}
+#eq .katex-display{margin:.3em 0}
+#eq .katex{font-size:1.45em}
+#arith .katex,#curv .katex{font-size:1.02em}
+#arith .row,#curv .row{margin:5px 0}
+#naive table{border-collapse:collapse;font-size:14px}
+#naive td{padding:4px 10px 4px 0} #naive td.n{font-family:"JetBrains Mono",monospace;text-align:right}
+#recap{left:50%;top:44%;transform:translate(-50%,-50%);max-width:min(620px,calc(100vw - 32px));padding:22px 26px}
+#recap ol{margin:0;padding-left:22px} #recap li{margin:8px 0;font-size:17px}
+#title{position:absolute;left:50%;top:42%;transform:translate(-50%,-50%);text-align:center;pointer-events:none;width:calc(100% - 32px)}
+#title h1{font-size:clamp(30px,5vw,54px);margin:0;font-weight:700;letter-spacing:-.02em}
+#title p{color:var(--dim);font-size:clamp(15px,2vw,19px);margin:10px 0 0}
+
+/* predict + tweak */
+#predict{left:50%;top:auto;bottom:178px;transform:translateX(-50%);max-width:min(560px,calc(100vw - 32px));width:100%}
+#predict .q{font-weight:600;margin-bottom:10px}
+.opts{display:flex;flex-direction:column;gap:8px}
+button{font:inherit;color:inherit}
+.opt{background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:8px;padding:9px 12px;text-align:left;cursor:pointer}
+.opt:hover:not(:disabled){border-color:var(--grad)}
+.opt.right{border-color:var(--b);background:rgba(131,193,103,.12)}
+.opt.wrong{border-color:var(--loss);background:rgba(252,98,85,.10)}
+.opt:disabled{cursor:default}
+.fb{margin-top:10px;color:var(--dim);min-height:1em}
+.btn{background:rgba(255,255,255,.07);border:1px solid var(--line);border-radius:8px;padding:7px 12px;cursor:pointer}
+.btn:hover{background:rgba(255,255,255,.13)}
+.btn.primary{border-color:var(--grad);color:var(--grad)}
+#tweak{top:auto;bottom:178px;width:330px}
+#tweak label{display:flex;justify-content:space-between;font-size:13px;color:var(--dim)}
+#tweak input[type=range]{width:100%;accent-color:var(--step)}
+#tweak .res{font-size:13px;margin:8px 0 10px;min-height:2.8em}
+#tweak .row{display:flex;gap:8px}
+
+/* caption */
+#caption{position:absolute;left:50%;bottom:78px;transform:translateX(-50%);width:min(880px,calc(100% - 32px));
+  text-align:center;pointer-events:none}
+#chapname{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--dim);margin-bottom:4px}
+#captext{display:inline-block;font-size:clamp(15px,1.7vw,19px);line-height:1.5;background:rgba(11,13,16,.72);
+  padding:8px 16px;border-radius:10px;transition:opacity .35s}
+#captext.fade{opacity:0}
+#captext:empty{display:none}
+
+/* control bar + chapter map */
+#bar{position:absolute;left:0;right:0;bottom:0;height:66px;display:flex;align-items:center;gap:10px;padding:0 16px;
+  background:linear-gradient(transparent,rgba(0,0,0,.75))}
+.ib{width:36px;height:36px;border-radius:50%;border:1px solid var(--line);background:rgba(255,255,255,.06);
+  display:grid;place-items:center;cursor:pointer;flex:none}
+.ib:hover{background:rgba(255,255,255,.14)}
+.ib svg{width:16px;height:16px;fill:currentColor}
+.ib.on{color:var(--grad);border-color:var(--grad)}
+#track{flex:1;position:relative;height:44px;cursor:pointer;min-width:80px}
+#segs{position:absolute;left:0;right:0;bottom:12px;height:6px;display:flex;gap:4px}
+.seg{position:relative;height:100%;background:rgba(255,255,255,.14);border-radius:3px;overflow:hidden}
+.seg i{position:absolute;inset:0;width:0;background:var(--fg);border-radius:3px}
+.seg .tick{position:absolute;top:0;bottom:0;width:1px;background:rgba(0,0,0,.6)}
+.seg span{position:absolute;bottom:12px;left:0;font-size:11px;color:var(--dim);white-space:nowrap;pointer-events:none;
+  overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.seg.cur span{color:var(--fg)}
+#time{font:12px "JetBrains Mono",monospace;color:var(--dim);flex:none;min-width:84px;text-align:right}
+#speed{background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:8px;color:var(--fg);padding:5px;font:12px Inter;flex:none}
+
+/* code panel */
+#code{position:absolute;top:16px;right:16px;bottom:84px;width:min(450px,calc(100vw - 32px));z-index:5;
+  background:rgba(10,12,16,.95);border:1px solid var(--line);border-radius:12px;padding:16px;
+  transform:translateX(calc(100% + 24px));transition:transform .35s ease;overflow:auto}
+#code.open{transform:none}
+#code h4{margin:0 0 4px;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--dim)}
+#code p{color:var(--dim);font-size:13px;margin:0 0 10px}
+#code pre{margin:0;font:13px/1.6 "JetBrains Mono",monospace;white-space:pre;color:#d7dae0}
+#code .cm{color:#6b7480} #code .kw{color:#c792ea} #code .nu{color:#f78c6c}
+
+#tooltip{position:fixed;pointer-events:none;background:rgba(10,12,16,.95);border:1px solid var(--line);border-radius:8px;
+  padding:7px 10px;font:12px/1.5 "JetBrains Mono",monospace;opacity:0;transition:opacity .12s;z-index:10;white-space:nowrap}
+#hint{position:absolute;left:16px;bottom:74px;font-size:12px;color:var(--dim);pointer-events:none;transition:opacity .4s}
+#err{position:absolute;inset:auto 16px 90px 16px;color:var(--loss);font:13px monospace;display:none}
+.hidden{visibility:hidden}
+
+@media (max-width:760px){
+  #side{width:210px;top:10px;right:10px}
+  .card{max-width:calc(100vw - 20px);left:10px;top:10px;padding:10px 12px;font-size:13px}
+  #eq .katex{font-size:1.1em}
+  .seg span{display:none}
+  #time{display:none} #speed{display:none}
+  #caption{bottom:70px}
+  #predict,#tweak{bottom:150px}
+  #tweak{width:calc(100vw - 20px)}
+  #bar{gap:6px;padding:0 10px}
+  #hint{display:none}
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <canvas id="gl" tabindex="0" aria-label="3D view of the loss landscape. Drag to orbit, scroll or pinch to zoom."></canvas>
+  <div id="labels"></div>
+
+  <div id="title"><h1>Gradient descent</h1><p>How a model walks downhill on a surface it can't see</p></div>
+
+  <div id="side">
+    <div id="inset" class="panel">
+      <div class="ptitle">The data · ŷ = <span class="cw">w</span>·x + <span class="cb">b</span></div>
+      <svg id="dataSvg" viewBox="0 0 280 200" aria-label="Data points and current line"></svg>
+      <div id="readout"></div>
+    </div>
+    <div id="losschart" class="panel">
+      <div class="ptitle">Loss after each step</div>
+      <svg id="lossSvg" viewBox="0 0 280 150"></svg>
+    </div>
+  </div>
+
+  <div id="eq" class="card"><h4>The update rule</h4><div id="eqbody"></div></div>
+  <div id="arith" class="card"><h4>Where the two slopes come from</h4><div id="arithbody"></div></div>
+  <div id="curv" class="card"><h4>Why b breaks first</h4><div id="curvbody"></div></div>
+  <div id="naive" class="card"><h4>Cost of trying every combination (20 values each)</h4>
+    <table>
+      <tr><td>2 parameters (this example)</td><td class="n">20² = 400</td></tr>
+      <tr><td>10 parameters</td><td class="n">20¹⁰ ≈ 10¹³</td></tr>
+      <tr><td>1 million (a small net)</td><td class="n">20^1,000,000</td></tr>
+      <tr><td>175 billion (GPT-3)</td><td class="n cl">∞, effectively</td></tr>
+    </table>
+  </div>
+  <div id="recap" class="card">
+    <h4>Recap</h4>
+    <ol>
+      <li>The <b class="cl">loss</b> turns "how good is this model?" into a height. Every setting of the parameters is a point on a surface.</li>
+      <li>The <b class="cg">gradient</b> is one slope per parameter (<span class="cw">∂L/∂w</span>, <span class="cb">∂L/∂b</span>). It points uphill, and it's computed only at the point where you stand.</li>
+      <li>Step against it: <b class="cs">θ ← θ − η∇L</b>. If η is too big you bounce or explode (η > 2 / curvature). If it's too small you crawl.</li>
+    </ol>
+  </div>
+
+  <div id="predict" class="card"></div>
+  <div id="tweak" class="card">
+    <h4>Your turn</h4>
+    <label><span>learning rate <b class="cs">η</b></span><b id="lrv" class="cs">0.60</b></label>
+    <input id="lr" type="range" min="0.01" max="1.4" step="0.01" value="0.6" aria-label="learning rate">
+    <div style="font-size:12px;color:var(--dim)">Click anywhere on the floor or surface to start from there.</div>
+    <div class="res" id="tres"></div>
+    <div class="row"><button class="btn" id="trun">↻ Replay</button><button class="btn primary" id="tnext">Continue ▸</button></div>
+  </div>
+
+  <aside id="code" aria-label="Code for this scene"><h4>The code for this scene</h4><p id="codenote"></p><pre id="codepre"></pre></aside>
+
+  <div id="caption"><div id="chapname"></div><div id="captext"></div></div>
+  <div id="hint">drag to orbit · scroll / pinch to zoom · right-drag to pan</div>
+  <div id="err"></div>
+
+  <div id="bar">
+    <button class="ib" id="prev" title="Previous beat (←)" aria-label="Previous beat"><svg viewBox="0 0 16 16"><path d="M3 2h2v12H3zM14 2v12L6 8z"/></svg></button>
+    <button class="ib" id="play" title="Play / pause (space)" aria-label="Play"><svg viewBox="0 0 16 16" id="playicon"><path d="M4 2l10 6-10 6z"/></svg></button>
+    <button class="ib" id="next" title="Next beat (→)" aria-label="Next beat"><svg viewBox="0 0 16 16"><path d="M11 2h2v12h-2zM2 2v12l8-6z"/></svg></button>
+    <div id="track" role="slider" aria-label="Timeline" tabindex="0"><div id="segs"></div></div>
+    <div id="time">0:00 / 0:00</div>
+    <select id="speed" aria-label="Playback speed"><option value="0.75">0.75×</option><option value="1" selected>1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="2">2×</option></select>
+    <button class="ib" id="codebtn" title="Show code (C)" aria-label="Show code"><svg viewBox="0 0 16 16"><path d="M5.5 3.5L1 8l4.5 4.5 1.1-1.1L2.2 8l3.4-3.4zM10.5 3.5L9.4 4.6 12.8 8l-3.4 3.4 1.1 1.1L15 8z"/></svg></button>
+    <button class="ib" id="viewbtn" title="Reset camera to the script (R)" aria-label="Reset view"><svg viewBox="0 0 16 16"><path d="M8 2a6 6 0 1 0 6 6h-2a4 4 0 1 1-1.2-2.8L8.5 7.5H14V2l-1.8 1.8A6 6 0 0 0 8 2z"/></svg></button>
+  </div>
+  <div id="tooltip"></div>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+/* =====================================================================
+   1. [TOPIC] THE RUNNING EXAMPLE: fit ŷ = w·x + b to three points by MSE.
+      Everything on screen (surface, slopes, arrows, path, captions)
+      is computed from these few lines. Nothing is faked.
+   ===================================================================== */
+const X = [-1, 0, 1], Y = [0, 3, 3];
+const W_STAR = 1.5, B_STAR = 2;                 // least-squares optimum (x is centred, so w* = Σxy/Σx², b* = ȳ)
+function loss(w, b) { let s = 0; for (let i = 0; i < 3; i++) { const r = w*X[i] + b - Y[i]; s += r*r; } return s / 3; }
+// ∂L/∂w = (2/3)Σ rᵢxᵢ ,  ∂L/∂b = (2/3)Σ rᵢ   with rᵢ = ŷᵢ − yᵢ
+function grad(w, b) { let gw = 0, gb = 0; for (let i = 0; i < 3; i++) { const r = w*X[i] + b - Y[i]; gw += r*X[i]; gb += r; } return [2*gw/3, 2*gb/3]; }
+const L_MIN = loss(W_STAR, B_STAR);             // 0.5. The three points aren't collinear, so the best line still misses.
+
+const CONFIG = {
+  main:    { w0: -1, b0: 4.5, lr: 0.3,  n: 12, cap: 60 },
+  big:     { w0: -1, b0: 4.5, lr: 0.9,  n: 20, cap: 60 },
+  diverge: { w0: -1, b0: 4.5, lr: 1.2,  n: 6,  cap: 40 },
+  small:   { w0: -1, b0: 4.5, lr: 0.02, n: 30, cap: 60 },
+  user:    { w0: -1, b0: 4.5, lr: 0.6,  n: 30, cap: 60 },
+};
+function runGD(c) {
+  const pts = []; let w = c.w0, b = c.b0;
+  for (let k = 0; k <= c.n; k++) {
+    const L = loss(w, b), [gw, gb] = grad(w, b);
+    pts.push({ k, w, b, L, gw, gb });
+    if (!isFinite(L) || L > c.cap) break;          // stop drawing once it has clearly blown up
+    w -= c.lr * gw; b -= c.lr * gb;
+  }
+  return pts;
+}
+const PATHS = {};
+for (const k in CONFIG) PATHS[k] = runGD(CONFIG[k]);
+
+const P0 = PATHS.main[0];                      // the starting point every scripted beat reasons about
+const fmt = (v, d = 2) => (v < 0 ? '−' : '') + Math.abs(v).toFixed(d);
+const fmtS = (v, d = 2) => (v < 0 ? '−' : '+') + Math.abs(v).toFixed(d);
+
+/* World mapping: w → x, b → −z (so b grows "away" from the default camera), loss → height. */
+const H_SCALE = 0.22;
+const wx = w => w - W_STAR, bz = b => -(b - B_STAR);
+const xw = x => x + W_STAR, zb = z => B_STAR - z;
+const H = L => Math.min(L * H_SCALE, 12);
+const DOM = { w: [-1.5, 4.5], b: [-1, 5] };
+
+/* =====================================================================
+   2. [TOPIC] THE SCRIPT: beats, grouped into chapters. Each beat declares the END
+      state of the scene; the player interpolates. Because the scene is a
+      pure function of time, scrubbing and jumping always land exactly.
+   ===================================================================== */
+const V = {
+  start:   { az: 0.55, el: 0.45, dist: 12,  tx: 0,    ty: 0.8, tz: 0 },
+  grid:    { az: 0.35, el: 1.05, dist: 11,  tx: 0,    ty: 0,   tz: 0 },
+  rise:    { az: 0.75, el: 0.38, dist: 12,  tx: 0,    ty: 1.2, tz: 0 },
+  bowl:    { az: 1.05, el: 0.42, dist: 11,  tx: 0,    ty: 1.0, tz: 0 },
+  ball:    { az: 0.55, el: 0.48, dist: 9.5, tx: -1.2, ty: 1.3, tz: -1.2 },
+  sliceW:  { az: 0,    el: 0.12, dist: 10,  tx: 0,    ty: 1.7, tz: -2.5 },
+  sliceB:  { az: Math.PI/2, el: 0.12, dist: 10, tx: -2.5, ty: 1.7, tz: 0 },
+  grad:    { az: 0.5, el: 1.12, dist: 6.2,  tx: -2.4, ty: 0.3, tz: -2.3 },
+  descent: { az: 2.36, el: 0.74, dist: 12, tx: -0.6, ty: 0.6, tz: -0.6 },
+  nearMin: { az: 1.15, el: 0.62, dist: 6,   tx: -0.3, ty: 0.3, tz: 0.2 },
+  top:     { az: 0.0001, el: 1.42, dist: 11.5, tx: 0, ty: 0,   tz: 0 },
+  diverge: { az: 1.45, el: 0.22, dist: 21,  tx: 0,    ty: 4.6, tz: 0.8 },
+  far:     { az: 1.5,  el: 0.55, dist: 34,  tx: 0,    ty: 1,   tz: 0 },
+};
+const CHAPTERS = ['The question', 'Try everything', 'The landscape', 'The rule', 'Step size', 'Zoom out'];
+
+const W = '<b class="cw">w</b>', B = '<b class="cb">b</b>', Lc = '<b class="cl">L</b>';
+const pm = PATHS.main, pd = PATHS.diverge, ps = PATHS.small;
+
+const BEATS = [
+  { ch: 0, dur: 4.5, T: 1, set: { titleOp: 1, cam: V.start }, cap: '' },
+  { ch: 0, dur: 8, T: 1.5, set: { titleOp: 0, insetOp: 1, insetHero: 1 }, code: 'data',
+    cap: `Three data points, and a line ŷ = ${W}·x + ${B} that should fit them. Right now ${W} = −1 and ${B} = 4.5. It's a terrible fit.` },
+  { ch: 0, dur: 9, set: { residOp: 1 }, code: 'loss',
+    cap: () => `How terrible? Take each miss r = ŷ − y (<b class="cl">pink</b>), square it, and average. That gives the loss ${Lc} = ${fmt(P0.L)}. A better line means a smaller ${Lc}.` },
+  { ch: 0, dur: 8, set: {},
+    cap: `Every choice of (${W}, ${B}) gives a different line with a different loss. How does a model find the best pair without trying them all? That's the whole question.` },
+
+  { ch: 1, dur: 9, T: 2.5, set: { insetHero: 0, floorOp: 1, dotsOp: 1, cam: V.grid }, code: 'grid',
+    cap: `The obvious approach: try a grid of values. Each dot on this floor is one (${W}, ${B}) pair, coloured by its loss. Dark means good, <b class="cl">pink</b> means bad.` },
+  { ch: 1, dur: 10, set: { naiveOp: 1 },
+    cap: `That's 20 × 20 = 400 evaluations for just 2 parameters. Each extra parameter multiplies the cost by 20. A small neural net has a million parameters. Grid search is dead on arrival.` },
+
+  { ch: 2, dur: 7, T: 4, set: { naiveOp: 0, rise: 1, cam: V.rise },
+    cap: `But the grid hides a shape. Lift every dot to a height equal to its loss…` },
+  { ch: 2, dur: 9, T: 2, set: { surfOp: 1, dotsOp: 0, minOp: 1, cam: V.bowl },
+    cap: `…and the dots outline a surface: the <b class="cl">loss landscape</b>. The best line sits at the bottom of the bowl, at ${W} = 1.5 and ${B} = 2.` },
+  { ch: 2, dur: 11, T: 2, set: { ballOp: 1, ballLabOp: 1, surfOp: 0.3, minOp: 0.2, cam: V.ball },
+    cap: `The catch: a real model never sees this surface, because drawing it is grid search again. All it gets is the loss and the slope at the one point where it stands.` },
+  { ch: 2, dur: 11, T: 2.5, set: { ballLabOp: 0, sliceWOp: 1, surfOp: 0.18, cam: V.sliceW }, code: 'grad',
+    cap: () => `Freeze ${B} = 4.5 and vary only ${W}. That slices the surface into a parabola. Its slope where we stand is <b class="cw">∂L/∂w = ${fmt(P0.gw)}</b>, so moving right goes downhill.` },
+  { ch: 2, dur: 11, T: 2.5, set: { sliceWOp: 0, sliceBOp: 1, cam: V.sliceB },
+    cap: () => `Now freeze ${W} = −1 and vary only ${B}. This slope is <b class="cb">∂L/∂b = ${fmtS(P0.gb)}</b>, so increasing ${B} goes uphill, and steeply.` },
+  { ch: 2, dur: 13, T: 1.5, set: { sliceBOp: 0, arithOp: 1, surfOp: 0.45, cam: V.ball },
+    cap: `Both slopes come straight from the three misses r. You work out the derivative once by hand; after that it's just this arithmetic, with no trial and error.` },
+  { ch: 2, dur: 12, T: 2.5, set: { arithOp: 0, compOp: 1, gradOp: 1, contOp: 1, surfOp: 0.3, floorOp: 0.35, cam: V.grad },
+    cap: () => `Put the two slopes head to tail and you get one arrow, the <b class="cg">gradient ∇L = (${fmt(P0.gw)}, ${fmt(P0.gb)})</b>, drawn here at 0.3× length. Of all directions on the floor, it points the steepest way uphill.` },
+  { ch: 2, dur: 6, set: {}, cap: `So which way should we step?`,
+    predict: { q: 'Which direction lowers the loss fastest?',
+      options: ['Along the yellow arrow, ∇L', 'Opposite the yellow arrow, −∇L', 'Sideways, along the pink contour line'], correct: 1,
+      explain: 'Opposite. ∇L points steepest uphill, so −∇L points steepest downhill. Moving along a contour keeps the loss exactly the same.' } },
+  { ch: 2, dur: 11, T: 2, set: { negOp: 1 }, code: 'step',
+    cap: `Step against the gradient, scaled by a small number <b class="cs">η</b> called the learning rate. The <b class="cs">orange arrow</b> is the yellow one flipped: exactly −η∇L with η = 0.3. That's the step we're about to take.` },
+  { ch: 2, dur: 9, T: 2.5, set: { pathOp: 1, pathN: 1, compOp: 0, gradOp: 0, negOp: 0, surfOp: 1, floorOp: 1, cam: V.descent },
+    cap: () => `One step. The loss drops from ${fmt(pm[0].L)} to ${fmt(pm[1].L)}. Look at the line in the corner: it already fits better.` },
+  { ch: 2, dur: 12, T: 8, set: { pathN: 12 }, code: 'loop',
+    cap: `Then repeat: read the slope, take a step, read the slope, take a step. Each step uses only the slope where the ball is standing right now.` },
+  { ch: 2, dur: 10, T: 3, set: { cam: V.nearMin, lossChartOp: 1 },
+    cap: () => `The steps shrink on their own. Near the bottom the bowl flattens, so ∇L shrinks and so does the step η∇L. Nothing told it to slow down. The loss settles at ${fmt(pm[pm.length-1].L)}, the lowest possible.` },
+
+  { ch: 3, dur: 7, T: 3, set: { pathN: 0, pathOp: 0.2, compOp: 1, negOp: 1, lossChartOp: 0, surfOp: 0.3, floorOp: 0.35, cam: V.grad },
+    cap: `Rewind to the very first step. Two slopes, one step size…` },
+  { ch: 3, dur: 9, T: 3, set: { eqOp: 1, morph: 1 }, code: 'step',
+    cap: `…and they slide straight into the update rule. That's all gradient descent is.` },
+  { ch: 3, dur: 10, T: 4, set: { compOp: 0, negOp: 0, pathOp: 1, pathN: 12, surfOp: 1, floorOp: 1, cam: V.descent },
+    cap: `Each colour means the same thing in the formula and on screen: the <b class="cw">blue slope</b>, the <b class="cb">green slope</b>, the <b class="cs">orange step size</b>. Run the rule 12 times and you trace the same path again.` },
+
+  { ch: 4, dur: 7, T: 2.5, set: { eqOp: 0, pathKey: 'big', pathN: 0, cam: V.top, contOp: 1 },
+    cap: `Seen from above, the pink contour lines map out the bowl. Now change only the learning rate.`,
+    predict: { q: 'We used η = 0.3. What happens with η = 0.9, three times bigger?',
+      options: ['It reaches the bottom 3× faster', 'It overshoots and bounces across the valley', 'It stops moving'], correct: 1,
+      explain: 'It overshoots. Watch the path zig-zag.' } },
+  { ch: 4, dur: 12, T: 7, set: { pathN: 20, lossChartOp: 1 }, code: 'lr',
+    cap: `It overshoots. Each step jumps past the bottom, mostly along ${B} where the bowl is steepest, and lands on the other side. It still gets there, with a lot of wasted motion.` },
+  { ch: 4, dur: 12, T: 4, set: { pathKey: 'diverge', pathN: pd.length - 1, cam: V.diverge },
+    cap: () => `At η = 1.2, every bounce lands higher than the last: the loss goes ${pd.map(p => fmt(p.L, 1)).join(' → ')}. The ball gets flung out of the bowl. In a real training run, this is the loss going to NaN.` },
+  { ch: 4, dur: 11, T: 5, set: { pathKey: 'small', pathN: ps.length - 1, cam: V.top },
+    cap: () => `Too small (η = 0.02) is safe but slow. After 30 steps the loss is still ${fmt(ps[ps.length-1].L)}; the best possible is ${fmt(L_MIN)}.` },
+  { ch: 4, dur: 14, T: 1.5, set: { curvOp: 1, pathOp: 0.35 },
+    cap: `Why does ${B} break first? The bowl curves more sharply along ${B} (curvature 2) than along ${W} (curvature 4/3). Each step multiplies the distance to the bottom by (1 − η·curvature), so it bounces once η > 1/curvature and blows up once η > 2/curvature.` },
+  { ch: 4, dur: 12, T: 2, set: { curvOp: 0, pathKey: 'user', pathN: 0, pathOp: 1, cam: V.descent }, tweak: true,
+    cap: `Your turn. Drag η, or click the floor to pick a new start. The curvatures predict bouncing above η = 0.5 and blow-up above η = 1.0. Check them.` },
+
+  { ch: 5, dur: 12, T: 4, set: { cam: V.far, surfOp: 0.15, contOp: 0, floorOp: 0.3, pathKey: 'main', pathN: 12, ballOp: 0.7, lossChartOp: 1 },
+    cap: `A real network has millions of parameters, so its landscape has millions of dimensions and nobody can draw it. The rule doesn't change: one slope per parameter, one step for each.` },
+  { ch: 5, dur: 11, T: 2, set: { lossHero: 1, insetOp: 0.25 },
+    cap: `In practice you never see the bowl. You only see this curve: the loss after each step. Every training run you'll ever watch is a ball rolling down a surface you can't see.` },
+  { ch: 5, dur: 14, T: 1.5, set: { lossHero: 0, lossChartOp: 0, insetOp: 0, recapOp: 1, floorOp: 0, surfOp: 0, ballOp: 0, pathOp: 0 }, cap: `That's gradient descent.` },
+];
+
+const DEFAULTS = {
+  cam: V.start, titleOp: 0, insetOp: 0, insetHero: 0, residOp: 0, floorOp: 0, dotsOp: 0, rise: 0, surfOp: 0, minOp: 0,
+  ballOp: 0, ballLabOp: 0, sliceWOp: 0, sliceBOp: 0, arithOp: 0, compOp: 0, gradOp: 0, negOp: 0, contOp: 0,
+  pathOp: 0, pathN: 0, pathKey: 'main', eqOp: 0, morph: 0, naiveOp: 0, lossChartOp: 0, lossHero: 0, recapOp: 0, curvOp: 0,
+};
+
+/* Code shown in the side panel (Python/NumPy). It computes exactly what's on screen. */
+const CODE = {
+  data: ['The running example', `import numpy as np
+x = np.array([-1., 0., 1.])
+y = np.array([ 0., 3., 3.])
+
+w, b = -1.0, 4.5          # a bad first guess
+y_hat = w * x + b         # [5.5, 4.5, 3.5]`],
+  loss: ['Mean squared error', `def loss(w, b):
+    r = (w * x + b) - y   # misses: [5.5, 1.5, 0.5]
+    return np.mean(r**2)  # 10.92 at the start
+
+loss(1.5, 2.0)            # 0.50, the best possible`],
+  grid: ['Grid search: the naive approach', `ws = np.linspace(-1.5, 4.5, 20)
+bs = np.linspace(-1.0, 5.0, 20)
+L = [[loss(w, b) for w in ws]
+                 for b in bs]   # 400 calls
+
+# 10 params  -> 20**10 calls
+# 1e6 params -> never finishes`],
+  grad: ['The two slopes (derivative of the loss)', `def grad(w, b):
+    r = (w * x + b) - y
+    dw = 2 * np.mean(r * x)   # dL/dw = -3.33
+    db = 2 * np.mean(r)       # dL/db = +5.00
+    return dw, db`],
+  step: ['One gradient descent step', `lr = 0.3                  # eta, the learning rate
+dw, db = grad(w, b)
+w = w - lr * dw           # -1.0 -> 0.0
+b = b - lr * db           #  4.5 -> 3.0
+loss(w, b)                # 10.92 -> 3.00`],
+  loop: ['The whole algorithm', `w, b, lr = -1.0, 4.5, 0.3
+for step in range(12):
+    dw, db = grad(w, b)
+    w -= lr * dw
+    b -= lr * db
+    print(step, loss(w, b))
+# 3.00, 1.20, 0.72, 0.57, ... -> 0.50`],
+  lr: ['Same loop, different learning rates', `for lr in [0.02, 0.3, 0.9, 1.2]:
+    w, b = -1.0, 4.5
+    for _ in range(20):
+        dw, db = grad(w, b)
+        w, b = w - lr*dw, b - lr*db
+    print(lr, loss(w, b))
+# 0.02 slow · 0.3 fast · 0.9 bouncy · 1.2 explodes`],
+};
+
+/* =====================================================================
+   3. [ENGINE] TIMELINE MATHS. Keep as is.
+   ===================================================================== */
+const starts = []; let TOTAL = 0;
+BEATS.forEach(b => { b.T = b.T ?? 1.5; starts.push(TOTAL); TOTAL += b.dur; });
+const ends = []; {
+  let prev = { ...DEFAULTS };
+  BEATS.forEach((b, i) => { const e = { ...prev, ...b.set }; ends.push(e); prev = e; });
+}
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const ease = t => t < .5 ? 4*t*t*t : 1 - Math.pow(-2*t + 2, 3) / 2;
+const lerp = (a, b, t) => a + (b - a) * t;
+function beatAt(t) { let i = 0; while (i < BEATS.length - 1 && t >= starts[i + 1]) i++; return i; }
+
+function stateAt(t) {
+  const i = beatAt(t), beat = BEATS[i], local = t - starts[i];
+  const from = i === 0 ? DEFAULTS : ends[i - 1], to = ends[i];
+  const ql = clamp(local / beat.T, 0, 1), q = ease(ql);
+  const S = { beat: i, local };
+  for (const k in to) {
+    const a = from[k], b = to[k];
+    if (k === 'cam') S.cam = { az: lerp(a.az, b.az, q), el: lerp(a.el, b.el, q), dist: lerp(a.dist, b.dist, q),
+                               tx: lerp(a.tx, b.tx, q), ty: lerp(a.ty, b.ty, q), tz: lerp(a.tz, b.tz, q) };
+    else if (k === 'pathKey') S.pathKey = b;
+    else if (k === 'pathN') S.pathN = lerp(from.pathKey === to.pathKey ? a : 0, b, ql);   // steps advance at a steady rate
+    else S[k] = lerp(a, b, q);
+  }
+  return S;
+}
+
+/* =====================================================================
+   4. THREE.JS SCENE. [ENGINE] renderer/camera/lights/toolkit, [TOPIC] the objects
+   ===================================================================== */
+const canvas = document.getElementById('gl');
+let renderer;
+try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true }); }
+catch (e) {
+  window.__noWebGL = true;
+  document.getElementById('app').innerHTML = `<div style="position:absolute;inset:0;display:grid;place-items:center;padding:24px;text-align:center">
+    <div><h2 style="margin:0 0 8px">This explainer needs WebGL (3D graphics)</h2>
+    <p style="color:#8b95a3;max-width:520px">Your browser has WebGL turned off or unavailable. Open this file in an up-to-date Chrome, Firefox or Edge with hardware acceleration turned on.</p></div></div>`;
+  throw e;
+}
+renderer.setPixelRatio(Math.min(2, devicePixelRatio));
+renderer.setClearColor(0x0b0d10);
+const scene = new THREE.Scene();
+scene.fog = new THREE.Fog(0x0b0d10, 30, 60);
+const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 200);
+const controls = new OrbitControls(camera, canvas);
+controls.enableDamping = true; controls.dampingFactor = 0.08;
+controls.minDistance = 2.5; controls.maxDistance = 60; controls.maxPolarAngle = Math.PI * 0.495;
+scene.add(new THREE.AmbientLight(0xffffff, 0.55));
+const sun = new THREE.DirectionalLight(0xffffff, 1.0); sun.position.set(4, 10, 6); scene.add(sun);
+const rim = new THREE.DirectionalLight(0x88aaff, 0.35); rim.position.set(-6, 4, -6); scene.add(rim);
+
+const COL = { w: 0x58C4DD, b: 0x83C167, loss: 0xFC6255, grad: 0xF4D345, step: 0xFF9F43 };
+// loss colour map: dark teal (good) → violet → pink (bad)
+const STOPS = [[0, '#0f3a48'], [0.35, '#256f86'], [0.65, '#7d5aa6'], [1, '#FC6255']].map(([t, c]) => [t, new THREE.Color(c)]);
+function lossColor(L, out = new THREE.Color()) {
+  const t = clamp(Math.log1p(L - L_MIN) / Math.log1p(15), 0, 1);
+  for (let i = 1; i < STOPS.length; i++) if (t <= STOPS[i][0]) {
+    const [t0, c0] = STOPS[i - 1], [t1, c1] = STOPS[i]; return out.copy(c0).lerp(c1, (t - t0) / (t1 - t0));
+  }
+  return out.copy(STOPS[STOPS.length - 1][1]);
+}
+const basic = (color, op = 1) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity: op });
+function setMatOp(mat, op, base = 1) { mat.opacity = op * base; mat.visible = op > 0.005; }
+
+/* ---------- [TOPIC] scene objects from here to section 5 (except the marked toolkit) ---------- */
+/* floor grid + axes */
+const floor = new THREE.Group(); scene.add(floor);
+{
+  const pts = [];
+  for (let i = -3; i <= 3.001; i += 0.5) { pts.push(i, 0, -3, i, 0, 3, -3, 0, i, 3, 0, i); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+  floor.add(new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0x2b323c, transparent: true })));
+}
+const axisMats = [];
+function axisRod(from, to, color) { const r = makeRod(color, 0.018); r.set(from, to); floor.add(r.mesh); axisMats.push(r.mesh.material); }
+
+/* [ENGINE toolkit] rods & arrows (thick lines that work everywhere) */
+const CYL = new THREE.CylinderGeometry(1, 1, 1, 10, 1).translate(0, 0.5, 0);
+const CONE = new THREE.ConeGeometry(1, 1, 16).translate(0, 0.5, 0);
+const UP = new THREE.Vector3(0, 1, 0), tmpV = new THREE.Vector3();
+function makeRod(color, r = 0.02, mat) {
+  const mesh = new THREE.Mesh(CYL, mat || basic(color));
+  return { mesh, set(a, b, rr = r) {
+    tmpV.subVectors(b, a); const len = tmpV.length();
+    mesh.position.copy(a); mesh.scale.set(rr, Math.max(len, 1e-4), rr);
+    if (len > 1e-6) mesh.quaternion.setFromUnitVectors(UP, tmpV.divideScalar(len));
+  } };
+}
+function makeArrow(color, r = 0.035) {
+  const mat = basic(color), group = new THREE.Group();
+  const shaft = new THREE.Mesh(CYL, mat), head = new THREE.Mesh(CONE, mat); group.add(shaft, head);
+  return { group, mat, set(a, b) {
+    tmpV.subVectors(b, a); const len = tmpV.length(), hl = Math.min(0.28, len * 0.4);
+    group.position.copy(a); if (len > 1e-6) group.quaternion.setFromUnitVectors(UP, tmpV.clone().divideScalar(len));
+    shaft.scale.set(r, Math.max(len - hl, 1e-4), r); head.position.y = len - hl; head.scale.set(r * 2.6, hl, r * 2.6);
+  } };
+}
+axisRod(new THREE.Vector3(-3, 0, 3), new THREE.Vector3(3.3, 0, 3), COL.w);
+axisRod(new THREE.Vector3(-3, 0, 3), new THREE.Vector3(-3, 0, -3.3), COL.b);
+axisRod(new THREE.Vector3(-3, 0, 3), new THREE.Vector3(-3, 3.6, 3), COL.loss);
+
+/* grid-search dots: 20 × 20 (w, b) pairs */
+const DOTS_N = 20;
+const dots = new THREE.InstancedMesh(new THREE.SphereGeometry(0.055, 10, 8), new THREE.MeshBasicMaterial({ transparent: true }), DOTS_N * DOTS_N);
+const dotData = [];
+{
+  let i = 0; const c = new THREE.Color();
+  for (let a = 0; a < DOTS_N; a++) for (let bI = 0; bI < DOTS_N; bI++) {
+    const w = lerp(DOM.w[0], DOM.w[1], a / (DOTS_N - 1)), b = lerp(DOM.b[0], DOM.b[1], bI / (DOTS_N - 1));
+    const L = loss(w, b); dotData.push({ w, b, L });
+    dots.setColorAt(i, lossColor(L, c)); i++;
+  }
+  dots.instanceColor.needsUpdate = true;
+}
+scene.add(dots);
+let lastRise = -1; const dm = new THREE.Matrix4();
+function updateDots(rise) {
+  if (Math.abs(rise - lastRise) < 1e-4) return; lastRise = rise;
+  dotData.forEach((d, i) => { dm.makeTranslation(wx(d.w), H(d.L) * rise, bz(d.b)); dots.setMatrixAt(i, dm); });
+  dots.instanceMatrix.needsUpdate = true;
+}
+
+/* loss surface + wire mesh. Height is the real loss; group.scale.y animates the "rise" */
+const surfGroup = new THREE.Group(); scene.add(surfGroup);
+const SEG = 72;
+const surfGeo = new THREE.PlaneGeometry(6, 6, SEG, SEG).rotateX(-Math.PI / 2);
+{
+  const pos = surfGeo.attributes.position, cols = [], c = new THREE.Color();
+  for (let i = 0; i < pos.count; i++) {
+    const L = loss(xw(pos.getX(i)), zb(pos.getZ(i))); pos.setY(i, H(L)); lossColor(L, c); cols.push(c.r, c.g, c.b);
+  }
+  surfGeo.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3)); surfGeo.computeVertexNormals();
+}
+const surfMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, metalness: 0, side: THREE.DoubleSide, transparent: true });
+const surface = new THREE.Mesh(surfGeo, surfMat); surfGroup.add(surface);
+const wireMat = new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true });
+{
+  const pts = [], N = 12, M = 60;
+  for (let i = 0; i <= N; i++) {
+    const u = -3 + 6 * i / N;
+    for (let j = 0; j < M; j++) {
+      const v0 = -3 + 6 * j / M, v1 = -3 + 6 * (j + 1) / M;
+      pts.push(u, H(loss(xw(u), zb(v0))) + 0.01, v0, u, H(loss(xw(u), zb(v1))) + 0.01, v1);
+      pts.push(v0, H(loss(xw(v0), zb(u))) + 0.01, u, v1, H(loss(xw(v1), zb(u))) + 0.01, u);
+    }
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+  surfGroup.add(new THREE.LineSegments(g, wireMat));
+}
+
+/* contours on the floor: L(w,b) = L_MIN + (2/3)(w−1.5)² + (b−2)², so level sets are ellipses */
+const contMat = new THREE.LineBasicMaterial({ color: COL.loss, transparent: true });
+{
+  const pts = [];
+  for (const c of [0.8, 1.5, 2.75, 4.5, 7, 10.5, 15]) {
+    const aw = Math.sqrt((c - L_MIN) * 1.5), ab = Math.sqrt(c - L_MIN);
+    for (let i = 0; i < 160; i++) {
+      const t0 = i / 160 * 2 * Math.PI, t1 = (i + 1) / 160 * 2 * Math.PI;
+      const x0 = aw * Math.cos(t0), z0 = -ab * Math.sin(t0), x1 = aw * Math.cos(t1), z1 = -ab * Math.sin(t1);
+      if (Math.max(Math.abs(x0), Math.abs(z0), Math.abs(x1), Math.abs(z1)) <= 3) pts.push(x0, 0.012, z0, x1, 0.012, z1);
+    }
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+  scene.add(new THREE.LineSegments(g, contMat));
+}
+
+/* minimum marker */
+const minMark = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.025, 8, 32).rotateX(Math.PI / 2), basic(0xffffff));
+minMark.position.set(0, H(L_MIN) + 0.02, 0); scene.add(minMark);
+
+/* ball, its floor shadow, and a drop line */
+const ball = new THREE.Mesh(new THREE.SphereGeometry(0.13, 24, 16),
+  new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 0.35, transparent: true }));
+scene.add(ball);
+const shadow = new THREE.Mesh(new THREE.CircleGeometry(0.09, 20).rotateX(-Math.PI / 2), basic(0xffffff)); scene.add(shadow);
+const dropGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(0, 1, 0)]);
+const drop = new THREE.Line(dropGeo, new THREE.LineDashedMaterial({ color: 0xffffff, dashSize: 0.08, gapSize: 0.06, transparent: true }));
+drop.computeLineDistances(); scene.add(drop);
+
+/* slices through the starting point (scripted beats always use the main start) */
+const x0 = wx(P0.w), z0 = bz(P0.b), y0 = H(P0.L);
+const F0 = new THREE.Vector3(x0, 0.03, z0), S0 = new THREE.Vector3(x0, y0, z0);
+function sliceTube(fn, color) {   // fn(u) → Vector3, u in [0,1]
+  const pts = []; for (let i = 0; i <= 120; i++) pts.push(fn(i / 120));
+  const m = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 240, 0.03, 8), basic(color));
+  m.material.depthTest = false; m.renderOrder = 5; return m;
+}
+const sliceW = new THREE.Group(), sliceB = new THREE.Group(); scene.add(sliceW, sliceB);
+const planeMat = () => new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, side: THREE.DoubleSide, depthWrite: false });
+{ // ∂L/∂w slice: b fixed
+  const pl = new THREE.Mesh(new THREE.PlaneGeometry(6, 4.4), planeMat()); pl.position.set(0, 2.2, z0); sliceW.add(pl);
+  sliceW.add(sliceTube(u => { const w = lerp(DOM.w[0], DOM.w[1], u); return new THREE.Vector3(wx(w), H(loss(w, P0.b)), z0); }, COL.w));
+  const d = new THREE.Vector3(1, H_SCALE * P0.gw, 0).normalize().multiplyScalar(1.3);
+  const t = makeRod(0xffffff, 0.022); t.set(S0.clone().sub(d), S0.clone().add(d)); t.mesh.material.depthTest = false; t.mesh.renderOrder = 6; sliceW.add(t.mesh);
+}
+{ // ∂L/∂b slice: w fixed. +1 in b is −1 in z
+  const pl = new THREE.Mesh(new THREE.PlaneGeometry(6, 4.4).rotateY(Math.PI / 2), planeMat()); pl.position.set(x0, 2.2, 0); sliceB.add(pl);
+  sliceB.add(sliceTube(u => { const b = lerp(DOM.b[0], DOM.b[1], u); return new THREE.Vector3(x0, H(loss(P0.w, b)), bz(b)); }, COL.b));
+  const d = new THREE.Vector3(0, H_SCALE * P0.gb, -1).normalize().multiplyScalar(1.1);
+  const t = makeRod(0xffffff, 0.022); t.set(S0.clone().sub(d), S0.clone().add(d)); t.mesh.material.depthTest = false; t.mesh.renderOrder = 6; sliceB.add(t.mesh);
+}
+
+/* gradient components, gradient, and the step, all drawn at 0.3× (= η) on the floor */
+const DISP = 0.3;
+const tipW = new THREE.Vector3(x0 + wx(P0.w + DISP * P0.gw) - wx(P0.w), 0.03, z0);
+const tipG = new THREE.Vector3(tipW.x, 0.03, z0 + (bz(P0.b + DISP * P0.gb) - bz(P0.b)));
+const tipN = new THREE.Vector3(2 * x0 - tipG.x, 0.03, 2 * z0 - tipG.z);
+const arrW = makeArrow(COL.w), arrB = makeArrow(COL.b), arrG = makeArrow(COL.grad, 0.045), arrN = makeArrow(COL.step, 0.045);
+arrW.set(F0, tipW); arrB.set(tipW, tipG); arrG.set(F0, tipG); arrN.set(F0, tipN);
+[arrW, arrB, arrG, arrN].forEach((a, i) => { a.mat.depthTest = false; a.group.children.forEach(c => c.renderOrder = 10 + i); });
+scene.add(arrW.group, arrB.group, arrG.group, arrN.group);
+
+/* path: step dots + chords on the surface + its shadow on the floor */
+const POOL = 48;
+const pathDots = [], pathRods = [], floorRods = [];
+const pathMat = basic(COL.step), floorPathMat = basic(COL.step), dotMat = basic(COL.step);
+for (let i = 0; i < POOL; i++) {
+  const d = new THREE.Mesh(new THREE.SphereGeometry(0.065, 12, 10), dotMat); d.userData.k = i; scene.add(d); pathDots.push(d);
+  const r = makeRod(0, 0.022, pathMat); scene.add(r.mesh); pathRods.push(r);
+  const f = makeRod(0, 0.014, floorPathMat); scene.add(f.mesh); floorRods.push(f);
+}
+const worldOf = (w, b, L = loss(w, b), lift = 0.04) => new THREE.Vector3(wx(w), H(L) + lift, bz(b));
+function pathPos(key, n) {
+  const pts = PATHS[key]; n = clamp(n, 0, pts.length - 1);
+  const k = Math.floor(n), f = n - k, A = pts[k], Bp = pts[Math.min(k + 1, pts.length - 1)];
+  const w = lerp(A.w, Bp.w, f), b = lerp(A.b, Bp.b, f);
+  const pa = worldOf(A.w, A.b, A.L, 0.13), pb = worldOf(Bp.w, Bp.b, Bp.L, 0.13);
+  const p = pa.lerp(pb, ease(f)); p.y += Math.sin(Math.PI * f) * 0.35;        // a step is a jump, not a slide
+  return { w, b, L: loss(w, b), p, k, f };
+}
+
+/* =====================================================================
+   5. LABELS anchored to 3D points (and the morph into the equation)
+      [ENGINE] addLabel/updateLabels; [TOPIC] the label declarations
+   ===================================================================== */
+const labelsEl = document.getElementById('labels');
+const labels = [];
+const K = (tex, opt = {}) => window.katex ? katex.renderToString(tex, { throwOnError: false, ...opt }) : tex;
+function addLabel(html, cls, pos, op, extra = {}) {
+  const el = document.createElement('div'); el.className = 'lab ' + (cls || ''); el.innerHTML = html; labelsEl.appendChild(el);
+  const L = { el, pos, op, ...extra }; labels.push(L); return L;
+}
+const v3 = (x, y, z) => new THREE.Vector3(x, y, z);
+// axis titles and ticks
+const floorLabOp = S => S.floorOp * (1 - 0.85 * S.surfOp);
+addLabel('<b class="cw" style="font-size:15px">w</b> slope', '', () => v3(3.55, 0, 3.15), floorLabOp);
+addLabel('<b class="cb" style="font-size:15px">b</b> intercept', '', () => v3(-3.2, 0, -3.6), floorLabOp);
+addLabel('<b class="cl" style="font-size:15px">L</b> loss', '', () => v3(-3, 3.85, 3), S => S.floorOp * Math.max(S.rise, 0));
+for (let w = -1; w <= 4; w++) addLabel(String(w).replace('-', '−'), '', () => v3(wx(w), 0, 3.32), S => floorLabOp(S) * 0.9);
+for (let b = -1; b <= 5; b++) addLabel(String(b).replace('-', '−'), '', () => v3(-3.32, 0, bz(b)), S => floorLabOp(S) * 0.9);
+for (const L of [5, 10, 15]) addLabel(String(L), '', () => v3(-3.25, H(L), 3), S => S.floorOp * S.rise * 0.9);
+addLabel('best fit · <span class="cw">w</span> = 1.5, <span class="cb">b</span> = 2 · <span class="cl">L</span> = 0.50', 'tag',
+  () => v3(0, H(L_MIN) + 0.45, 0), S => clamp((S.minOp - 0.3) / 0.7, 0, 1));
+addLabel(`you are here · <span class="cl">L = ${fmt(P0.L)}</span>`, 'tag', () => S0.clone().add(v3(0, 0.5, 0)), S => S.ballLabOp);
+addLabel(`slope = <b class="cw">${fmt(P0.gw)}</b>`, 'tag', () => S0.clone().add(v3(1.1, -0.35, 0)), S => S.sliceWOp);
+addLabel(`<span class="cb">b</span> fixed at 4.5`, '', () => v3(2.6, 3.9, z0), S => S.sliceWOp);
+addLabel(`slope = <b class="cb">${fmtS(P0.gb)}</b>`, 'tag', () => S0.clone().add(v3(0, -0.75, 1.0)), S => S.sliceBOp);
+addLabel(`<span class="cw">w</span> fixed at −1`, '', () => v3(x0, 3.9, -2.6), S => S.sliceBOp);
+// these four take part in the morph: they travel from the arrows into the equation
+const morphLab = (tex, color, val, pos, target, op) =>
+  addLabel(`<span style="color:${color}">${K(tex)}</span>${val ? `<small style="color:${color}">${val}</small>` : ''}`, 'big', pos, op, { target });
+morphLab('\\dfrac{\\partial L}{\\partial w}', 'var(--w)', fmt(P0.gw), () => F0.clone().lerp(tipW, 0.5).add(v3(0, 0, 0.45)), 'eq-dw', S => S.compOp);
+morphLab('\\dfrac{\\partial L}{\\partial b}', 'var(--b)', fmt(P0.gb), () => tipW.clone().lerp(tipG, 0.5).add(v3(-0.5, 0, 0)), 'eq-db', S => S.compOp);
+addLabel(`<span class="cg">${K('\\nabla L')}</span>`, 'big', () => tipG.clone().add(v3(-0.3, 0, -0.3)), S => S.gradOp);
+addLabel(`<span class="cs">${K('-\\eta\\nabla L')}</span>`, 'big', () => tipN.clone().add(v3(0.35, 0, 0.35)), S => S.negOp * (1 - S.morph));
+morphLab('\\eta', 'var(--step)', '', () => F0.clone().lerp(tipN, 0.6).add(v3(0.25, 0, -0.2)), 'eq-eta1', S => S.negOp * (S.morph > 0.002 ? 1 : 0));
+morphLab('\\eta', 'var(--step)', '', () => F0.clone().lerp(tipN, 0.6).add(v3(0.25, 0, -0.2)), 'eq-eta2', S => S.negOp * (S.morph > 0.002 ? 1 : 0));
+
+const projV = new THREE.Vector3();
+function updateLabels(S, Wd, Hd) {
+  const m = ease(clamp(S.morph, 0, 1));
+  for (const L of labels) {
+    let op = clamp(L.op(S), 0, 1);
+    if (L.target && m >= 0.995) op = 0;                       // the equation term has taken over
+    if (op < 0.01) { L.el.style.opacity = 0; continue; }
+    projV.copy(L.pos(S)).project(camera);
+    if (projV.z > 1) { L.el.style.opacity = 0; continue; }
+    let sx = (projV.x + 1) / 2 * Wd, sy = (1 - projV.y) / 2 * Hd;
+    if (L.target && m > 0) {
+      const el = document.getElementById(L.target);
+      if (el) { const r = el.getBoundingClientRect(); sx = lerp(sx, r.left + r.width / 2, m); sy = lerp(sy, r.top + r.height / 2, m); }
+      const sm = L.el.querySelector('small'); if (sm) sm.style.opacity = 1 - m;
+    }
+    L.el.style.opacity = op;
+    L.el.style.transform = `translate(${sx}px, ${sy}px) translate(-50%,-50%)`;
+  }
+}
+
+/* =====================================================================
+   6. 2D OVERLAYS. [ENGINE] tooltip, heroTransform, setOp; [TOPIC] data plot, loss chart, card contents
+   ===================================================================== */
+const $ = id => document.getElementById(id);
+const NS = 'http://www.w3.org/2000/svg';
+const svgEl = (tag, attrs, parent) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); parent && parent.appendChild(e); return e; };
+const tooltip = $('tooltip');
+function showTip(html, x, y) { tooltip.innerHTML = html; tooltip.style.opacity = 1; tooltip.style.left = (x + 14) + 'px'; tooltip.style.top = (y + 14) + 'px'; }
+function hideTip() { tooltip.style.opacity = 0; }
+
+// data plot: x ∈ [-1.6, 1.6], y ∈ [-1.5, 6.5]
+const dsvg = $('dataSvg');
+const DX = x => 34 + (x + 1.6) / 3.2 * 232, DY = y => 188 - (y + 1.5) / 8 * 176;
+for (let y = -1; y <= 6; y++) svgEl('line', { x1: DX(-1.6), x2: DX(1.6), y1: DY(y), y2: DY(y), stroke: y === 0 ? '#3a424d' : '#20262e' }, dsvg);
+for (const x of [-1, 0, 1]) svgEl('line', { y1: DY(-1.5), y2: DY(6.5), x1: DX(x), x2: DX(x), stroke: x === 0 ? '#3a424d' : '#20262e' }, dsvg);
+for (const y of [0, 3, 6]) svgEl('text', { x: 26, y: DY(y) + 4, fill: '#6b7480', 'font-size': 10, 'text-anchor': 'end' }, dsvg).textContent = y;
+for (const x of [-1, 0, 1]) svgEl('text', { x: DX(x), y: 199, fill: '#6b7480', 'font-size': 10, 'text-anchor': 'middle' }, dsvg).textContent = String(x).replace('-', '−');
+const clipId = 'dclip'; { const cp = svgEl('clipPath', { id: clipId }, svgEl('defs', {}, dsvg)); svgEl('rect', { x: DX(-1.6), y: DY(6.5), width: DX(1.6) - DX(-1.6), height: DY(-1.5) - DY(6.5) }, cp); }
+const resids = X.map(() => svgEl('line', { stroke: '#FC6255', 'stroke-width': 2.5, 'stroke-linecap': 'round' }, dsvg));
+const residTxt = X.map(() => svgEl('text', { fill: '#FC6255', 'font-size': 10 }, dsvg));
+const fitLine = svgEl('line', { stroke: '#e6e8eb', 'stroke-width': 2, 'clip-path': `url(#${clipId})` }, dsvg);
+const ptEls = X.map((x, i) => {
+  const c = svgEl('circle', { cx: DX(x), cy: DY(Y[i]), r: 6, fill: '#0b0d10', stroke: '#fff', 'stroke-width': 2.2, style: 'cursor:pointer' }, dsvg);
+  return c;
+});
+let curWB = { w: P0.w, b: P0.b };
+ptEls.forEach((c, i) => {
+  c.addEventListener('pointerenter', e => { const yh = curWB.w * X[i] + curWB.b; showTip(`x = ${X[i]}, y = ${Y[i]}<br>ŷ = ${fmt(yh)}<br><span class="cl">r = ŷ − y = ${fmt(yh - Y[i])}</span>`, e.clientX, e.clientY); });
+  c.addEventListener('pointerleave', hideTip);
+});
+function drawData(w, b, residOp) {
+  curWB = { w, b };
+  fitLine.setAttribute('x1', DX(-1.6)); fitLine.setAttribute('x2', DX(1.6));
+  fitLine.setAttribute('y1', DY(w * -1.6 + b)); fitLine.setAttribute('y2', DY(w * 1.6 + b));
+  X.forEach((x, i) => {
+    const yh = w * x + b; const r = resids[i];
+    r.setAttribute('x1', DX(x)); r.setAttribute('x2', DX(x)); r.setAttribute('y1', DY(Y[i])); r.setAttribute('y2', DY(clamp(yh, -1.5, 6.5)));
+    r.style.opacity = residOp;
+    const t = residTxt[i]; t.setAttribute('x', DX(x) + 7); t.setAttribute('y', (DY(Y[i]) + DY(clamp(yh, -1.5, 6.5))) / 2 + 3);
+    t.textContent = fmt(yh - Y[i], 1); t.style.opacity = residOp;
+  });
+  $('readout').innerHTML = `<span class="cw">w ${fmt(w)}</span><span class="cb">b ${fmt(b)}</span><span class="cl">L ${fmt(loss(w, b))}</span>`;
+}
+
+// loss chart
+const lsvg = $('lossSvg');
+const lossLine = svgEl('polyline', { fill: 'none', stroke: '#FC6255', 'stroke-width': 2 }, lsvg);
+const lossDot = svgEl('circle', { r: 4, fill: '#FC6255' }, lsvg);
+const lossAxis = svgEl('g', {}, lsvg);
+const minLine = svgEl('line', { stroke: '#83C167', 'stroke-dasharray': '3 3', 'stroke-width': 1 }, lsvg);
+const minTxt = svgEl('text', { fill: '#83C167', 'font-size': 9 }, lsvg); minTxt.textContent = 'best 0.50';
+let lossKey = '';
+function drawLoss(key, n) {
+  const pts = PATHS[key], N = Math.max(12, pts.length - 1), maxL = Math.max(...pts.map(p => p.L)) * 1.08;
+  const LX = k => 34 + k / N * 232, LY = L => 132 - L / maxL * 116;
+  if (lossKey !== key + pts.length + maxL) {
+    lossKey = key + pts.length + maxL; lossAxis.innerHTML = '';
+    svgEl('line', { x1: 34, x2: 266, y1: 132, y2: 132, stroke: '#3a424d' }, lossAxis);
+    svgEl('line', { x1: 34, x2: 34, y1: 14, y2: 132, stroke: '#3a424d' }, lossAxis);
+    svgEl('text', { x: 266, y: 145, fill: '#6b7480', 'font-size': 10, 'text-anchor': 'end' }, lossAxis).textContent = `step ${N}`;
+    svgEl('text', { x: 38, y: 145, fill: '#6b7480', 'font-size': 10 }, lossAxis).textContent = '0';
+    svgEl('text', { x: 28, y: 20, fill: '#6b7480', 'font-size': 10, 'text-anchor': 'end' }, lossAxis).textContent = Math.round(maxL);
+    svgEl('text', { x: 28, y: 135, fill: '#6b7480', 'font-size': 10, 'text-anchor': 'end' }, lossAxis).textContent = '0';
+    minLine.setAttribute('x1', 34); minLine.setAttribute('x2', 266); minLine.setAttribute('y1', LY(L_MIN)); minLine.setAttribute('y2', LY(L_MIN));
+    minTxt.setAttribute('x', 262); minTxt.setAttribute('y', LY(L_MIN) - 4); minTxt.setAttribute('text-anchor', 'end');
+  }
+  n = clamp(n, 0, pts.length - 1); const k = Math.floor(n);
+  const arr = pts.slice(0, k + 1).map(p => `${LX(p.k)},${LY(p.L)}`);
+  const cur = pathPos(key, n); arr.push(`${LX(n)},${LY(Math.min(cur.L, maxL))}`);
+  lossLine.setAttribute('points', arr.join(' '));
+  lossDot.setAttribute('cx', LX(n)); lossDot.setAttribute('cy', LY(Math.min(cur.L, maxL)));
+}
+
+// KaTeX cards
+$('eqbody').innerHTML = K(String.raw`\begin{aligned}
+ \textcolor{#58C4DD}{w} &\leftarrow \textcolor{#58C4DD}{w} - \htmlId{eq-eta1}{\textcolor{#FF9F43}{\eta}}\,\htmlId{eq-dw}{\textcolor{#58C4DD}{\frac{\partial L}{\partial w}}} \\[6pt]
+ \textcolor{#83C167}{b} &\leftarrow \textcolor{#83C167}{b} - \htmlId{eq-eta2}{\textcolor{#FF9F43}{\eta}}\,\htmlId{eq-db}{\textcolor{#83C167}{\frac{\partial L}{\partial b}}}
+\end{aligned}`, { displayMode: true, trust: true, strict: false });
+const morphTerms = ['eq-dw', 'eq-db', 'eq-eta1', 'eq-eta2'].map(id => document.getElementById(id)).filter(Boolean);
+{
+  const yh = X.map(x => P0.w * x + P0.b), r = yh.map((v, i) => v - Y[i]);
+  const f1 = v => (Math.round(v * 100) / 100).toString().replace('-', '-');
+  $('arithbody').innerHTML = [
+    K(String.raw`x = (-1,\,0,\,1) \qquad y = (0,\,3,\,3)`),
+    K(String.raw`\hat y = \textcolor{#58C4DD}{w}x + \textcolor{#83C167}{b} = (${yh.map(f1).join(',\\,')})`),
+    K(String.raw`\textcolor{#FC6255}{r} = \hat y - y = \textcolor{#FC6255}{(${r.map(f1).join(',\\,')})}`),
+    K(String.raw`\textcolor{#58C4DD}{\tfrac{\partial L}{\partial w}} = \tfrac{2}{3}\textstyle\sum r_i x_i = \tfrac{2}{3}\big(${f1(r[0]*X[0])} + ${f1(r[1]*X[1])} + ${f1(r[2]*X[2])}\big) = \textcolor{#58C4DD}{${P0.gw.toFixed(2)}}`),
+    K(String.raw`\textcolor{#83C167}{\tfrac{\partial L}{\partial b}} = \tfrac{2}{3}\textstyle\sum r_i = \tfrac{2}{3}\big(${r.map(f1).join(' + ')}\big) = \textcolor{#83C167}{${P0.gb.toFixed(2)}}`),
+  ].map(s => `<div class="row">${s}</div>`).join('');
+  $('curvbody').innerHTML = [
+    K(String.raw`\text{distance to the bottom} \;\leftarrow\; (1 - \textcolor{#FF9F43}{\eta}\,\lambda)\times\text{distance}`),
+    K(String.raw`\textcolor{#58C4DD}{\lambda_w} = \tfrac{\partial^2 L}{\partial w^2} = \tfrac{2}{3}\textstyle\sum x_i^2 = \tfrac{4}{3} \;\Rightarrow\; \text{bounces if } \eta > 0.75,\ \text{explodes if } \eta > 1.5`),
+    K(String.raw`\textcolor{#83C167}{\lambda_b} = \tfrac{\partial^2 L}{\partial b^2} = 2 \;\Rightarrow\; \text{bounces if } \eta > 0.5,\ \text{explodes if } \eta > 1.0`),
+    `<div style="color:var(--dim);font-size:13px;margin-top:6px">Here the two directions don't interact: ∂²L/∂w∂b = (2/3)Σxᵢ = 0, because x is centred.</div>`,
+  ].map(s => `<div class="row">${s}</div>`).join('');
+}
+
+/* hero transform: a panel can fly to the centre of the screen and back */
+function heroTransform(el, h) {
+  if (h < 0.001) { el.style.transform = ''; return; }
+  const W = innerWidth, Hh = innerHeight, w = el.offsetWidth, hh = el.offsetHeight;
+  const side = $('side'), left = side.offsetLeft + el.offsetLeft, top = side.offsetTop + el.offsetTop;
+  const s = Math.min(2.3, (W * 0.72) / w, (Hh * 0.52) / hh);
+  const dx = W / 2 - s * w / 2 - left, dy = Hh * 0.40 - s * hh / 2 - top;
+  const e = ease(h); el.style.transform = `translate(${dx * e}px, ${dy * e}px) scale(${1 + (s - 1) * e})`;
+}
+function setOp(el, v) { el.style.opacity = v; el.classList.toggle('hidden', v < 0.01); }
+
+/* =====================================================================
+   7. [ENGINE] PLAYER: timeline, chapter map, keys, camera hand-off, predict.
+      [TOPIC] only the tweak card logic (rerunUser) and the hover/click picking
+   ===================================================================== */
+let t = 0, playing = false, speed = 1, lastBeat = -1;
+const answered = new Map();      // beat index → chosen option
+let userCam = false, camBlend = null;
+let userAnimStart = performance.now();
+
+// chapter map
+const segs = $('segs'); const chDur = CHAPTERS.map(() => 0), chStart = CHAPTERS.map(() => Infinity);
+BEATS.forEach((b, i) => { chDur[b.ch] += b.dur; chStart[b.ch] = Math.min(chStart[b.ch], starts[i]); });
+const segEls = CHAPTERS.map((name, c) => {
+  const s = document.createElement('div'); s.className = 'seg'; s.style.flex = chDur[c];
+  s.innerHTML = `<i></i><span>${name}</span>`;
+  BEATS.forEach((b, i) => { if (b.ch === c && starts[i] > chStart[c]) { const tk = document.createElement('div'); tk.className = 'tick'; tk.style.left = ((starts[i] - chStart[c]) / chDur[c] * 100) + '%'; s.appendChild(tk); } });
+  segs.appendChild(s); return s;
+});
+function timeFromX(clientX) {
+  for (let c = 0; c < segEls.length; c++) {
+    const r = segEls[c].getBoundingClientRect();
+    if (clientX <= r.right + 2 || c === segEls.length - 1) return clamp(chStart[c] + clamp((clientX - r.left) / r.width, 0, 1) * chDur[c], 0, TOTAL - 0.01);
+  }
+}
+let scrubbing = false;
+$('track').addEventListener('pointerdown', e => { scrubbing = true; $('track').setPointerCapture(e.pointerId); seek(timeFromX(e.clientX)); });
+$('track').addEventListener('pointermove', e => { if (scrubbing) seek(timeFromX(e.clientX)); });
+$('track').addEventListener('pointerup', () => scrubbing = false);
+
+function seek(nt) { t = clamp(nt, 0, TOTAL - 0.01); }
+function setPlaying(p) {
+  playing = p;
+  $('playicon').innerHTML = p ? '<path d="M3 2h4v12H3zM9 2h4v12H9z"/>' : '<path d="M4 2l10 6-10 6z"/>';
+  $('play').setAttribute('aria-label', p ? 'Pause' : 'Play');
+}
+function gotoBeat(i) { i = clamp(i, 0, BEATS.length - 1); seek(starts[i] + 0.001); }
+$('play').onclick = () => { if (t >= TOTAL - 0.05) seek(0); setPlaying(!playing); };
+$('next').onclick = () => gotoBeat(beatAt(t) + 1);
+$('prev').onclick = () => { const i = beatAt(t); gotoBeat(t - starts[i] > 1.5 ? i : i - 1); };
+$('speed').onchange = e => speed = +e.target.value;
+$('codebtn').onclick = () => { $('code').classList.toggle('open'); $('codebtn').classList.toggle('on'); };
+$('viewbtn').onclick = resetView;
+addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+  if (e.code === 'Space') { e.preventDefault(); $('play').click(); }
+  else if (e.code === 'ArrowRight') $('next').click();
+  else if (e.code === 'ArrowLeft') $('prev').click();
+  else if (e.key === 'c' || e.key === 'C') $('codebtn').click();
+  else if (e.key === 'r' || e.key === 'R') resetView();
+});
+
+// camera: scripted until the viewer grabs it
+controls.addEventListener('start', () => { userCam = true; camBlend = null; $('viewbtn').classList.add('on'); $('hint').style.opacity = 0; });
+function camPose() {
+  const tg = controls.target, d = camera.position.clone().sub(tg), dist = d.length();
+  return { az: Math.atan2(d.x, d.z), el: Math.asin(clamp(d.y / dist, -1, 1)), dist, tx: tg.x, ty: tg.y, tz: tg.z };
+}
+function resetView() { if (!userCam) return; camBlend = { from: camPose(), t0: performance.now() }; userCam = false; $('viewbtn').classList.remove('on'); }
+function applyCam(c) {
+  if (camBlend) {
+    const k = ease(clamp((performance.now() - camBlend.t0) / 900, 0, 1)), f = camBlend.from;
+    let daz = c.az - f.az; daz = Math.atan2(Math.sin(daz), Math.cos(daz));
+    c = { az: f.az + daz * k, el: lerp(f.el, c.el, k), dist: lerp(f.dist, c.dist, k), tx: lerp(f.tx, c.tx, k), ty: lerp(f.ty, c.ty, k), tz: lerp(f.tz, c.tz, k) };
+    if (k >= 1) camBlend = null;
+  }
+  controls.target.set(c.tx, c.ty, c.tz);
+  camera.position.set(c.tx + c.dist * Math.cos(c.el) * Math.sin(c.az), c.ty + c.dist * Math.sin(c.el), c.tz + c.dist * Math.cos(c.el) * Math.cos(c.az));
+  camera.lookAt(controls.target);
+}
+
+// predict card
+function renderPredict(i) {
+  const b = BEATS[i], p = b.predict, el = $('predict'), ans = answered.get(i);
+  el.innerHTML = `<div class="q">${p.q}</div><div class="opts">${p.options.map((o, j) =>
+    `<button class="opt ${ans !== undefined ? (j === p.correct ? 'right' : (j === ans ? 'wrong' : '')) : ''}" data-j="${j}" ${ans !== undefined ? 'disabled' : ''}>${o}</button>`).join('')}</div>
+    <div class="fb">${ans !== undefined ? (ans === p.correct ? '✓ ' : 'Not quite. ') + p.explain : 'Pick one. The video waits for you.'}</div>
+    ${ans !== undefined ? '<div style="margin-top:10px"><button class="btn primary" id="pcont">Show me ▸</button></div>' : ''}`;
+  el.querySelectorAll('.opt').forEach(btn => btn.onclick = () => {
+    answered.set(i, +btn.dataset.j); renderPredict(i);
+    $('pcont').onclick = () => { gotoBeat(i + 1); setPlaying(true); };
+  });
+  const pc = $('pcont'); if (pc) pc.onclick = () => { gotoBeat(i + 1); setPlaying(true); };
+}
+
+// tweak card
+const lrIn = $('lr');
+function rerunUser() {
+  CONFIG.user.lr = +lrIn.value; PATHS.user = runGD(CONFIG.user); userAnimStart = performance.now();
+  $('lrv').textContent = (+lrIn.value).toFixed(2);
+  const pts = PATHS.user, last = pts[pts.length - 1];
+  const diverged = !isFinite(last.L) || last.L > pts[0].L * 1.01;
+  let flips = 0; for (let k = 2; k < pts.length; k++) { const d1 = pts[k - 1].b - B_STAR, d2 = pts[k].b - B_STAR, e1 = pts[k - 1].w - W_STAR, e2 = pts[k].w - W_STAR;
+    if ((d1 * d2 < 0 && Math.abs(d2) > 1e-3) || (e1 * e2 < 0 && Math.abs(e2) > 1e-3)) flips++; }
+  const lr = CONFIG.user.lr;
+  const verdict = diverged ? `<b class="cl">blows up</b>: the loss climbs to ${last.L > 999 ? last.L.toExponential(1) : fmt(last.L, 1)}`
+    : flips > 0 ? `<b class="cg">converges, but bounces</b> across the valley` : `<b class="cb">converges smoothly</b>`;
+  $('tres').innerHTML = `η = ${lr.toFixed(2)} → ${verdict}<br><span style="color:var(--dim)">L after ${pts.length - 1} steps: ${diverged ? '—' : fmt(last.L, 3)} (best ${fmt(L_MIN)})</span>`;
+}
+lrIn.addEventListener('input', rerunUser);
+$('trun').onclick = () => { userAnimStart = performance.now(); };
+$('tnext').onclick = () => { gotoBeat(beatAt(t) + 1); setPlaying(true); };
+rerunUser();
+
+// hover + click picking
+const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), floorPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+let downXY = null, S_now = null;
+function pick(e) {
+  const r = canvas.getBoundingClientRect(); ndc.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1);
+  ray.setFromCamera(ndc, camera);
+}
+canvas.addEventListener('pointermove', e => {
+  if (e.buttons) { hideTip(); return; }
+  pick(e); if (!S_now) return;
+  if (S_now.pathOp > 0.3) {
+    const hits = ray.intersectObjects(pathDots.filter(d => d.visible));
+    if (hits.length) { const k = hits[0].object.userData.k, p = PATHS[S_now.pathKey][k];
+      showTip(`step ${k}<br><span class="cw">w = ${fmt(p.w, 3)}</span><br><span class="cb">b = ${fmt(p.b, 3)}</span><br><span class="cl">L = ${fmt(p.L, 3)}</span><br><span class="cg">∇L = (${fmt(p.gw)}, ${fmt(p.gb)})</span>`, e.clientX, e.clientY); return; }
+  }
+  if (S_now.surfOp > 0.12) {
+    const hits = ray.intersectObject(surface);
+    if (hits.length) { const w = xw(hits[0].point.x), b = zb(hits[0].point.z), [gw, gb] = grad(w, b);
+      showTip(`<span class="cw">w = ${fmt(w)}</span>  <span class="cb">b = ${fmt(b)}</span><br><span class="cl">L = ${fmt(loss(w, b))}</span><br><span class="cg">∇L = (${fmt(gw)}, ${fmt(gb)})</span>`, e.clientX, e.clientY); return; }
+  }
+  if (S_now.dotsOp > 0.3) {
+    const hits = ray.intersectObject(dots);
+    if (hits.length) { const d = dotData[hits[0].instanceId]; showTip(`<span class="cw">w = ${fmt(d.w)}</span>  <span class="cb">b = ${fmt(d.b)}</span><br><span class="cl">L = ${fmt(d.L)}</span>`, e.clientX, e.clientY); return; }
+  }
+  hideTip();
+});
+canvas.addEventListener('pointerleave', hideTip);
+canvas.addEventListener('pointerdown', e => downXY = [e.clientX, e.clientY]);
+canvas.addEventListener('pointerup', e => {
+  if (!downXY || Math.hypot(e.clientX - downXY[0], e.clientY - downXY[1]) > 5) return;
+  if (!S_now || !BEATS[S_now.beat].tweak) return;
+  pick(e);
+  let pt = null; const hs = S_now.surfOp > 0.12 ? ray.intersectObject(surface) : [];
+  if (hs.length) pt = hs[0].point; else { pt = new THREE.Vector3(); if (!ray.ray.intersectPlane(floorPlane, pt)) return; }
+  CONFIG.user.w0 = clamp(xw(pt.x), DOM.w[0], DOM.w[1]); CONFIG.user.b0 = clamp(zb(pt.z), DOM.b[0], DOM.b[1]);
+  rerunUser();
+});
+
+/* =====================================================================
+   8. APPLY STATE → SCREEN. [ENGINE] onBeatChange, hl, resize, frame loop;
+      [TOPIC] the body of apply(S) below the overlay lines
+   ===================================================================== */
+const el = { title: $('title'), inset: $('inset'), loss: $('losschart'), eq: $('eq'), arith: $('arith'), curv: $('curv'),
+  naive: $('naive'), recap: $('recap'), predict: $('predict'), tweak: $('tweak'), cap: $('captext'), chap: $('chapname') };
+
+function onBeatChange(i) {
+  const b = BEATS[i];
+  el.cap.classList.add('fade');
+  setTimeout(() => { el.cap.innerHTML = typeof b.cap === 'function' ? b.cap() : b.cap; el.cap.classList.remove('fade'); }, lastBeat === -1 ? 0 : 220);
+  el.chap.textContent = i === 0 ? '' : `${b.ch + 1} · ${CHAPTERS[b.ch]}`;
+  const code = CODE[b.code || codeFor(i)];
+  $('codenote').textContent = code[0];
+  $('codepre').innerHTML = hl(code[1]);
+  if (b.predict) renderPredict(i);
+  if (b.tweak) { userAnimStart = performance.now(); }
+  segEls.forEach((s, c) => s.classList.toggle('cur', c === b.ch));
+}
+function codeFor(i) { for (let j = i; j >= 0; j--) if (BEATS[j].code) return BEATS[j].code; return 'data'; }
+function hl(src) {
+  const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  return src.split('\n').map(line => {
+    const ci = line.indexOf('#'); let code = ci >= 0 ? line.slice(0, ci) : line, cm = ci >= 0 ? line.slice(ci) : '';
+    code = esc(code).replace(/\b(import|as|def|return|for|in|print|range)\b/g, '<span class="kw">$1</span>')
+                    .replace(/(?<![\w.])(-?\d+\.?\d*)/g, '<span class="nu">$1</span>');
+    return code + (cm ? `<span class="cm">${esc(cm)}</span>` : '');
+  }).join('\n');
+}
+
+function apply(S) {
+  const Wd = innerWidth, Hd = innerHeight;
+  // overlays
+  setOp(el.title, S.titleOp);
+  setOp(el.inset, S.insetOp); heroTransform(el.inset, S.insetHero);
+  setOp(el.loss, S.lossChartOp); heroTransform(el.loss, S.lossHero);
+  setOp(el.eq, S.eqOp); setOp(el.arith, S.arithOp); setOp(el.curv, S.curvOp); setOp(el.naive, S.naiveOp); setOp(el.recap, S.recapOp);
+  const m = clamp(S.morph, 0, 1); morphTerms.forEach(t => t.style.opacity = m >= 0.995 ? 1 : 0);
+  const beat = BEATS[S.beat];
+  setOp(el.predict, beat.predict && S.local >= beat.T - 0.2 ? 1 : 0);
+  setOp(el.tweak, beat.tweak && S.local >= beat.T * 0.6 ? 1 : 0);
+
+  // tweak beat: the user path animates on its own clock
+  let pathN = S.pathN;
+  if (beat.tweak) pathN = Math.min(PATHS.user.length - 1, (performance.now() - userAnimStart) / 1000 * 3.5);
+
+  // 3D
+  floor.children[0].material.opacity = S.floorOp; floor.visible = S.floorOp > 0.005;
+  axisMats.forEach(mm => mm.opacity = S.floorOp);
+  setMatOp(dots.material, S.dotsOp); dots.visible = S.dotsOp > 0.005; updateDots(Math.max(S.rise, 0));
+  surfGroup.scale.y = Math.max(S.rise, 0.001);
+  setMatOp(surfMat, S.surfOp); surfMat.depthWrite = S.surfOp > 0.97; setMatOp(wireMat, S.surfOp, 0.16);
+  setMatOp(contMat, S.contOp, 0.55);
+  setMatOp(minMark.material, S.minOp);
+  sliceW.visible = S.sliceWOp > 0.01; sliceB.visible = S.sliceBOp > 0.01;
+  [sliceW, sliceB].forEach((g, gi) => { const op = gi ? S.sliceBOp : S.sliceWOp; g.children.forEach((c, ci) => c.material.opacity = op * (ci === 0 ? 0.06 : 1)); });
+  setMatOp(arrW.mat, S.compOp); setMatOp(arrB.mat, S.compOp); setMatOp(arrG.mat, S.gradOp); setMatOp(arrN.mat, S.negOp);
+
+  // ball + path
+  const bp = pathPos(S.pathKey, pathN);
+  ball.position.copy(bp.p); setMatOp(ball.material, S.ballOp);
+  shadow.position.set(bp.p.x, 0.02, bp.p.z); setMatOp(shadow.material, S.ballOp * S.floorOp, 0.6);
+  drop.position.set(bp.p.x, 0, bp.p.z); drop.scale.y = Math.max(bp.p.y - 0.13, 0.001); setMatOp(drop.material, S.ballOp * S.floorOp, 0.35);
+  const pts = PATHS[S.pathKey], kMax = Math.min(bp.k, POOL - 1);
+  setMatOp(pathMat, S.pathOp); setMatOp(floorPathMat, S.pathOp * S.floorOp, 0.55); setMatOp(dotMat, S.pathOp);
+  for (let i = 0; i < POOL; i++) {
+    const on = i < pts.length && i <= kMax;
+    pathDots[i].visible = on && S.pathOp > 0.01;
+    if (on) pathDots[i].position.copy(worldOf(pts[i].w, pts[i].b, pts[i].L, 0.02));
+    const segOn = S.pathOp > 0.01 && i < pts.length - 1 && (i < kMax || (i === kMax && bp.f > 0));
+    pathRods[i].mesh.visible = floorRods[i].mesh.visible = segOn;
+    if (segOn) {
+      const a = worldOf(pts[i].w, pts[i].b, pts[i].L, 0.02);
+      const full = i < kMax, bEnd = full ? worldOf(pts[i + 1].w, pts[i + 1].b, pts[i + 1].L, 0.02) : bp.p.clone().setY(bp.p.y - 0.11);
+      pathRods[i].set(a, bEnd);
+      floorRods[i].set(new THREE.Vector3(a.x, 0.02, a.z), new THREE.Vector3(bEnd.x, 0.02, bEnd.z));
+    }
+  }
+  drawData(bp.w, bp.b, S.residOp);
+  if (S.lossChartOp > 0.01) drawLoss(S.pathKey, pathN);
+
+  // camera
+  if (!userCam) applyCam({ ...S.cam }); else controls.update();
+  updateLabels(S, Wd, Hd);
+
+  // chapter map progress
+  segEls.forEach((s, c) => { s.firstChild.style.width = (clamp((t - chStart[c]) / chDur[c], 0, 1) * 100) + '%'; });
+  const mm = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+  $('time').textContent = `${mm(t)} / ${mm(TOTAL)}`;
+}
+
+function resize() {
+  const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h;
+  camera.fov = w < h ? 58 : 42; camera.updateProjectionMatrix();
+}
+addEventListener('resize', resize); resize();
+
+let prevNow = performance.now();
+function frame(now) {
+  const dt = Math.min(0.1, (now - prevNow) / 1000); prevNow = now;
+  if (playing) {
+    const i = beatAt(t), b = BEATS[i], pauseAt = starts[i] + b.T;
+    const nt = t + dt * speed;
+    // the video waits at pause-and-predict and tweak beats
+    if (((b.predict && !answered.has(i)) || b.tweak) && t < pauseAt && nt >= pauseAt) { t = pauseAt; setPlaying(false); }
+    else t = nt;
+    if (t >= TOTAL - 0.01) { t = TOTAL - 0.01; setPlaying(false); }
+  }
+  const S = stateAt(t); S_now = S;
+  if (S.beat !== lastBeat) { onBeatChange(S.beat); lastBeat = S.beat; }
+  apply(S);
+  renderer.render(scene, camera);
+  requestAnimationFrame(frame);
+}
+window.__gd = { stateAt, BEATS, starts, PATHS, seek: v => seek(v), get t() { return t; }, setPlaying };
+requestAnimationFrame(frame);
+setPlaying(true);
+</script>
+<script>
+addEventListener('error', e => { if (window.__noWebGL) return; const el = document.getElementById('err'); el.style.display = 'block'; el.textContent = 'Error: ' + e.message; });
+</script>
+</body>
+</html>

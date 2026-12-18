@@ -1,0 +1,531 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>K-Means Step by Step</title>
+<style>
+  :root {
+    --bg: #f7f6f2; --panel: #ffffff; --ink: #1d1d1f; --muted: #6b6b70; --line: #e2e0da;
+    --accent: #2f5bd3; --accent-ink: #ffffff; --plot: #fcfcfa; --grid: #eeece6;
+    --assign: #c2410c; --update: #047857; --done: #6d28d9;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #16171a; --panel: #1f2024; --ink: #ececef; --muted: #9d9da6; --line: #33343a;
+      --accent: #7c9cff; --accent-ink: #0d0f16; --plot: #1a1b1f; --grid: #26272c;
+      --assign: #fb923c; --update: #34d399; --done: #a78bfa;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+    font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 20px 16px 40px; }
+  h1 { font-size: 1.5rem; margin: 0 0 2px; letter-spacing: -0.01em; }
+  .sub { color: var(--muted); margin: 0 0 18px; }
+  .grid { display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: 18px; align-items: start; }
+  @media (max-width: 880px) { .grid { grid-template-columns: 1fr; } }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px; }
+  .plot-wrap { position: relative; }
+  canvas#plot { width: 100%; aspect-ratio: 4 / 3; display: block; border-radius: 8px;
+    background: var(--plot); cursor: crosshair; touch-action: none; }
+  .status { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; flex-wrap: wrap; }
+  .pill { font-size: .78rem; font-weight: 600; padding: 3px 10px; border-radius: 999px;
+    border: 1.5px solid currentColor; text-transform: uppercase; letter-spacing: .04em; }
+  .pill.init { color: var(--muted); } .pill.assign { color: var(--assign); }
+  .pill.update { color: var(--update); } .pill.done { color: var(--done); }
+  .stat { color: var(--muted); font-size: .9rem; font-variant-numeric: tabular-nums; }
+  .stat b { color: var(--ink); }
+  .explain { margin: 10px 2px 0; min-height: 3em; }
+  .controls { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+  button { font: inherit; font-size: .92rem; padding: 7px 12px; border-radius: 8px; cursor: pointer;
+    border: 1px solid var(--line); background: var(--panel); color: var(--ink); }
+  button:hover:not(:disabled) { border-color: var(--accent); }
+  button:disabled { opacity: .45; cursor: default; }
+  button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
+  button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .side h2 { font-size: .8rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 8px; }
+  .side section + section { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); }
+  label { display: block; font-size: .9rem; margin: 8px 0 4px; }
+  .row { display: flex; align-items: center; gap: 10px; }
+  input[type=range] { flex: 1; accent-color: var(--accent); }
+  select { font: inherit; width: 100%; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--line);
+    background: var(--panel); color: var(--ink); }
+  .kval { font-weight: 700; font-size: 1.2rem; min-width: 1.6em; text-align: right; font-variant-numeric: tabular-nums; }
+  .check { display: flex; gap: 8px; align-items: center; font-size: .9rem; margin: 6px 0; }
+  canvas#sse { width: 100%; height: 120px; display: block; }
+  .hint { font-size: .82rem; color: var(--muted); margin: 6px 0 0; }
+  ol.algo { padding-left: 1.2em; margin: 0; font-size: .9rem; }
+  ol.algo li { padding: 3px 6px; border-radius: 6px; margin-left: -6px; }
+  ol.algo li.on { background: color-mix(in srgb, var(--accent) 14%, transparent); font-weight: 600; }
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 12px; font-size: .82rem; margin-top: 8px; color: var(--muted); }
+  .legend span { display: inline-flex; align-items: center; gap: 5px; font-variant-numeric: tabular-nums; }
+  .sw { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+  details { margin-top: 18px; }
+  summary { cursor: pointer; font-weight: 600; }
+  details p { margin: 8px 0; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>K-Means Clustering, Step by Step</h1>
+  <p class="sub">Pick <i>k</i>, place the starting centroids, then step through the two alternating moves of the algorithm until nothing changes.</p>
+
+  <div class="grid">
+    <div class="card">
+      <div class="status">
+        <span id="phase" class="pill init">Start</span>
+        <span class="stat">Iteration <b id="iter">0</b></span>
+        <span class="stat">Inertia (SSE) <b id="sseVal">–</b></span>
+        <span class="stat">Points changed <b id="changed">–</b></span>
+      </div>
+      <div class="plot-wrap"><canvas id="plot" aria-label="Scatter plot of data points and centroids"></canvas></div>
+      <p class="explain" id="explain"></p>
+      <div class="controls">
+        <button id="back" title="Undo one step (Left arrow)">&#9664; Back</button>
+        <button id="step" class="primary" title="Next step (Right arrow)">Next step &#9654;</button>
+        <button id="play" title="Play / pause (Space)">&#9654; Play</button>
+        <button id="run" title="Run until converged">Run to convergence</button>
+        <button id="reinit" title="New random starting centroids (R)">New starting centroids</button>
+      </div>
+      <div class="legend" id="legend"></div>
+    </div>
+
+    <div class="card side">
+      <section>
+        <h2>Number of clusters</h2>
+        <div class="row">
+          <input type="range" id="k" min="1" max="8" value="3" aria-label="k">
+          <span class="kval" id="kOut">3</span>
+        </div>
+        <label for="init">Initialisation</label>
+        <select id="init">
+          <option value="random">Random data points (Forgy)</option>
+          <option value="plusplus">k-means++</option>
+          <option value="manual">Click to place them myself</option>
+        </select>
+        <p class="hint" id="initHint"></p>
+      </section>
+
+      <section>
+        <h2>Data</h2>
+        <label for="data">Dataset</label>
+        <select id="data">
+          <option value="blobs3">3 clear blobs</option>
+          <option value="blobs5">5 blobs</option>
+          <option value="uneven">Uneven sizes</option>
+          <option value="uniform">Uniform noise (no real clusters)</option>
+          <option value="rings">Rings (k-means struggles)</option>
+          <option value="moons">Two moons (k-means struggles)</option>
+          <option value="empty">Empty – draw your own</option>
+        </select>
+        <div class="controls" style="margin-top:8px">
+          <button id="regen">New sample</button>
+          <button id="clear">Clear points</button>
+        </div>
+        <p class="hint">Shift+click (or click when not placing centroids) on the plot to add points.</p>
+      </section>
+
+      <section>
+        <h2>Display</h2>
+        <label class="check"><input type="checkbox" id="trails" checked> Centroid trails</label>
+        <label class="check"><input type="checkbox" id="lines"> Lines from points to centroid</label>
+        <label class="check"><input type="checkbox" id="voronoi" checked> Shade decision regions</label>
+        <label for="speed">Play speed</label>
+        <input type="range" id="speed" min="1" max="5" value="3" style="width:100%">
+      </section>
+
+      <section>
+        <h2>Algorithm</h2>
+        <ol class="algo" id="algo">
+          <li data-s="init">Choose k starting centroids</li>
+          <li data-s="assign">Assign each point to its nearest centroid</li>
+          <li data-s="update">Move each centroid to the mean of its points</li>
+          <li data-s="done">Repeat 2–3 until no point changes cluster</li>
+        </ol>
+      </section>
+
+      <section>
+        <h2>Inertia per iteration</h2>
+        <canvas id="sse"></canvas>
+        <p class="hint">Sum of squared distances from points to their centroid. It never goes up.</p>
+      </section>
+    </div>
+  </div>
+
+  <details>
+    <summary>Things to try in class</summary>
+    <p><b>Local minima.</b> On "5 blobs" with k = 5, press "New starting centroids" a few times and run each to convergence. Compare the final inertia: different starts can end in different answers.</p>
+    <p><b>k-means++.</b> Switch initialisation to k-means++ and repeat. Bad starts become rarer, because each new centroid is chosen far from the existing ones.</p>
+    <p><b>Choosing k.</b> On "3 clear blobs", run with k = 1…8 and note the final inertia. It always drops as k grows; look for the "elbow".</p>
+    <p><b>Wrong shape.</b> Try "Rings" or "Two moons". K-means can only draw straight boundaries between centroids, so it cuts these shapes badly.</p>
+    <p><b>Empty clusters.</b> Place a centroid by hand far from all data. If it gets no points, this demo leaves it where it is (some libraries re-seed it instead).</p>
+  </details>
+</div>
+
+<script>
+(() => {
+  // ---------- palette (Okabe–Ito-inspired, colour-blind friendly) ----------
+  const COLORS = ['#E69F00', '#0072B2', '#CC3D9E', '#009E73', '#D55E00', '#56B4E9', '#8C6D1F', '#7B4FD6'];
+  const SHAPES = ['circle', 'square', 'triangle', 'diamond', 'circle', 'square', 'triangle', 'diamond'];
+
+  // ---------- seeded RNG so "New sample" is reproducible within a session ----------
+  let seed = (Date.now() % 100000) + 1;
+  function rand() { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; }
+  function gauss() { let u = 0, v = 0; while (u === 0) u = rand(); while (v === 0) v = rand();
+    return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
+
+  // Data lives in [0,1] x [0,1]
+  function makeData(kind) {
+    const pts = [];
+    const blob = (cx, cy, s, n) => { for (let i = 0; i < n; i++) pts.push({ x: cx + gauss() * s, y: cy + gauss() * s }); };
+    if (kind === 'blobs3') { blob(.25, .3, .07, 60); blob(.72, .28, .07, 60); blob(.5, .74, .07, 60); }
+    else if (kind === 'blobs5') { blob(.2, .25, .055, 45); blob(.5, .2, .055, 45); blob(.8, .3, .055, 45); blob(.32, .72, .055, 45); blob(.72, .76, .055, 45); }
+    else if (kind === 'uneven') { blob(.3, .45, .13, 160); blob(.78, .25, .04, 25); blob(.75, .75, .04, 25); }
+    else if (kind === 'uniform') { for (let i = 0; i < 200; i++) pts.push({ x: .05 + rand() * .9, y: .05 + rand() * .9 }); }
+    else if (kind === 'rings') {
+      for (let i = 0; i < 70; i++) { const a = rand() * 2 * Math.PI, r = .09 + gauss() * .02; pts.push({ x: .5 + r * Math.cos(a), y: .5 + r * Math.sin(a) }); }
+      for (let i = 0; i < 150; i++) { const a = rand() * 2 * Math.PI, r = .36 + gauss() * .02; pts.push({ x: .5 + r * Math.cos(a), y: .5 + r * Math.sin(a) }); }
+    } else if (kind === 'moons') {
+      for (let i = 0; i < 100; i++) { const a = rand() * Math.PI; pts.push({ x: .35 + .22 * Math.cos(a) + gauss() * .02, y: .42 - .22 * Math.sin(a) + gauss() * .02 }); }
+      for (let i = 0; i < 100; i++) { const a = rand() * Math.PI; pts.push({ x: .57 - .22 * Math.cos(a) + gauss() * .02, y: .56 + .22 * Math.sin(a) + gauss() * .02 }); }
+    }
+    return pts.map(p => ({ x: Math.min(.98, Math.max(.02, p.x)), y: Math.min(.98, Math.max(.02, p.y)) }));
+  }
+
+  // ---------- state ----------
+  // phase: 'init' (centroids placed, nothing assigned) -> 'assign' (just assigned) -> 'update' (just moved) -> ... -> 'done'
+  let points = [];
+  let S = null;              // current snapshot
+  const history = [];        // previous snapshots for Back
+  let sseLog = [];           // inertia after each assignment step (per iteration)
+  let manualPending = [];    // centroids placed by click in manual mode
+
+  const $ = id => document.getElementById(id);
+  const kIn = $('k'), initSel = $('init'), dataSel = $('data');
+
+  const d2 = (a, b) => (a.x - b.x) ** 2 + (a.y - b.y) ** 2;
+  const clone = s => JSON.parse(JSON.stringify(s));
+
+  function initCentroids(k, method) {
+    if (!points.length) return [];
+    if (method === 'plusplus') {
+      const c = [{ ...points[Math.floor(rand() * points.length)] }];
+      while (c.length < k) {
+        const w = points.map(p => Math.min(...c.map(q => d2(p, q))));
+        const tot = w.reduce((a, b) => a + b, 0);
+        if (tot === 0) { c.push({ ...points[Math.floor(rand() * points.length)] }); continue; }
+        let r = rand() * tot, i = 0;
+        while (r > w[i] && i < w.length - 1) { r -= w[i]; i++; }
+        c.push({ ...points[i] });
+      }
+      return c;
+    }
+    // Forgy: k distinct random data points (fall back to repeats if fewer points than k)
+    const idx = [...points.keys()];
+    for (let i = idx.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [idx[i], idx[j]] = [idx[j], idx[i]]; }
+    const c = [];
+    for (let i = 0; i < k; i++) c.push({ ...points[idx[i % idx.length]] });
+    return c;
+  }
+
+  function reset(centroids) {
+    history.length = 0; sseLog = []; stopPlay();
+    S = { phase: 'init', iter: 0, centroids, labels: points.map(() => -1), trails: centroids.map(c => [{ ...c }]), changed: null, moved: null };
+    render();
+  }
+
+  function newStart() {
+    manualPending = [];
+    if (initSel.value === 'manual') { S = { phase: 'manual', iter: 0, centroids: [], labels: points.map(() => -1), trails: [], changed: null, moved: null };
+      history.length = 0; sseLog = []; stopPlay(); render(); return; }
+    reset(initCentroids(+kIn.value, initSel.value));
+  }
+
+  function inertia(s) {
+    let t = 0; points.forEach((p, i) => { if (s.labels[i] >= 0) t += d2(p, s.centroids[s.labels[i]]); }); return t;
+  }
+
+  function canStep() { return S && S.phase !== 'done' && S.phase !== 'manual' && S.centroids.length > 0 && points.length > 0; }
+
+  function step() {
+    if (!canStep()) return false;
+    history.push(clone(S));
+    const n = clone(S);
+    if (S.phase === 'init' || S.phase === 'update') {
+      // Assignment step
+      let changed = 0;
+      n.labels = points.map((p, i) => {
+        let best = 0, bd = Infinity;
+        n.centroids.forEach((c, j) => { const d = d2(p, c); if (d < bd) { bd = d; best = j; } });
+        if (best !== S.labels[i]) changed++;
+        return best;
+      });
+      n.changed = changed;
+      if (changed === 0 && S.phase === 'update') { n.phase = 'done'; n.iter = S.iter; }
+      else { n.phase = 'assign'; n.iter = S.phase === 'init' ? 1 : S.iter + 1;
+        sseLog = sseLog.slice(0, n.iter - 1); sseLog.push(inertia(n)); }
+    } else if (S.phase === 'assign') {
+      // Update step
+      const k = n.centroids.length, sx = Array(k).fill(0), sy = Array(k).fill(0), cnt = Array(k).fill(0);
+      points.forEach((p, i) => { const l = n.labels[i]; sx[l] += p.x; sy[l] += p.y; cnt[l]++; });
+      let maxMove = 0;
+      n.centroids = n.centroids.map((c, j) => {
+        const nc = cnt[j] ? { x: sx[j] / cnt[j], y: sy[j] / cnt[j] } : { ...c }; // empty cluster: stay put
+        maxMove = Math.max(maxMove, Math.sqrt(d2(c, nc)));
+        return nc;
+      });
+      n.trails = n.trails.map((t, j) => [...t, { ...n.centroids[j] }]);
+      n.moved = maxMove; n.phase = 'update';
+    }
+    animateFrom(S, n);
+    S = n; render();
+    if (S.phase === 'done') stopPlay();
+    return true;
+  }
+
+  function back() {
+    if (!history.length) return;
+    stopPlay(); S = history.pop(); sseLog = sseLog.slice(0, Math.max(0, S.phase === 'init' ? 0 : S.iter)); anim = null; render();
+  }
+
+  // ---------- animation of centroid motion ----------
+  let anim = null;
+  function animateFrom(prev, next) {
+    if (prev.phase !== 'assign' || matchMedia('(prefers-reduced-motion: reduce)').matches) { anim = null; return; }
+    anim = { from: prev.centroids.map(c => ({ ...c })), t0: performance.now(), dur: 550 };
+    const tick = () => { if (!anim) return; draw(); if (performance.now() - anim.t0 < anim.dur) requestAnimationFrame(tick); else { anim = null; draw(); } };
+    requestAnimationFrame(tick);
+  }
+  function shownCentroids() {
+    if (!anim) return S.centroids;
+    let t = Math.min(1, (performance.now() - anim.t0) / anim.dur); t = 1 - Math.pow(1 - t, 3);
+    return S.centroids.map((c, j) => anim.from[j] ? { x: anim.from[j].x + (c.x - anim.from[j].x) * t, y: anim.from[j].y + (c.y - anim.from[j].y) * t } : c);
+  }
+
+  // ---------- play ----------
+  let playTimer = null;
+  function stopPlay() { clearInterval(playTimer); playTimer = null; $('play').innerHTML = '&#9654; Play'; }
+  function startPlay() {
+    if (!canStep()) return;
+    const ms = [1400, 1000, 700, 400, 200][+$('speed').value - 1];
+    $('play').innerHTML = '&#10074;&#10074; Pause';
+    playTimer = setInterval(() => { if (!step()) stopPlay(); }, ms);
+    step();
+  }
+
+  // ---------- drawing ----------
+  const cv = $('plot'), ctx = cv.getContext('2d');
+  const sc = $('sse'), sctx = sc.getContext('2d');
+  let W = 0, H = 0, dpr = 1;
+  const PAD = 14;
+  const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+  const toPx = p => ({ x: PAD + p.x * (W - 2 * PAD), y: PAD + p.y * (H - 2 * PAD) });
+  const fromPx = (x, y) => ({ x: (x - PAD) / (W - 2 * PAD), y: (y - PAD) / (H - 2 * PAD) });
+
+  function resize() {
+    dpr = window.devicePixelRatio || 1;
+    const r = cv.getBoundingClientRect(); W = r.width; H = r.height;
+    cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+    const r2 = sc.getBoundingClientRect(); sc.width = Math.round(r2.width * dpr); sc.height = Math.round(r2.height * dpr);
+    render();
+  }
+
+  function shape(c, kind, x, y, r) {
+    c.beginPath();
+    if (kind === 'square') c.rect(x - r * .85, y - r * .85, r * 1.7, r * 1.7);
+    else if (kind === 'triangle') { c.moveTo(x, y - r * 1.1); c.lineTo(x + r, y + r * .75); c.lineTo(x - r, y + r * .75); c.closePath(); }
+    else if (kind === 'diamond') { c.moveTo(x, y - r * 1.15); c.lineTo(x + r * 1.05, y); c.lineTo(x, y + r * 1.15); c.lineTo(x - r * 1.05, y); c.closePath(); }
+    else c.arc(x, y, r, 0, 2 * Math.PI);
+  }
+
+  function draw() {
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, W, H);
+    const cents = shownCentroids();
+    const assigned = S.labels.some(l => l >= 0);
+
+    // decision regions (nearest-centroid shading)
+    if ($('voronoi').checked && cents.length && S.phase !== 'manual') {
+      const step = 4;
+      ctx.globalAlpha = .09;
+      for (let y = 0; y < H; y += step) for (let x = 0; x < W; x += step) {
+        const p = fromPx(x + step / 2, y + step / 2);
+        let best = 0, bd = Infinity; cents.forEach((c, j) => { const d = d2(p, c); if (d < bd) { bd = d; best = j; } });
+        ctx.fillStyle = COLORS[best]; ctx.fillRect(x, y, step, step);
+      }
+      ctx.globalAlpha = 1;
+    }
+
+    // grid
+    ctx.strokeStyle = css('--grid'); ctx.lineWidth = 1;
+    for (let i = 0; i <= 10; i++) { const a = toPx({ x: i / 10, y: 0 }), b = toPx({ x: i / 10, y: 1 }); ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+      const c = toPx({ x: 0, y: i / 10 }), d = toPx({ x: 1, y: i / 10 }); ctx.beginPath(); ctx.moveTo(c.x, c.y); ctx.lineTo(d.x, d.y); ctx.stroke(); }
+
+    // lines to centroids
+    if ($('lines').checked && assigned) {
+      ctx.lineWidth = 1; ctx.globalAlpha = .35;
+      points.forEach((p, i) => { const l = S.labels[i]; if (l < 0) return; const a = toPx(p), b = toPx(cents[l]);
+        ctx.strokeStyle = COLORS[l]; ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); });
+      ctx.globalAlpha = 1;
+    }
+
+    // points
+    const unl = css('--muted');
+    points.forEach((p, i) => {
+      const a = toPx(p), l = S.labels[i];
+      ctx.fillStyle = l >= 0 ? COLORS[l] : unl;
+      ctx.globalAlpha = l >= 0 ? .85 : .55;
+      ctx.beginPath(); ctx.arc(a.x, a.y, 4, 0, 2 * Math.PI); ctx.fill();
+    });
+    ctx.globalAlpha = 1;
+
+    // trails
+    if ($('trails').checked) {
+      S.trails.forEach((t, j) => {
+        if (t.length < 2) return;
+        ctx.strokeStyle = COLORS[j]; ctx.lineWidth = 2; ctx.setLineDash([5, 4]);
+        ctx.beginPath(); t.forEach((q, i) => { const a = toPx(q); i ? ctx.lineTo(a.x, a.y) : ctx.moveTo(a.x, a.y); }); ctx.stroke();
+        ctx.setLineDash([]);
+        t.slice(0, -1).forEach(q => { const a = toPx(q); ctx.fillStyle = COLORS[j]; ctx.globalAlpha = .5; ctx.beginPath(); ctx.arc(a.x, a.y, 3, 0, 2 * Math.PI); ctx.fill(); });
+        ctx.globalAlpha = 1;
+      });
+    }
+
+    // centroids
+    const plotBg = css('--plot'), ink = css('--ink');
+    const drawC = (c, j, faded) => {
+      const a = toPx(c);
+      ctx.globalAlpha = faded ? .6 : 1;
+      shape(ctx, SHAPES[j], a.x, a.y, 11); ctx.fillStyle = plotBg; ctx.fill();
+      ctx.lineWidth = 3; ctx.strokeStyle = ink; ctx.stroke();
+      shape(ctx, SHAPES[j], a.x, a.y, 8); ctx.fillStyle = COLORS[j]; ctx.fill();
+      ctx.globalAlpha = 1;
+    };
+    if (S.phase === 'manual') manualPending.forEach((c, j) => drawC(c, j, false));
+    else cents.forEach((c, j) => drawC(c, j, false));
+
+    // manual placement prompt
+    if (S.phase === 'manual') {
+      ctx.fillStyle = ink; ctx.font = '600 14px system-ui, sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText(`Click to place centroid ${manualPending.length + 1} of ${kIn.value}`, W / 2, 28);
+      ctx.textAlign = 'start';
+    }
+  }
+
+  function drawSSE() {
+    const w = sc.width / dpr, h = sc.height / dpr;
+    sctx.setTransform(dpr, 0, 0, dpr, 0, 0); sctx.clearRect(0, 0, w, h);
+    const muted = css('--muted'), accent = css('--accent'), line = css('--line');
+    sctx.font = '11px system-ui, sans-serif'; sctx.fillStyle = muted;
+    if (!sseLog.length) { sctx.fillText('Step forward to start plotting', 8, h / 2); return; }
+    const L = 34, R = 10, T = 10, B = 20;
+    const max = Math.max(...sseLog) * 1.08 || 1, n = Math.max(sseLog.length, 5);
+    const X = i => L + (n === 1 ? 0 : i * (w - L - R) / (n - 1)), Y = v => T + (1 - v / max) * (h - T - B);
+    sctx.strokeStyle = line; sctx.beginPath(); sctx.moveTo(L, T); sctx.lineTo(L, h - B); sctx.lineTo(w - R, h - B); sctx.stroke();
+    sctx.fillText(max.toFixed(2), 2, T + 8); sctx.fillText('0', L - 10, h - B);
+    sctx.textAlign = 'center';
+    sseLog.forEach((_, i) => sctx.fillText(i + 1, X(i), h - 6));
+    sctx.textAlign = 'start';
+    sctx.strokeStyle = accent; sctx.lineWidth = 2; sctx.beginPath();
+    sseLog.forEach((v, i) => i ? sctx.lineTo(X(i), Y(v)) : sctx.moveTo(X(i), Y(v))); sctx.stroke();
+    sctx.fillStyle = accent; sseLog.forEach((v, i) => { sctx.beginPath(); sctx.arc(X(i), Y(v), 3, 0, 2 * Math.PI); sctx.fill(); });
+  }
+
+  const PHASE_LABEL = { manual: 'Place centroids', init: 'Start', assign: 'Assignment step', update: 'Update step', done: 'Converged' };
+
+  function explainText() {
+    const k = S.centroids.length;
+    if (!points.length) return 'There are no data points. Pick a dataset or click on the plot to add some.';
+    switch (S.phase) {
+      case 'manual': return `Click on the plot to choose where the ${kIn.value} starting centroids go. The algorithm starts once all of them are placed.`;
+      case 'init': return `${k} starting centroid${k > 1 ? 's have' : ' has'} been chosen (${initSel.value === 'plusplus' ? 'with k-means++, which spreads them apart' : initSel.value === 'manual' ? 'by you' : 'as random data points'}). No point belongs to a cluster yet. Press <b>Next step</b> to assign points.`;
+      case 'assign': {
+        const first = S.iter === 1;
+        return `<b>Assignment step:</b> each point now takes the colour of its nearest centroid. ${first ? 'Every point was assigned for the first time.' : `<b>${S.changed}</b> point${S.changed === 1 ? '' : 's'} switched cluster.`} The shaded regions show which centroid is nearest everywhere. Next, the centroids will move.`;
+      }
+      case 'update': {
+        const empty = S.centroids.map((_, j) => !S.labels.includes(j)).filter(Boolean).length;
+        return `<b>Update step:</b> each centroid moved to the average position of its points (the dashed line shows the path). The biggest move was <b>${S.moved.toFixed(3)}</b>. ${empty ? `${empty} centroid${empty > 1 ? 's have' : ' has'} no points, so ${empty > 1 ? 'they stay' : 'it stays'} where ${empty > 1 ? 'they are' : 'it is'}. ` : ''}Next, points are reassigned to the moved centroids.`;
+      }
+      case 'done': return `<b>Converged after ${S.iter} iteration${S.iter === 1 ? '' : 's'}.</b> Reassigning changed no points, so the centroids would not move again. Final inertia: <b>${inertia(S).toFixed(3)}</b>. Try "New starting centroids" to see whether a different start ends somewhere else.`;
+    }
+  }
+
+  function render() {
+    if (!S) return;
+    draw(); drawSSE();
+    const ph = $('phase'); ph.textContent = PHASE_LABEL[S.phase]; ph.className = 'pill ' + (S.phase === 'manual' ? 'init' : S.phase);
+    $('iter').textContent = S.iter;
+    $('sseVal').textContent = S.labels.some(l => l >= 0) ? inertia(S).toFixed(3) : '–';
+    $('changed').textContent = S.changed == null ? '–' : S.changed;
+    $('explain').innerHTML = explainText();
+    $('back').disabled = !history.length;
+    $('step').disabled = $('run').disabled = !canStep();
+    $('play').disabled = !canStep() && !playTimer;
+    document.querySelectorAll('#algo li').forEach(li => li.classList.toggle('on',
+      li.dataset.s === (S.phase === 'manual' ? 'init' : S.phase)));
+    // legend with cluster sizes
+    const lg = $('legend');
+    if (S.phase === 'manual' || !S.centroids.length) { lg.innerHTML = ''; }
+    else lg.innerHTML = S.centroids.map((_, j) => {
+      const n = S.labels.filter(l => l === j).length;
+      return `<span><i class="sw" style="background:${COLORS[j]}"></i>Cluster ${j + 1}: ${S.labels.some(l => l >= 0) ? n + ' pts' : '–'}</span>`;
+    }).join('');
+    const m = initSel.value;
+    $('initHint').textContent = m === 'random' ? 'Picks k data points at random as the starting centroids.'
+      : m === 'plusplus' ? 'Picks the first centroid at random, then favours points far from the ones already picked.'
+      : 'After choosing, click on the plot k times.';
+  }
+
+  // ---------- events ----------
+  $('step').onclick = () => { stopPlay(); step(); };
+  $('back').onclick = back;
+  $('play').onclick = () => playTimer ? stopPlay() : startPlay();
+  $('run').onclick = () => { stopPlay(); let guard = 0; anim = null; while (canStep() && guard++ < 500) step(); anim = null; render(); };
+  $('reinit').onclick = newStart;
+  kIn.oninput = () => { $('kOut').textContent = kIn.value; newStart(); };
+  initSel.onchange = newStart;
+  dataSel.onchange = () => { points = makeData(dataSel.value); newStart(); };
+  $('regen').onclick = () => { points = makeData(dataSel.value); newStart(); };
+  $('clear').onclick = () => { points = []; newStart(); };
+  ['trails', 'lines', 'voronoi'].forEach(id => $(id).onchange = render);
+  $('speed').oninput = () => { if (playTimer) { stopPlay(); startPlay(); } };
+
+  cv.addEventListener('pointerdown', e => {
+    const r = cv.getBoundingClientRect();
+    const p = fromPx(e.clientX - r.left, e.clientY - r.top);
+    if (p.x < 0 || p.x > 1 || p.y < 0 || p.y > 1) return;
+    if (S.phase === 'manual' && !e.shiftKey) {
+      manualPending.push(p);
+      if (manualPending.length >= +kIn.value) { const c = manualPending; manualPending = []; reset(c); }
+      else render();
+      return;
+    }
+    // add a data point; restart from the same centroids so the run stays consistent
+    points.push(p);
+    const keep = (history.length ? history[0] : S).centroids;
+    if (S.phase === 'manual') render(); else reset(keep.map(c => ({ ...c })));
+  });
+
+  document.addEventListener('keydown', e => {
+    if (e.target.matches('input, select, textarea')) return;
+    if (e.key === 'ArrowRight') { e.preventDefault(); stopPlay(); step(); }
+    else if (e.key === 'ArrowLeft') { e.preventDefault(); back(); }
+    else if (e.key === ' ') { e.preventDefault(); playTimer ? stopPlay() : startPlay(); }
+    else if (e.key.toLowerCase() === 'r') newStart();
+  });
+
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', render);
+  new ResizeObserver(resize).observe(cv);
+
+  // expose for testing
+  window.__km = { get state() { return S; }, get points() { return points; }, step, back, newStart, get sseLog() { return sseLog; } };
+
+  points = makeData('blobs3');
+  newStart();
+  resize();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,241 @@
+<main>
+  <div class="hero">
+    <div class="eyebrow">Classic ML · Unsupervised learning</div>
+    <h1>k-means clustering</h1>
+    <p class="lede">Give k-means a cloud of unlabeled points and a number <em>k</em>. It drops k centroids, then repeats two tiny moves (assign, then update) until nothing changes. Step through it and watch the centroids walk into place.</p>
+  </div>
+
+  <section class="lesson" id="overview">
+    <span class="sec-num">01 · Overview</span>
+    <h2>Finding groups nobody labeled</h2>
+    <div class="grid-3">
+      <div class="card reveal"><h3>What it is</h3><p>An algorithm that splits data into <strong>k groups</strong> so that each point is close to the centre (the <em>centroid</em>) of its own group. You choose k; it finds the groups.</p></div>
+      <div class="card reveal"><h3>Why it matters</h3><p>Most real data has no labels. k-means is the simplest way to discover structure in it, and it is fast: each iteration is just distances and averages, so it scales to millions of points.</p></div>
+      <div class="card reveal"><h3>Where it's used</h3><p>Customer segmentation, compressing an image's colours, grouping documents, and building the coarse index inside vector search engines.</p></div>
+    </div>
+  </section>
+
+  <section class="lesson" id="intuition">
+    <span class="sec-num">02 · Intuition</span>
+    <h2>Pick spots, gather the crowd, move to the middle</h2>
+    <p>k-means is <span class="term" data-tip="Learning from data that has no labels or right answers attached.">unsupervised</span>: nobody tells it which point belongs where. It keeps k <span class="term" data-tip="The centre of a cluster: the average (mean) position of the points assigned to it. Written μ (mu).">centroids</span> and alternates two moves. <strong>Assign:</strong> every point joins its nearest centroid. <strong>Update:</strong> every centroid moves to the average of the points that joined it. When an assign step changes nobody's group, the algorithm has <span class="term" data-tip="Assignments stopped changing, so the centroids stop moving too. It is a stable state, but not always the best possible one.">converged</span>.</p>
+    <div class="callout analogy"><strong>Analogy: ice-cream vans on a beach.</strong> Put k vans down anywhere. Each sunbather walks to the nearest van (assign). Each van driver then parks in the middle of their own customers (update). Some sunbathers now find a different van closer, so they switch. Repeat until nobody switches. Where the vans end up depends on where they started, which is why a bad start can leave two vans fighting over one crowd.</div>
+    <p>How good a set of clusters is gets measured by <span class="term" data-tip="Sum of squared distances from every point to its own centroid. Lower = tighter clusters. Also called within-cluster sum of squares (WCSS). Written J.">inertia J</span>. Both moves can only lower J or leave it unchanged, which is why the process always stops.</p>
+  </section>
+
+  <section class="lesson" id="visual">
+    <span class="sec-num">03 · Visual explanation</span>
+    <h2>The k-means lab</h2>
+    <p>Choose k, then press <strong>Step</strong> to do one assign or one update at a time. Hover a point to see its distance to every centroid. At iteration 0 you can drag the starting centroids yourself.</p>
+    <div class="lab">
+      <div class="lab-left">
+      <div class="stage" id="stage">
+        <canvas id="kcv" class="kcv" aria-label="Scatter plot of data points coloured by cluster, with centroids"></canvas>
+        <div class="stage-hud" id="hud"></div>
+        <div class="stage-hint">hover a point · click to add one · drag centroids at iteration 0</div>
+      </div>
+    <div class="legend" id="legend">
+      <span><i class="swatch" style="background:var(--text-3)"></i>Unassigned point</span>
+      <span><i class="swatch" id="lg-clusters"></i>Cluster colours (point = member, numbered disc = centroid μ)</span>
+      <span><i class="swatch" style="background:var(--c-gradient)"></i>Update: centroid move / point that just switched</span>
+      <span><i class="swatch" style="background:var(--c-loss)"></i>Inertia J (loss)</span>
+    </div>
+    <div class="grid-2 lab-charts" style="margin-top:14px">
+      <div class="card">
+        <h3>Inertia J at each step</h3>
+        <div class="mini-chart"><canvas id="jcv" aria-label="Line chart of inertia per step"></canvas></div>
+        <p style="font-size:.85rem;margin:8px 0 0">● after an assign · ■ after an update. The line never goes up.</p>
+      </div>
+      <div class="card">
+        <h3>Choosing k: the elbow</h3>
+        <div class="mini-chart"><canvas id="ecv" aria-label="Elbow chart: best final inertia for k from 1 to 8"></canvas></div>
+        <p style="font-size:.85rem;margin:8px 0 0">Dots: best final J for each k (10 k-means++ starts). Ring: where <em>this</em> run ends. Look for the bend.</p>
+      </div>
+    </div>
+      </div>
+      <aside class="card controls" aria-label="Controls">
+        <div class="ctrl">
+          <label for="ds">Dataset</label>
+          <select id="ds">
+            <option value="blobs4">4 blobs</option>
+            <option value="uneven">1 big + 2 small blobs</option>
+            <option value="moons">Two moons (curved)</option>
+            <option value="uniform">No clusters (uniform)</option>
+          </select>
+        </div>
+        <div class="ctrl">
+          <label for="k">Number of clusters k <output data-for="k"></output></label>
+          <input type="range" id="k" min="1" max="8" step="1" value="4">
+        </div>
+        <div class="ctrl">
+          <label for="init">Starting centroids</label>
+          <select id="init">
+            <option value="random">Random data points</option>
+            <option value="pp">k-means++ (spread out)</option>
+            <option value="custom">Custom (drag them)</option>
+          </select>
+        </div>
+        <div class="ctrl">
+          <label for="seed">Random start # <output data-for="seed"></output></label>
+          <input type="range" id="seed" min="1" max="40" step="1" value="1">
+          <div class="help">Same data, different starting centroids.</div>
+        </div>
+        <div class="btn-row">
+          <button class="btn" id="back" type="button" aria-label="Step back">◀ Back</button>
+          <button class="btn primary" id="step" type="button">Step ▶</button>
+        </div>
+        <div class="btn-row">
+          <button class="btn" id="play" type="button" aria-pressed="false">▶ Play</button>
+          <button class="btn" id="end" type="button">⏭ To end</button>
+          <button class="btn" id="reset" type="button">↺ Reset</button>
+        </div>
+        <div class="ctrl">
+          <label class="check"><input type="checkbox" id="regions" checked> Shade nearest-centroid regions</label>
+          <label class="check"><input type="checkbox" id="trails" checked> Show centroid trails</label>
+        </div>
+        <dl class="readout">
+          <dt>Iteration</dt><dd id="ro-it">0</dd>
+          <dt>Last move</dt><dd id="ro-phase">Initialize</dd>
+          <dt>Inertia J</dt><dd id="ro-j">–</dd>
+          <dt>Points that switched</dt><dd id="ro-changed">–</dd>
+          <dt>Largest centroid move</dt><dd id="ro-moved">–</dd>
+          <dt>Status</dt><dd id="ro-status">running</dd>
+        </dl>
+      </aside>
+    </div>
+  </section>
+
+  <section class="lesson" id="steps">
+    <span class="sec-num">04 · Step by step</span>
+    <h2>One full run, one move at a time</h2>
+    <p>Four blobs, k = 4, and an unlucky random start. Use ◀ ▶ (or the arrow keys) to walk through every assign and update.</p>
+    <div class="lab">
+      <div class="stage" id="step-stage"><canvas id="scv" aria-label="Step-by-step k-means run"></canvas><div class="stage-hud" id="shud"></div></div>
+      <div class="card stepper" id="stepper" aria-label="Step controls">
+        <div class="stepper-bar">
+          <button class="btn" data-act="prev" type="button" aria-label="Previous step">◀</button>
+          <button class="btn primary" data-act="play" type="button" aria-pressed="false">▶ Play</button>
+          <button class="btn" data-act="next" type="button" aria-label="Next step">▶▏</button>
+          <button class="btn" data-act="reset" type="button">↺ Reset</button>
+        </div>
+        <div class="stepper-progress"></div>
+        <div><span class="stepper-count"></span></div>
+        <div class="stepper-title"></div>
+        <div class="stepper-text" aria-live="polite"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="lesson" id="math">
+    <span class="sec-num">05 · The math</span>
+    <h2>One objective, two alternating moves</h2>
+    <div class="grid-3">
+      <div class="card"><h3>Objective (inertia)</h3>
+        <div class="eq">$$J = \sum_{i=1}^{n} \lVert x_i - \mu_{c_i} \rVert^2$$</div>
+        <p style="font-size:.9rem">The pink curve in the lab. Small J means every point sits close to its own centroid.</p></div>
+      <div class="card"><h3>Assign step</h3>
+        <div class="eq">$$c_i \leftarrow \arg\min_{j} \lVert x_i - \mu_j \rVert^2$$</div>
+        <p style="font-size:.9rem">Each point picks its nearest centroid: the shaded regions. Centroids are fixed, so this can only lower J.</p></div>
+      <div class="card"><h3>Update step</h3>
+        <div class="eq">$$\mu_j \leftarrow \frac{1}{|S_j|} \sum_{i \in S_j} x_i$$</div>
+        <p style="font-size:.9rem">Each centroid moves to the mean of its points: the orange arrows. The mean is the spot with the smallest summed squared distance, so J drops again.</p></div>
+    </div>
+    <div class="grid-2" style="margin-top:var(--gap)">
+      <div class="card">
+        <h3>Symbols</h3>
+        <dl class="vars">
+          <dt>$x_i$</dt><dd>data point i, a 2-D position $(x_{i1}, x_{i2})$</dd>
+          <dt>$n$</dt><dd>number of points</dd>
+          <dt>$k$</dt><dd>number of clusters (you choose it)</dd>
+          <dt>$\mu_j$</dt><dd>centroid of cluster j (the numbered discs)</dd>
+          <dt>$c_i$</dt><dd>the cluster point i is assigned to (its colour)</dd>
+          <dt>$S_j$</dt><dd>set of points assigned to cluster j; $|S_j|$ is how many</dd>
+          <dt>$\lVert a-b\rVert^2$</dt><dd>squared Euclidean distance $(a_1-b_1)^2+(a_2-b_2)^2$</dd>
+        </dl>
+        <p style="font-size:.9rem;margin-top:12px"><strong>Why it must stop:</strong> neither move can raise J, and there are only finitely many ways to assign n points to k clusters, so the assignments eventually repeat and stop changing. It stops at a <em>local</em> minimum, which depends on the start.</p>
+      </div>
+      <div class="card">
+        <h3>Live from the lab</h3>
+        <p style="font-size:.9rem">Current state of the lab above (<span id="live-where">iteration 0</span>):</p>
+        <div class="eq" id="live-j"></div>
+        <p style="font-size:.9rem;margin-bottom:6px">Assign rule for point <span id="live-pt"></span>, squared distance to each centroid:</p>
+        <div id="live-dist"></div>
+        <p style="font-size:.85rem;margin-top:8px" id="live-note"></p>
+      </div>
+    </div>
+  </section>
+
+  <section class="lesson" id="example">
+    <span class="sec-num">06 · Try it yourself</span>
+    <h2>Segmenting a coffee shop's customers</h2>
+    <p>Each customer is described by two numbers: visits per month and average spend per visit. Edit any value and the segments recompute instantly (k-means++, best of 5 starts).</p>
+    <div class="grid-2">
+      <div class="card">
+        <h3>Customers</h3>
+        <div style="overflow-x:auto">
+          <table class="cust" id="cust-table"><thead><tr><th>Name</th><th>Visits / mo</th><th>Spend (€)</th><th>Segment</th></tr></thead><tbody></tbody></table>
+        </div>
+      </div>
+      <div class="card">
+        <h3>Segments</h3>
+        <div class="ctrl" style="margin-bottom:10px">
+          <label for="ck">Number of segments</label>
+          <select id="ck"><option value="1">1</option><option value="2">2</option><option value="3" selected>3</option><option value="4">4</option></select>
+        </div>
+        <div class="mini-chart" style="height:230px"><canvas id="ccv" aria-label="Scatter plot of customers by visits and spend"></canvas></div>
+        <ul class="seg-list" id="seg-list"></ul>
+      </div>
+    </div>
+    <div class="callout">k-means never names the groups. You read the centroids and decide what they mean, for example "occasional big spenders" or "daily commuters". Here both features have similar ranges; if one feature were in thousands (say, yearly spend), it would dominate the distance, so in practice you standardize features first.</div>
+  </section>
+
+  <section class="lesson" id="applications">
+    <span class="sec-num">07 · In the real world</span>
+    <h2>Where k-means shows up</h2>
+    <div class="grid-3 apps">
+      <div class="card reveal"><h3>Customer segmentation</h3><p>Retailers cluster customers on behaviour (frequency, basket size, categories) and use each centroid as a persona for targeted offers.</p></div>
+      <div class="card reveal"><h3>Image colour quantization</h3><p>Treat every pixel as a point in RGB space and run k-means with k = 16: the centroids become the palette, shrinking the image while keeping its look.</p></div>
+      <div class="card reveal"><h3>Vector search indexes</h3><p>Libraries such as FAISS run k-means on millions of embeddings to build an inverted-file (IVF) index; a query only searches the few clusters whose centroids are nearest.</p></div>
+      <div class="card reveal"><h3>Speech model pre-training</h3><p>HuBERT clusters audio frames with k-means and uses the cluster ids as pseudo-labels the network learns to predict.</p></div>
+      <div class="card reveal"><h3>Depot and store placement</h3><p>Cluster delivery addresses into k groups: each centroid is the spot with the smallest summed squared distance to its customers, a quick first guess for where to put k depots.</p></div>
+      <div class="card reveal"><h3>Document grouping</h3><p>Clustering text embeddings groups news articles or support tickets by topic, so similar items can be triaged together.</p></div>
+    </div>
+  </section>
+
+  <section class="lesson" id="summary">
+    <span class="sec-num">08 · Summary</span>
+    <h2>Key takeaways</h2>
+    <ul class="takeaways">
+      <li>k-means splits unlabeled data into <strong>k</strong> clusters, each represented by its centroid (mean).</li>
+      <li>It alternates two moves: <strong>assign</strong> each point to its nearest centroid, then <strong>update</strong> each centroid to the mean of its points.</li>
+      <li>Both moves can only lower inertia $J$, so it always converges, usually in a handful of iterations.</li>
+      <li>It finds a <strong>local</strong> minimum: a bad start can trap it. Use k-means++ and several restarts, keep the lowest J.</li>
+      <li>You must choose k. The elbow in "final J vs k" is a common heuristic.</li>
+      <li>Clusters are always convex regions around centroids, so curved shapes like the two moons get cut by straight lines.</li>
+    </ul>
+    <svg class="recap" viewBox="0 0 560 170" role="img" aria-label="Loop: initialize, assign, update, repeat until no point switches">
+      <defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" style="fill:var(--text-3)"/></marker>
+            <marker id="ahg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" style="fill:var(--c-gradient)"/></marker></defs>
+      <rect class="box" x="10" y="55" width="110" height="56" rx="12"/><text class="lbl" x="65" y="80" text-anchor="middle">Initialize</text><text class="sub" x="65" y="98" text-anchor="middle">k centroids</text>
+      <rect class="box" x="170" y="55" width="110" height="56" rx="12"/><text class="lbl" x="225" y="80" text-anchor="middle">Assign</text><text class="sub" x="225" y="98" text-anchor="middle">nearest μ</text>
+      <rect class="box" x="330" y="55" width="110" height="56" rx="12"/><text class="lbl" x="385" y="80" text-anchor="middle">Update</text><text class="sub" x="385" y="98" text-anchor="middle">μ = mean</text>
+      <rect class="box" x="470" y="55" width="80" height="56" rx="12" style="stroke:var(--c-output)"/><text class="lbl" x="510" y="88" text-anchor="middle">Done</text>
+      <path class="arr" d="M120 83 H166" marker-end="url(#ah)"/>
+      <path class="arr-g" d="M280 75 H326" marker-end="url(#ahg)"/>
+      <path class="arr" d="M385 111 C385 150, 225 150, 225 115" marker-end="url(#ah)"/>
+      <text class="sub" x="305" y="160" text-anchor="middle">repeat</text>
+      <path class="arr" d="M225 55 C225 18, 510 18, 510 51" marker-end="url(#ah)"/>
+      <text class="sub" x="368" y="22" text-anchor="middle">no point switched → converged</text>
+    </svg>
+  </section>
+
+  <section class="lesson" id="quiz">
+    <span class="sec-num">09 · Knowledge check</span>
+    <h2>Check your understanding</h2>
+    <div class="quiz" id="quiz-box"></div>
+  </section>
+</main>
+
+<footer>
+  k-means clustering · ML Visual Lab. Dependencies: KaTeX 0.16.9 (all drawing is plain Canvas and SVG). Opens offline with reduced features.
+</footer>

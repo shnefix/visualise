@@ -1,0 +1,246 @@
+<main>
+  <div class="hero">
+    <div class="eyebrow">Transformers · Attention</div>
+    <h1>Self-Attention, Step by Step</h1>
+    <p class="lede">Follow the sentence <strong>"the cat sat on the mat"</strong> through every matrix: embeddings, queries, keys, values, the dot-product scores, the $\sqrt{d_k}$ scaling, the softmax, and the weighted blend that comes out the other side. Every number on this page is computed live.</p>
+  </div>
+
+  <!-- 1. Overview -->
+  <section class="lesson" id="overview">
+    <span class="sec-num">01 · Overview</span>
+    <h2>Every word looks at every other word</h2>
+    <div class="grid-3">
+      <div class="card reveal"><h3><i class="swatch" style="background:var(--c-input)"></i>What it is</h3><p>A layer that rewrites each token's vector as a <strong>weighted average of all the tokens' vectors</strong>. The weights are computed from the tokens themselves, so the mixing changes with every sentence.</p></div>
+      <div class="card reveal"><h3><i class="swatch" style="background:var(--c-hidden)"></i>Why it matters</h3><p>It lets "sat" pull in information from "cat" in one step, no matter how far apart they are, and it runs on all tokens in parallel as a few matrix multiplies. That is what made transformers fast to train.</p></div>
+      <div class="card reveal"><h3><i class="swatch" style="background:var(--c-output)"></i>Where it's used</h3><p>Inside every transformer layer: GPT-style chat models, BERT, machine translation, Whisper speech recognition, and Vision Transformers that treat image patches as tokens.</p></div>
+    </div>
+  </section>
+
+  <!-- 2. Intuition -->
+  <section class="lesson" id="intuition">
+    <span class="sec-num">02 · Intuition</span>
+    <h2>Ask a question, match labels, collect content</h2>
+    <p>Each token plays three roles at once. From its embedding it makes a <span class="term" data-tip="<b>Query q</b>: a vector saying what this token is looking for. q = x·W<sub>Q</sub>">query</span> (what am I looking for?), a <span class="term" data-tip="<b>Key k</b>: a vector advertising what this token offers, used only for matching. k = x·W<sub>K</sub>">key</span> (what do I offer?) and a <span class="term" data-tip="<b>Value v</b>: the content this token hands over if someone attends to it. v = x·W<sub>V</sub>">value</span> (what do I hand over?). A query is compared with every key using a <span class="term" data-tip="<b>Dot product</b>: q·k = Σ q<sub>c</sub>k<sub>c</sub>. Large when the two vectors point the same way.">dot product</span>. The scores are divided by <span class="term" data-tip="<b>d<sub>k</sub></b>: the length of the query and key vectors (3 in this lesson). Dividing by √d<sub>k</sub> keeps scores from growing with vector length.">√d<sub>k</sub></span> and turned into weights that sum to 1 by a <span class="term" data-tip="<b>Softmax</b>: a<sub>j</sub> = e<sup>s<sub>j</sub></sup> / Σ e<sup>s<sub>l</sub></sup>. Positive, sums to 1, exaggerates the largest score.">softmax</span>. The output is the weighted sum of the values.</p>
+    <div class="callout analogy"><strong>Analogy: a library search.</strong> The query is what you type into the search box. The keys are the subject tags on each book's catalogue card. The values are the books' actual contents. Instead of handing you just one book, this library hands you a blend of all of them, mixed in proportion to how well each tag matched your search.</div>
+    <p>Why separate keys from values? Because "how to find me" and "what I contain" are different jobs. A tag like <em>animate noun</em> is great for matching, but what "sat" needs to receive is the cat's content.</p>
+  </section>
+
+  <!-- 3. Visual -->
+  <section class="lesson" id="visual">
+    <span class="sec-num">03 · Visual explanation</span>
+    <h2>Pick a query, watch where it looks</h2>
+    <p>Click a word in the top row (or a row of the heatmap). The lines show how much of each word's value flows into that query's output. Then switch the scaling and the causal mask on and off and watch the weights move.</p>
+    <div class="lab">
+      <div class="stage" id="stage">
+        <svg id="stage-svg" role="img" aria-label="Attention lines from the selected query token to every key token, and the full attention heatmap"></svg>
+        <div class="stage-hud" id="hud"></div>
+        <div class="stage-hint">click a query word · hover any cell</div>
+      </div>
+      <aside class="card controls" aria-label="Controls">
+        <div class="ctrl">
+          <label for="q-token">Query token</label>
+          <select id="q-token"></select>
+          <div class="help">Whose row of attention to show.</div>
+        </div>
+        <div class="ctrl check">
+          <label for="scale"><input type="checkbox" id="scale" checked><span>Divide scores by √d<sub>k</sub></span></label>
+          <div class="help">Off = raw dot products go straight into softmax.</div>
+        </div>
+        <div class="ctrl check">
+          <label for="causal"><input type="checkbox" id="causal"><span>Causal mask (GPT-style)</span></label>
+          <div class="help">A token may only look at itself and earlier tokens.</div>
+        </div>
+        <div class="ctrl">
+          <label for="view">Heatmap shows</label>
+          <select id="view">
+            <option value="weights">Weights A (after softmax)</option>
+            <option value="raw">Raw scores QKᵀ</option>
+            <option value="scaled">Scaled scores (+ mask)</option>
+          </select>
+        </div>
+        <div class="btn-row">
+          <button class="btn primary" id="sweep" type="button" aria-pressed="false">▶ Sweep queries</button>
+        </div>
+        <dl class="readout" aria-live="polite">
+          <dt>query q</dt><dd id="ro-q"></dd>
+          <dt>strongest key</dt><dd id="ro-top"></dd>
+          <dt>row sum Σa</dt><dd id="ro-sum"></dd>
+          <dt>output z</dt><dd id="ro-z"></dd>
+        </dl>
+      </aside>
+    </div>
+    <div class="legend" id="legend">
+      <span><i class="swatch" style="background:var(--c-input)"></i>Query token</span>
+      <span><i class="swatch" style="background:var(--c-weight)"></i>Key / value tokens</span>
+      <span><i class="swatch" style="background:var(--c-hidden)"></i>Attention weight (line width, cell shade)</span>
+      <span><i class="swatch" style="background:var(--text-3)"></i>Masked (weight exactly 0)</span>
+    </div>
+    <p class="step-note">These weights are <strong>hand-designed, not trained</strong>, so the pattern is readable: nouns look for verbs, verbs look for animate nouns (their subject), and little function words look for nouns. A trained model learns its own <span class="term" data-tip="W<sub>Q</sub>, W<sub>K</sub>, W<sub>V</sub>: three learned 4×3 matrices. Training adjusts them so the attention pattern helps predict the next word.">W<sub>Q</sub>, W<sub>K</sub>, W<sub>V</sub></span>, and its patterns are messier. Notice that the two "the" rows are identical: with no positional information, identical words have identical embeddings, so they ask identical questions.</p>
+
+    <div class="card" style="margin-top:22px">
+      <h3><i class="swatch" style="background:var(--c-loss)"></i><span>Why divide by √d<sub>k</sub>?</span></h3>
+      <p>Here a query and 6 keys are filled with random numbers (mean 0, variance 1), like freshly initialised vectors. A dot product of length-$d_k$ vectors adds up $d_k$ random terms, so its spread grows like $\sqrt{d_k}$. Drag $d_k$ up and compare the two softmaxes. With the starting vectors, at $d_k=256$ the unscaled softmax puts 1.00 on a single key while the scaled one stays spread out (largest weight about 0.43).</p>
+      <div class="grid-2">
+        <div>
+          <div class="ctrl">
+            <label for="dk"><span>Vector length d<sub>k</sub></span> <output data-for="dk"></output></label>
+            <input type="range" id="dk" min="0" max="9" step="1" value="2">
+            <div class="help">1 to 512. Real models use 64 or 128 per head.</div>
+          </div>
+          <div class="btn-row"><button class="btn" id="reroll" type="button">↻ New random vectors</button></div>
+        </div>
+        <dl class="readout" aria-live="polite">
+          <dt>spread of q·k (std)</dt><dd id="ro-std"></dd>
+          <dt>largest weight, unscaled</dt><dd id="ro-maxu"></dd>
+          <dt>largest weight, scaled</dt><dd id="ro-maxs"></dd>
+          <dt>max softmax slope p(1−p), unscaled</dt><dd id="ro-gu"></dd>
+          <dt>max softmax slope p(1−p), scaled</dt><dd id="ro-gs"></dd>
+        </dl>
+      </div>
+      <div class="scale-wrap"><canvas id="scale-canvas" aria-label="Softmax weights over six random keys, without and with scaling"></canvas></div>
+      <p class="step-note">When the unscaled softmax is nearly one-hot, its slope $p(1-p)$ is close to 0 for every key, so almost no gradient flows back to the queries and keys and training stalls. Dividing by $\sqrt{d_k}$ brings the spread back to about 1 whatever the vector length.</p>
+    </div>
+  </section>
+
+  <!-- 4. Step by step -->
+  <section class="lesson" id="steps">
+    <span class="sec-num">04 · Step by step</span>
+    <h2>The whole computation, one matrix at a time</h2>
+    <p>The steps follow the query you picked above (it starts on "sat") and respect the scaling and mask switches. Use ← / → on the step card.</p>
+    <div class="lab">
+      <div class="stage flow" id="step-stage" aria-live="polite"></div>
+      <div class="card stepper" id="stepper" aria-label="Step controls">
+        <div class="stepper-bar">
+          <button class="btn" data-act="prev" type="button" aria-label="Previous step">◀</button>
+          <button class="btn primary" data-act="play" type="button" aria-pressed="false">▶ Play</button>
+          <button class="btn" data-act="next" type="button" aria-label="Next step">▶▏</button>
+          <button class="btn" data-act="reset" type="button">↺ Reset</button>
+        </div>
+        <div class="stepper-progress"></div>
+        <div><span class="stepper-count"></span></div>
+        <div class="stepper-title"></div>
+        <div class="stepper-text" aria-live="polite"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 5. Math -->
+  <section class="lesson" id="math">
+    <span class="sec-num">05 · The math</span>
+    <h2>Four lines of linear algebra</h2>
+    <div class="grid-2">
+      <div class="card">
+        <h3>The equations</h3>
+        <div class="eq">$$\begin{aligned} Q &= XW_Q,\quad K = XW_K \\ V &= XW_V \\ S &= \frac{QK^{\top}}{\sqrt{d_k}} \\ a_{ij} &= \frac{e^{s_{ij}}}{\sum_{l} e^{s_{il}}} \\ z_i &= \sum_j a_{ij}\, v_j \end{aligned}$$</div>
+        <p>Packed into one line, this is the formula from <em>Attention Is All You Need</em> (2017):</p>
+        <div class="eq">$$\mathrm{Attention}(Q,K,V)=\mathrm{softmax}\!\left(\frac{QK^{\top}}{\sqrt{d_k}}\right)V$$</div>
+        <p>A causal mask sets $s_{ij}=-\infty$ for $j>i$ before the softmax, and $e^{-\infty}=0$, so future tokens get weight exactly 0.</p>
+      </div>
+      <div class="card">
+        <h3>Symbols</h3>
+        <dl class="vars">
+          <dt>$n$</dt><dd>number of tokens (6 here)</dd>
+          <dt>$X$</dt><dd>$n\times d_{model}$ embeddings, one row per token ($d_{model}=4$)</dd>
+          <dt>$W_Q, W_K, W_V$</dt><dd>$d_{model}\times d_k$ learned projection matrices ($4\times 3$)</dd>
+          <dt>$q_i, k_j, v_j$</dt><dd>row $i$ of $Q$, row $j$ of $K$ and $V$</dd>
+          <dt>$d_k$</dt><dd>length of each query/key vector (3 here)</dd>
+          <dt>$s_{ij}$</dt><dd>how well query $i$ matches key $j$</dd>
+          <dt>$a_{ij}$</dt><dd>attention weight; each row sums to 1</dd>
+          <dt>$z_i$</dt><dd>output for token $i$: a blend of values</dd>
+        </dl>
+        <h3 style="margin-top:16px">Shapes</h3>
+        <p class="shape">X W<sub>Q</sub>: (6×4)(4×3) → 6×3<br>Q Kᵀ: (6×3)(3×6) → 6×6<br>A V: (6×6)(6×3) → 6×3</p>
+      </div>
+    </div>
+    <div class="card" style="margin-top:var(--gap)">
+      <h3>With the numbers from the visual</h3>
+      <p id="live-math-intro"></p>
+      <div class="eq" id="live-s"></div>
+      <div class="eq" id="live-a"></div>
+      <div class="eq" id="live-z"></div>
+    </div>
+  </section>
+
+  <!-- 6. Try it -->
+  <section class="lesson" id="example">
+    <span class="sec-num">06 · Try it yourself</span>
+    <h2>Type your own sentence</h2>
+    <p>The toy vocabulary knows about 50 common words (nouns, verbs, determiners, prepositions). Unknown words get a seeded random embedding and are marked in <span class="unk">orange</span>. Up to 8 words.</p>
+    <div class="grid-2">
+      <div class="card">
+        <div class="ctrl">
+          <label for="sentence">Sentence</label>
+          <input type="text" id="sentence" value="the dog chased the ball" maxlength="80" autocomplete="off" spellcheck="false">
+        </div>
+        <div class="example-chips" id="ex-chips">
+          <button class="btn" type="button" data-s="the dog chased the ball">the dog chased the ball</button>
+          <button class="btn" type="button" data-s="a girl read the book in the park">a girl read the book in the park</button>
+          <button class="btn" type="button" data-s="the bird saw the cat">the bird saw the cat</button>
+        </div>
+        <div class="ctrl">
+          <label for="try-q">Query word</label>
+          <select id="try-q"></select>
+        </div>
+        <div id="try-msg" class="step-note"></div>
+        <div class="bars" id="try-bars" style="margin-top:12px"></div>
+      </div>
+      <div class="card">
+        <h3>Attention weights for your sentence</h3>
+        <div id="try-heat" style="overflow-x:auto"></div>
+        <p class="step-note" id="try-summary"></p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 7. Applications -->
+  <section class="lesson" id="applications">
+    <span class="sec-num">07 · In the real world</span>
+    <h2>Where this exact computation runs</h2>
+    <div class="grid-3">
+      <div class="card reveal"><h3>GPT-style chatbots</h3><p>Decoder-only transformers run causal self-attention in every layer, with dozens of heads each, so each new token can read everything written before it but nothing after.</p></div>
+      <div class="card reveal"><h3>BERT and search ranking</h3><p>Encoder models use unmasked self-attention, so every word sees both its left and right context. They power query understanding and document ranking in search engines.</p></div>
+      <div class="card reveal"><h3>Machine translation</h3><p>The original 2017 Transformer was a translator. Self-attention builds context inside each language, and cross-attention (queries from the target, keys and values from the source) aligns the two.</p></div>
+      <div class="card reveal"><h3>Vision Transformers</h3><p>An image is cut into 16×16 patches, each patch becomes a token, and self-attention lets a patch of fur relate to a patch of ear on the other side of the image.</p></div>
+      <div class="card reveal"><h3>Speech recognition</h3><p>Whisper turns audio into a sequence of spectrogram frames and attends across them, so a sound can be interpreted using what comes seconds later.</p></div>
+      <div class="card reveal"><h3>Protein structure</h3><p>AlphaFold 2 attends between amino-acid residues (and residue pairs) to work out which parts of a chain end up near each other in 3D.</p></div>
+    </div>
+  </section>
+
+  <!-- 8. Summary -->
+  <section class="lesson" id="summary">
+    <span class="sec-num">08 · Summary</span>
+    <h2>Key takeaways</h2>
+    <ul class="takeaways">
+      <li>Q, K and V are three different linear views of the <strong>same</strong> embeddings: $Q=XW_Q$, $K=XW_K$, $V=XW_V$.</li>
+      <li>$QK^\top$ is an $n\times n$ table: row $i$, column $j$ says how well token $i$'s question matches token $j$'s label.</li>
+      <li>Dividing by $\sqrt{d_k}$ keeps the scores' spread near 1 so the softmax doesn't saturate and gradients keep flowing.</li>
+      <li>Softmax works row by row: each token's weights are positive and sum to 1.</li>
+      <li>The output $z_i=\sum_j a_{ij}v_j$ is a weighted average of values, so information moves between positions.</li>
+      <li>A causal mask puts $-\infty$ above the diagonal, giving those pairs weight exactly 0 (GPT-style models).</li>
+    </ul>
+    <svg class="recap" viewBox="0 0 900 150" role="img" aria-label="Recap: X is projected into Q, K and V; Q times K transpose over root d_k gives scores; softmax gives weights A; A times V gives output Z">
+      <g font-size="14" font-weight="600" text-anchor="middle">
+        <rect x="10" y="55" width="70" height="40" rx="10" style="fill:var(--surface-2);stroke:var(--border-strong)"/><text x="45" y="80" style="fill:var(--text)">X</text>
+        <rect x="140" y="8" width="80" height="36" rx="10" style="fill:none;stroke:var(--c-input);stroke-width:2"/><text x="180" y="31" style="fill:var(--c-input)">Q = XW_Q</text>
+        <rect x="140" y="57" width="80" height="36" rx="10" style="fill:none;stroke:var(--c-weight);stroke-width:2"/><text x="180" y="80" style="fill:var(--c-weight)">K = XW_K</text>
+        <rect x="140" y="106" width="80" height="36" rx="10" style="fill:none;stroke:var(--c-output);stroke-width:2"/><text x="180" y="129" style="fill:var(--c-output)">V = XW_V</text>
+        <path d="M80 75 L140 26 M80 75 L140 75 M80 75 L140 124" style="stroke:var(--text-3);fill:none"/>
+        <rect x="290" y="30" width="130" height="40" rx="10" style="fill:none;stroke:var(--text-2);stroke-width:2"/><text x="355" y="55" style="fill:var(--text)">QKᵀ / √d_k</text>
+        <path d="M220 26 L290 45 M220 75 L290 55" style="stroke:var(--text-3);fill:none"/>
+        <rect x="480" y="30" width="110" height="40" rx="10" style="fill:none;stroke:var(--c-hidden);stroke-width:2"/><text x="535" y="55" style="fill:var(--c-hidden)">softmax → A</text>
+        <path d="M420 50 L480 50" style="stroke:var(--text-3);fill:none"/>
+        <rect x="660" y="55" width="90" height="40" rx="10" style="fill:none;stroke:var(--text-2);stroke-width:2"/><text x="705" y="80" style="fill:var(--text)">A · V</text>
+        <path d="M590 50 L660 70 M220 124 L660 85" style="stroke:var(--text-3);fill:none"/>
+        <rect x="800" y="55" width="80" height="40" rx="10" style="fill:none;stroke:var(--c-output);stroke-width:2"/><text x="840" y="80" style="fill:var(--c-output)">Z</text>
+        <path d="M750 75 L800 75" style="stroke:var(--text-3);fill:none"/>
+      </g>
+    </svg>
+  </section>
+
+  <!-- 9. Quiz -->
+  <section class="lesson" id="quiz">
+    <span class="sec-num">09 · Knowledge check</span>
+    <h2>Check your understanding</h2>
+    <div class="quiz" id="quiz-box"></div>
+  </section>
+</main>

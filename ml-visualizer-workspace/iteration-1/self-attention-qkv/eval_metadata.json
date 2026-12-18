@@ -1,0 +1,15 @@
+{
+  "eval_name": "self-attention-qkv",
+  "prompt": "I'm a CS student and I keep getting lost in how self-attention actually works: the Q, K, V matrices, the scaling, the softmax, all of it. Can you make me something interactive that walks through it step by step on a real short sentence?",
+  "assertions": [
+    "The deliverable is a single standalone HTML file that loads in Chrome with no uncaught JavaScript errors",
+    "Exercising every control (select options, slider extremes, checkboxes, buttons, a click on each canvas) raises no JavaScript errors",
+    "The page has no horizontal overflow at a 390px phone width",
+    "Every external script and stylesheet (other than Google Fonts) is pinned to an exact version",
+    "Uses a real short English sentence as the running example, with each token shown",
+    "Computes Q, K and V from token embeddings via weight matrices and displays their values",
+    "Attention weights are softmax(QK^T / sqrt(d_k)): every row of the displayed weights sums to 1 and the sqrt(d_k) scaling appears in a formula",
+    "The learner can step through the computation in order (next/previous or play controls)",
+    "Has a working light/dark theme toggle"
+  ]
+}

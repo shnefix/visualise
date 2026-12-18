@@ -1,0 +1,49 @@
+{
+  "expectations": [
+    {
+      "text": "The deliverable is a single standalone HTML file that loads in Chrome with no uncaught JavaScript errors",
+      "passed": true,
+      "evidence": "Loads in headless Chrome via CDP; uncaught exceptions: none"
+    },
+    {
+      "text": "Exercising every control (select options, slider extremes, checkboxes, buttons, a click on each canvas) raises no JavaScript errors",
+      "passed": true,
+      "evidence": "Real-time interaction pass (0 interactions incl. every select option, slider extreme, checkbox, button, canvas click): errors none"
+    },
+    {
+      "text": "The page has no horizontal overflow at a 390px phone width",
+      "passed": true,
+      "evidence": "At a true 390px viewport scrollWidth=390, innerWidth=390"
+    },
+    {
+      "text": "Every external script and stylesheet (other than Google Fonts) is pinned to an exact version",
+      "passed": true,
+      "evidence": "External URLs: none; unpinned: none"
+    },
+    {
+      "text": "Plots ReLU, sigmoid and tanh, each together with its derivative",
+      "passed": true,
+      "evidence": "Three columns, each with the function on top and its derivative below"
+    },
+    {
+      "text": "The derivatives are correct: sigmoid' peaks at 0.25 at x=0, tanh' peaks at 1 at x=0, and ReLU' steps from 0 to 1 at x=0",
+      "passed": true,
+      "evidence": "d: relu x>0?1:0, sigmoid sig(1-sig), tanh 1-tanh\u00b2; same axes show the 0.25 vs 1 peaks"
+    },
+    {
+      "text": "Stays light as asked: no quiz/knowledge check, no applications section and no step-by-step walkthrough",
+      "passed": true,
+      "evidence": "Static page with three one-line notes; no quiz, applications section or walkthrough"
+    }
+  ],
+  "summary": {
+    "passed": 7,
+    "failed": 0,
+    "total": 7,
+    "pass_rate": 1.0
+  },
+  "timing": {
+    "executor_duration_seconds": 62.4,
+    "total_duration_seconds": 62.4
+  }
+}

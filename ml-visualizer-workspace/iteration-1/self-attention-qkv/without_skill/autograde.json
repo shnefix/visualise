@@ -1,0 +1,20 @@
+{
+  "html_files": [
+    "self-attention.html"
+  ],
+  "bytes": 30766,
+  "external": [],
+  "unpinned": [],
+  "load_errors": [],
+  "monkey_errors": [],
+  "monkey_interactions": 10,
+  "phone": {
+    "vw": 390,
+    "sw": 390
+  },
+  "theme": {
+    "toggle": false
+  },
+  "sections": 0,
+  "has_quiz": false
+}

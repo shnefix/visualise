@@ -1,0 +1,435 @@
+{
+  "metadata": {
+    "skill_name": "ml-visualizer",
+    "skill_path": "<path/to/skill>",
+    "executor_model": "<model-name>",
+    "analyzer_model": "<model-name>",
+    "timestamp": "2026-12-07T15:30:43Z",
+    "evals_run": [
+      "activation-functions-quick",
+      "kmeans-clustering",
+      "self-attention-qkv"
+    ],
+    "runs_per_configuration": 1
+  },
+  "runs": [
+    {
+      "eval_id": "activation-functions-quick",
+      "eval_name": "activation-functions-quick",
+      "configuration": "with_skill",
+      "run_number": 1,
+      "result": {
+        "pass_rate": 0.86,
+        "passed": 6,
+        "failed": 1,
+        "total": 7,
+        "time_seconds": 181.2,
+        "tokens": 113306,
+        "tool_calls": 0,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "The deliverable is a single standalone HTML file that loads in Chrome with no uncaught JavaScript errors",
+          "passed": true,
+          "evidence": "Loads in headless Chrome via CDP; uncaught exceptions: none"
+        },
+        {
+          "text": "Exercising every control (select options, slider extremes, checkboxes, buttons, a click on each canvas) raises no JavaScript errors",
+          "passed": true,
+          "evidence": "Real-time interaction pass (7 interactions incl. every select option, slider extreme, checkbox, button, canvas click): errors none"
+        },
+        {
+          "text": "The page has no horizontal overflow at a 390px phone width",
+          "passed": true,
+          "evidence": "At a true 390px viewport scrollWidth=390, innerWidth=390"
+        },
+        {
+          "text": "Every external script and stylesheet (other than Google Fonts) is pinned to an exact version",
+          "passed": true,
+          "evidence": "External URLs: ['https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js', 'https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css', 'https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js', 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js', 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/']; unpinned: none"
+        },
+        {
+          "text": "Plots ReLU, sigmoid and tanh, each together with its derivative",
+          "passed": true,
+          "evidence": "Three side-by-side plots, each with its function (solid) and derivative (dashed)"
+        },
+        {
+          "text": "The derivatives are correct: sigmoid' peaks at 0.25 at x=0, tanh' peaks at 1 at x=0, and ReLU' steps from 0 to 1 at x=0",
+          "passed": true,
+          "evidence": "d: relu x>0?1:0, sigmoid s(1-s), tanh 1-t\u00b2; the live readout shows sigmoid'(0)=0.2500"
+        },
+        {
+          "text": "Stays light as asked: no quiz/knowledge check, no applications section and no step-by-step walkthrough",
+          "passed": false,
+          "evidence": "The page includes a 2-question quiz ('Check your understanding') and 4 sections, although the user asked for 'nothing fancy'"
+        }
+      ],
+      "notes": []
+    },
+    {
+      "eval_id": "kmeans-clustering",
+      "eval_name": "kmeans-clustering",
+      "configuration": "with_skill",
+      "run_number": 1,
+      "result": {
+        "pass_rate": 1.0,
+        "passed": 9,
+        "failed": 0,
+        "total": 9,
+        "time_seconds": 701.6,
+        "tokens": 171505,
+        "tool_calls": 0,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "The deliverable is a single standalone HTML file that loads in Chrome with no uncaught JavaScript errors",
+          "passed": true,
+          "evidence": "Loads in headless Chrome via CDP; uncaught exceptions: none"
+        },
+        {
+          "text": "Exercising every control (select options, slider extremes, checkboxes, buttons, a click on each canvas) raises no JavaScript errors",
+          "passed": true,
+          "evidence": "Real-time interaction pass (114 interactions incl. every select option, slider extreme, checkbox, button, canvas click): errors none"
+        },
+        {
+          "text": "The page has no horizontal overflow at a 390px phone width",
+          "passed": true,
+          "evidence": "At a true 390px viewport scrollWidth=390, innerWidth=390"
+        },
+        {
+          "text": "Every external script and stylesheet (other than Google Fonts) is pinned to an exact version",
+          "passed": true,
+          "evidence": "External URLs: ['https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js', 'https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css', 'https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js', 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js', 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/']; unpinned: none"
+        },
+        {
+          "text": "A control for k changes the number of clusters/centroids",
+          "passed": true,
+          "evidence": "k slider 1-8; changing it re-seeds that many centroids"
+        },
+        {
+          "text": "A step control advances the algorithm one iteration (or one assign/update phase) at a time",
+          "passed": true,
+          "evidence": "Step button advances one phase and labels it ('Step: assign' / 'Step: update'); Back, Play, To end also present"
+        },
+        {
+          "text": "After an update step, each centroid sits at the mean of the points assigned to it",
+          "passed": true,
+          "evidence": "update(): each centroid = (\u03a3x/n, \u03a3y/n) over points with A[i]===j; an empty cluster keeps its centroid"
+        },
+        {
+          "text": "The page shows when k-means has converged (assignments stop changing)",
+          "passed": true,
+          "evidence": "Readout shows points switched and a converged state once assignments stop changing"
+        },
+        {
+          "text": "Has a working light/dark theme toggle",
+          "passed": true,
+          "evidence": "Toggle found; clicking it changed the body background rgb(7, 11, 22) -> rgb(244, 246, 251)"
+        }
+      ],
+      "notes": []
+    },
+    {
+      "eval_id": "self-attention-qkv",
+      "eval_name": "self-attention-qkv",
+      "configuration": "with_skill",
+      "run_number": 1,
+      "result": {
+        "pass_rate": 1.0,
+        "passed": 9,
+        "failed": 0,
+        "total": 9,
+        "time_seconds": 542.5,
+        "tokens": 170951,
+        "tool_calls": 0,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "The deliverable is a single standalone HTML file that loads in Chrome with no uncaught JavaScript errors",
+          "passed": true,
+          "evidence": "Loads in headless Chrome via CDP; uncaught exceptions: none"
+        },
+        {
+          "text": "Exercising every control (select options, slider extremes, checkboxes, buttons, a click on each canvas) raises no JavaScript errors",
+          "passed": true,
+          "evidence": "Real-time interaction pass (42 interactions incl. every select option, slider extreme, checkbox, button, canvas click): errors none"
+        },
+        {
+          "text": "The page has no horizontal overflow at a 390px phone width",
+          "passed": true,
+          "evidence": "At a true 390px viewport scrollWidth=390, innerWidth=390"
+        },
+        {
+          "text": "Every external script and stylesheet (other than Google Fonts) is pinned to an exact version",
+          "passed": true,
+          "evidence": "External URLs: ['https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js', 'https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css', 'https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js', 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js', 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/']; unpinned: none"
+        },
+        {
+          "text": "Uses a real short English sentence as the running example, with each token shown",
+          "passed": true,
+          "evidence": "Running example is 'the cat sat on the mat', tokens shown as chips; users can type their own sentence"
+        },
+        {
+          "text": "Computes Q, K and V from token embeddings via weight matrices and displays their values",
+          "passed": true,
+          "evidence": "Q = XW_Q, K, V computed live from embeddings with hand-designed W matrices; walkthrough steps display each matrix"
+        },
+        {
+          "text": "Attention weights are softmax(QK^T / sqrt(d_k)): every row of the displayed weights sums to 1 and the sqrt(d_k) scaling appears in a formula",
+          "passed": true,
+          "evidence": "Stepped through the walkthrough and read the softmax table: row sums 1.02, 1.01, 1.01, 1.02, 1.02, 1.01 (2-decimal display rounding); formula softmax(QK^T/sqrt(d_k))V rendered with KaTeX, with a sqrt(d_k) scaling switch"
+        },
+        {
+          "text": "The learner can step through the computation in order (next/previous or play controls)",
+          "passed": true,
+          "evidence": "9-step Stepper with prev/play/next/reset, following the selected query word"
+        },
+        {
+          "text": "Has a working light/dark theme toggle",
+          "passed": true,
+          "evidence": "Toggle found; clicking it changed the body background rgb(7, 11, 22) -> rgb(244, 246, 251)"
+        }
+      ],
+      "notes": []
+    },
+    {
+      "eval_id": "activation-functions-quick",
+      "eval_name": "activation-functions-quick",
+      "configuration": "without_skill",
+      "run_number": 1,
+      "result": {
+        "pass_rate": 1.0,
+        "passed": 7,
+        "failed": 0,
+        "total": 7,
+        "time_seconds": 62.4,
+        "tokens": 63219,
+        "tool_calls": 0,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "The deliverable is a single standalone HTML file that loads in Chrome with no uncaught JavaScript errors",
+          "passed": true,
+          "evidence": "Loads in headless Chrome via CDP; uncaught exceptions: none"
+        },
+        {
+          "text": "Exercising every control (select options, slider extremes, checkboxes, buttons, a click on each canvas) raises no JavaScript errors",
+          "passed": true,
+          "evidence": "Real-time interaction pass (0 interactions incl. every select option, slider extreme, checkbox, button, canvas click): errors none"
+        },
+        {
+          "text": "The page has no horizontal overflow at a 390px phone width",
+          "passed": true,
+          "evidence": "At a true 390px viewport scrollWidth=390, innerWidth=390"
+        },
+        {
+          "text": "Every external script and stylesheet (other than Google Fonts) is pinned to an exact version",
+          "passed": true,
+          "evidence": "External URLs: none; unpinned: none"
+        },
+        {
+          "text": "Plots ReLU, sigmoid and tanh, each together with its derivative",
+          "passed": true,
+          "evidence": "Three columns, each with the function on top and its derivative below"
+        },
+        {
+          "text": "The derivatives are correct: sigmoid' peaks at 0.25 at x=0, tanh' peaks at 1 at x=0, and ReLU' steps from 0 to 1 at x=0",
+          "passed": true,
+          "evidence": "d: relu x>0?1:0, sigmoid sig(1-sig), tanh 1-tanh\u00b2; same axes show the 0.25 vs 1 peaks"
+        },
+        {
+          "text": "Stays light as asked: no quiz/knowledge check, no applications section and no step-by-step walkthrough",
+          "passed": true,
+          "evidence": "Static page with three one-line notes; no quiz, applications section or walkthrough"
+        }
+      ],
+      "notes": []
+    },
+    {
+      "eval_id": "kmeans-clustering",
+      "eval_name": "kmeans-clustering",
+      "configuration": "without_skill",
+      "run_number": 1,
+      "result": {
+        "pass_rate": 0.89,
+        "passed": 8,
+        "failed": 1,
+        "total": 9,
+        "time_seconds": 170.2,
+        "tokens": 77688,
+        "tool_calls": 0,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "The deliverable is a single standalone HTML file that loads in Chrome with no uncaught JavaScript errors",
+          "passed": true,
+          "evidence": "Loads in headless Chrome via CDP; uncaught exceptions: none"
+        },
+        {
+          "text": "Exercising every control (select options, slider extremes, checkboxes, buttons, a click on each canvas) raises no JavaScript errors",
+          "passed": true,
+          "evidence": "Real-time interaction pass (22 interactions incl. every select option, slider extreme, checkbox, button, canvas click): errors none"
+        },
+        {
+          "text": "The page has no horizontal overflow at a 390px phone width",
+          "passed": true,
+          "evidence": "At a true 390px viewport scrollWidth=390, innerWidth=390"
+        },
+        {
+          "text": "Every external script and stylesheet (other than Google Fonts) is pinned to an exact version",
+          "passed": true,
+          "evidence": "External URLs: none; unpinned: none"
+        },
+        {
+          "text": "A control for k changes the number of clusters/centroids",
+          "passed": true,
+          "evidence": "k slider 1-8; a change restarts with new initial centroids"
+        },
+        {
+          "text": "A step control advances the algorithm one iteration (or one assign/update phase) at a time",
+          "passed": true,
+          "evidence": "Next/Back step one half-iteration (assign or update), plus Play and Run to convergence"
+        },
+        {
+          "text": "After an update step, each centroid sits at the mean of the points assigned to it",
+          "passed": true,
+          "evidence": "Update computes sx[j]/cnt[j], sy[j]/cnt[j]; an empty cluster stays put"
+        },
+        {
+          "text": "The page shows when k-means has converged (assignments stop changing)",
+          "passed": true,
+          "evidence": "'Converged after N iterations. Reassigning changed no points' message"
+        },
+        {
+          "text": "Has a working light/dark theme toggle",
+          "passed": false,
+          "evidence": "No theme toggle control found; the page only follows the OS prefers-color-scheme setting"
+        }
+      ],
+      "notes": []
+    },
+    {
+      "eval_id": "self-attention-qkv",
+      "eval_name": "self-attention-qkv",
+      "configuration": "without_skill",
+      "run_number": 1,
+      "result": {
+        "pass_rate": 0.89,
+        "passed": 8,
+        "failed": 1,
+        "total": 9,
+        "time_seconds": 238.5,
+        "tokens": 97128,
+        "tool_calls": 0,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "The deliverable is a single standalone HTML file that loads in Chrome with no uncaught JavaScript errors",
+          "passed": true,
+          "evidence": "Loads in headless Chrome via CDP; uncaught exceptions: none"
+        },
+        {
+          "text": "Exercising every control (select options, slider extremes, checkboxes, buttons, a click on each canvas) raises no JavaScript errors",
+          "passed": true,
+          "evidence": "Real-time interaction pass (10 interactions incl. every select option, slider extreme, checkbox, button, canvas click): errors none"
+        },
+        {
+          "text": "The page has no horizontal overflow at a 390px phone width",
+          "passed": true,
+          "evidence": "At a true 390px viewport scrollWidth=390, innerWidth=390"
+        },
+        {
+          "text": "Every external script and stylesheet (other than Google Fonts) is pinned to an exact version",
+          "passed": true,
+          "evidence": "External URLs: none; unpinned: none"
+        },
+        {
+          "text": "Uses a real short English sentence as the running example, with each token shown",
+          "passed": true,
+          "evidence": "Running example is 'the cat sat on the mat'; user can type a sentence of up to 8 words"
+        },
+        {
+          "text": "Computes Q, K and V from token embeddings via weight matrices and displays their values",
+          "passed": true,
+          "evidence": "Step 2 shows Q, K, V = XW; hovering a cell highlights the X row and W column and writes out the dot product"
+        },
+        {
+          "text": "Attention weights are softmax(QK^T / sqrt(d_k)): every row of the displayed weights sums to 1 and the sqrt(d_k) scaling appears in a formula",
+          "passed": true,
+          "evidence": "Stepped through and read the softmax table: row sums 1.01, 1.00, 1.00, 1.00, 1.01, 1.00; formula 'softmax( Q\u00b7K\u1d40 / \u221ad_k ) \u00b7 V' shown, plus a d_k scaling slider"
+        },
+        {
+          "text": "The learner can step through the computation in order (next/previous or play controls)",
+          "passed": true,
+          "evidence": "8 numbered steps with next/previous navigation"
+        },
+        {
+          "text": "Has a working light/dark theme toggle",
+          "passed": false,
+          "evidence": "No theme toggle control found; the page only follows the OS prefers-color-scheme setting"
+        }
+      ],
+      "notes": []
+    }
+  ],
+  "run_summary": {
+    "with_skill": {
+      "pass_rate": {
+        "mean": 0.9533,
+        "stddev": 0.0808,
+        "min": 0.86,
+        "max": 1.0
+      },
+      "time_seconds": {
+        "mean": 475.1,
+        "stddev": 266.6667,
+        "min": 181.2,
+        "max": 701.6
+      },
+      "tokens": {
+        "mean": 151920.6667,
+        "stddev": 33442.4295,
+        "min": 113306,
+        "max": 171505
+      }
+    },
+    "without_skill": {
+      "pass_rate": {
+        "mean": 0.9267,
+        "stddev": 0.0635,
+        "min": 0.89,
+        "max": 1.0
+      },
+      "time_seconds": {
+        "mean": 157.0333,
+        "stddev": 88.7853,
+        "min": 62.4,
+        "max": 238.5
+      },
+      "tokens": {
+        "mean": 79345.0,
+        "stddev": 17015.12,
+        "min": 63219,
+        "max": 97128
+      }
+    },
+    "delta": {
+      "pass_rate": "+0.03",
+      "time_seconds": "+318.1",
+      "tokens": "+72576"
+    }
+  },
+  "notes": [
+    "Most assertions don't discriminate: 20 of the 25 (load, interaction, phone, pinned CDN, core math) passed in both configurations. Both setups make correct, error-free pages, so this set mainly measures the spec's extra requirements.",
+    "The only with-skill wins are the light/dark toggle (3/3 vs 0/3). The baselines follow the OS theme only. The spec asks for a toggle, so this is a real but narrow gain.",
+    "One with-skill regression: for 'quick visual ... nothing fancy' it added a 2-question quiz and 4 sections. The skill's depth-matching guidance isn't strong enough against its own quiz/structure defaults.",
+    "Cost: with-skill runs took about 3x the time (475s vs 157s) and about 1.9x the tokens. Most of the extra goes into the verification loop (checker, screenshots, probe), which did catch real bugs, such as a mid-animation Step crash in k-means.",
+    "Not captured by the assertions: the spec's 9-part lesson structure, applications, summary and quiz. With-skill full lessons have all 9 sections and the baselines have 0-5. Judge in the Outputs tab whether that extra content is worth 3x the time."
+  ]
+}

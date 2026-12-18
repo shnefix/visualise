@@ -1,0 +1,59 @@
+{
+  "expectations": [
+    {
+      "text": "The deliverable is a single standalone HTML file that loads in Chrome with no uncaught JavaScript errors",
+      "passed": true,
+      "evidence": "Loads in headless Chrome via CDP; uncaught exceptions: none"
+    },
+    {
+      "text": "Exercising every control (select options, slider extremes, checkboxes, buttons, a click on each canvas) raises no JavaScript errors",
+      "passed": true,
+      "evidence": "Real-time interaction pass (10 interactions incl. every select option, slider extreme, checkbox, button, canvas click): errors none"
+    },
+    {
+      "text": "The page has no horizontal overflow at a 390px phone width",
+      "passed": true,
+      "evidence": "At a true 390px viewport scrollWidth=390, innerWidth=390"
+    },
+    {
+      "text": "Every external script and stylesheet (other than Google Fonts) is pinned to an exact version",
+      "passed": true,
+      "evidence": "External URLs: none; unpinned: none"
+    },
+    {
+      "text": "Uses a real short English sentence as the running example, with each token shown",
+      "passed": true,
+      "evidence": "Running example is 'the cat sat on the mat'; user can type a sentence of up to 8 words"
+    },
+    {
+      "text": "Computes Q, K and V from token embeddings via weight matrices and displays their values",
+      "passed": true,
+      "evidence": "Step 2 shows Q, K, V = XW; hovering a cell highlights the X row and W column and writes out the dot product"
+    },
+    {
+      "text": "Attention weights are softmax(QK^T / sqrt(d_k)): every row of the displayed weights sums to 1 and the sqrt(d_k) scaling appears in a formula",
+      "passed": true,
+      "evidence": "Stepped through and read the softmax table: row sums 1.01, 1.00, 1.00, 1.00, 1.01, 1.00; formula 'softmax( Q\u00b7K\u1d40 / \u221ad_k ) \u00b7 V' shown, plus a d_k scaling slider"
+    },
+    {
+      "text": "The learner can step through the computation in order (next/previous or play controls)",
+      "passed": true,
+      "evidence": "8 numbered steps with next/previous navigation"
+    },
+    {
+      "text": "Has a working light/dark theme toggle",
+      "passed": false,
+      "evidence": "No theme toggle control found; the page only follows the OS prefers-color-scheme setting"
+    }
+  ],
+  "summary": {
+    "passed": 8,
+    "failed": 1,
+    "total": 9,
+    "pass_rate": 0.89
+  },
+  "timing": {
+    "executor_duration_seconds": 238.5,
+    "total_duration_seconds": 238.5
+  }
+}

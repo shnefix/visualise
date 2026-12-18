@@ -1,0 +1,49 @@
+{
+  "expectations": [
+    {
+      "text": "The deliverable is a single standalone HTML file that loads in Chrome with no uncaught JavaScript errors",
+      "passed": true,
+      "evidence": "Loads in headless Chrome via CDP; uncaught exceptions: none"
+    },
+    {
+      "text": "Exercising every control (select options, slider extremes, checkboxes, buttons, a click on each canvas) raises no JavaScript errors",
+      "passed": true,
+      "evidence": "Real-time interaction pass (7 interactions incl. every select option, slider extreme, checkbox, button, canvas click): errors none"
+    },
+    {
+      "text": "The page has no horizontal overflow at a 390px phone width",
+      "passed": true,
+      "evidence": "At a true 390px viewport scrollWidth=390, innerWidth=390"
+    },
+    {
+      "text": "Every external script and stylesheet (other than Google Fonts) is pinned to an exact version",
+      "passed": true,
+      "evidence": "External URLs: ['https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js', 'https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css', 'https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js', 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js', 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/']; unpinned: none"
+    },
+    {
+      "text": "Plots ReLU, sigmoid and tanh, each together with its derivative",
+      "passed": true,
+      "evidence": "Three side-by-side plots, each with its function (solid) and derivative (dashed)"
+    },
+    {
+      "text": "The derivatives are correct: sigmoid' peaks at 0.25 at x=0, tanh' peaks at 1 at x=0, and ReLU' steps from 0 to 1 at x=0",
+      "passed": true,
+      "evidence": "d: relu x>0?1:0, sigmoid s(1-s), tanh 1-t\u00b2; the live readout shows sigmoid'(0)=0.2500"
+    },
+    {
+      "text": "Stays light as asked: no quiz/knowledge check, no applications section and no step-by-step walkthrough",
+      "passed": false,
+      "evidence": "The page includes a 2-question quiz ('Check your understanding') and 4 sections, although the user asked for 'nothing fancy'"
+    }
+  ],
+  "summary": {
+    "passed": 6,
+    "failed": 1,
+    "total": 7,
+    "pass_rate": 0.86
+  },
+  "timing": {
+    "executor_duration_seconds": 181.2,
+    "total_duration_seconds": 181.2
+  }
+}

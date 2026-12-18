@@ -1,0 +1,59 @@
+{
+  "expectations": [
+    {
+      "text": "The deliverable is a single standalone HTML file that loads in Chrome with no uncaught JavaScript errors",
+      "passed": true,
+      "evidence": "Loads in headless Chrome via CDP; uncaught exceptions: none"
+    },
+    {
+      "text": "Exercising every control (select options, slider extremes, checkboxes, buttons, a click on each canvas) raises no JavaScript errors",
+      "passed": true,
+      "evidence": "Real-time interaction pass (42 interactions incl. every select option, slider extreme, checkbox, button, canvas click): errors none"
+    },
+    {
+      "text": "The page has no horizontal overflow at a 390px phone width",
+      "passed": true,
+      "evidence": "At a true 390px viewport scrollWidth=390, innerWidth=390"
+    },
+    {
+      "text": "Every external script and stylesheet (other than Google Fonts) is pinned to an exact version",
+      "passed": true,
+      "evidence": "External URLs: ['https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js', 'https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css', 'https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js', 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js', 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/']; unpinned: none"
+    },
+    {
+      "text": "Uses a real short English sentence as the running example, with each token shown",
+      "passed": true,
+      "evidence": "Running example is 'the cat sat on the mat', tokens shown as chips; users can type their own sentence"
+    },
+    {
+      "text": "Computes Q, K and V from token embeddings via weight matrices and displays their values",
+      "passed": true,
+      "evidence": "Q = XW_Q, K, V computed live from embeddings with hand-designed W matrices; walkthrough steps display each matrix"
+    },
+    {
+      "text": "Attention weights are softmax(QK^T / sqrt(d_k)): every row of the displayed weights sums to 1 and the sqrt(d_k) scaling appears in a formula",
+      "passed": true,
+      "evidence": "Stepped through the walkthrough and read the softmax table: row sums 1.02, 1.01, 1.01, 1.02, 1.02, 1.01 (2-decimal display rounding); formula softmax(QK^T/sqrt(d_k))V rendered with KaTeX, with a sqrt(d_k) scaling switch"
+    },
+    {
+      "text": "The learner can step through the computation in order (next/previous or play controls)",
+      "passed": true,
+      "evidence": "9-step Stepper with prev/play/next/reset, following the selected query word"
+    },
+    {
+      "text": "Has a working light/dark theme toggle",
+      "passed": true,
+      "evidence": "Toggle found; clicking it changed the body background rgb(7, 11, 22) -> rgb(244, 246, 251)"
+    }
+  ],
+  "summary": {
+    "passed": 9,
+    "failed": 0,
+    "total": 9,
+    "pass_rate": 1.0
+  },
+  "timing": {
+    "executor_duration_seconds": 542.5,
+    "total_duration_seconds": 542.5
+  }
+}

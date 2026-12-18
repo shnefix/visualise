@@ -1,0 +1,29 @@
+{
+  "html_files": [
+    "self-attention.html"
+  ],
+  "bytes": 89559,
+  "external": [
+    "https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js",
+    "https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css",
+    "https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js",
+    "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+    "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+  ],
+  "unpinned": [],
+  "load_errors": [],
+  "monkey_errors": [],
+  "monkey_interactions": 42,
+  "phone": {
+    "vw": 390,
+    "sw": 390
+  },
+  "theme": {
+    "toggle": true,
+    "changes": true,
+    "before": "rgb(7, 11, 22)|rgba(0, 0, 0, 0)",
+    "after": "rgb(244, 246, 251)|rgba(0, 0, 0, 0)"
+  },
+  "sections": 9,
+  "has_quiz": true
+}

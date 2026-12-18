@@ -1,0 +1,59 @@
+{
+  "expectations": [
+    {
+      "text": "The deliverable is a single standalone HTML file that loads in Chrome with no uncaught JavaScript errors",
+      "passed": true,
+      "evidence": "Loads in headless Chrome via CDP; uncaught exceptions: none"
+    },
+    {
+      "text": "Exercising every control (select options, slider extremes, checkboxes, buttons, a click on each canvas) raises no JavaScript errors",
+      "passed": true,
+      "evidence": "Real-time interaction pass (22 interactions incl. every select option, slider extreme, checkbox, button, canvas click): errors none"
+    },
+    {
+      "text": "The page has no horizontal overflow at a 390px phone width",
+      "passed": true,
+      "evidence": "At a true 390px viewport scrollWidth=390, innerWidth=390"
+    },
+    {
+      "text": "Every external script and stylesheet (other than Google Fonts) is pinned to an exact version",
+      "passed": true,
+      "evidence": "External URLs: none; unpinned: none"
+    },
+    {
+      "text": "A control for k changes the number of clusters/centroids",
+      "passed": true,
+      "evidence": "k slider 1-8; a change restarts with new initial centroids"
+    },
+    {
+      "text": "A step control advances the algorithm one iteration (or one assign/update phase) at a time",
+      "passed": true,
+      "evidence": "Next/Back step one half-iteration (assign or update), plus Play and Run to convergence"
+    },
+    {
+      "text": "After an update step, each centroid sits at the mean of the points assigned to it",
+      "passed": true,
+      "evidence": "Update computes sx[j]/cnt[j], sy[j]/cnt[j]; an empty cluster stays put"
+    },
+    {
+      "text": "The page shows when k-means has converged (assignments stop changing)",
+      "passed": true,
+      "evidence": "'Converged after N iterations. Reassigning changed no points' message"
+    },
+    {
+      "text": "Has a working light/dark theme toggle",
+      "passed": false,
+      "evidence": "No theme toggle control found; the page only follows the OS prefers-color-scheme setting"
+    }
+  ],
+  "summary": {
+    "passed": 8,
+    "failed": 1,
+    "total": 9,
+    "pass_rate": 0.89
+  },
+  "timing": {
+    "executor_duration_seconds": 170.2,
+    "total_duration_seconds": 170.2
+  }
+}

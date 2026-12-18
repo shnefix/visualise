@@ -1,0 +1,12 @@
+# Third-party skills (not authored here; installed copies)
+.claude/skills/*
+!.claude/skills/ml-explainer
+
+# Local-only Claude settings
+.claude/settings.local.json
+
+# OS / editor noise
+.DS_Store
+*.swp
+__pycache__/
+node_modules/

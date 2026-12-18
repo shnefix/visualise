@@ -1,0 +1,31 @@
+/* k-means lesson extras */
+.stage canvas.kcv { cursor: crosshair; }
+.stage canvas.kcv.grab { cursor: grab; }
+.stage canvas.kcv.grabbing { cursor: grabbing; }
+.ctrl .check { display: flex; gap: 8px; align-items: center; font-size: .85rem; font-weight: 500; color: var(--text-2); margin: 0; justify-content: flex-start; }
+.ctrl .check input { accent-color: var(--c-accent); width: 16px; height: 16px; }
+.btn-row .btn { flex: 1 1 auto; justify-content: center; }
+.status-ok { color: var(--c-output) !important; }
+.mini-chart { position: relative; width: 100%; height: 190px; }
+.mini-chart canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.cust { width: 100%; border-collapse: collapse; font-size: .88rem; }
+.cust th { text-align: left; font-weight: 600; color: var(--text-3); font-size: .78rem; padding: 4px 6px; }
+.cust td { padding: 3px 6px; border-top: 1px solid var(--border); }
+.cust input[type="number"] { padding: 5px 8px; font-family: var(--mono); font-size: .85rem; max-width: 92px; }
+.seg { display: inline-flex; align-items: center; gap: 6px; font-family: var(--mono); font-size: .82rem; white-space: nowrap; }
+.seg-list { list-style: none; padding: 0; margin: 10px 0 0; display: grid; gap: 6px; font-size: .88rem; color: var(--text-2); }
+.seg-list li { display: flex; gap: 8px; align-items: baseline; }
+.recap { width: 100%; max-width: 560px; height: auto; display: block; margin: 18px auto 0; }
+.recap .box { fill: var(--surface-solid); stroke: var(--border-strong); stroke-width: 1.5; }
+.recap .lbl { fill: var(--text); font: 600 14px var(--font); }
+.recap .sub { fill: var(--text-2); font: 500 12px var(--font); }
+.recap .arr { stroke: var(--text-3); stroke-width: 1.8; fill: none; }
+.recap .arr-g { stroke: var(--c-gradient); stroke-width: 1.8; fill: none; }
+.dist-tbl td.min { background: color-mix(in srgb, var(--c-output) 22%, transparent); font-weight: 600; }
+.apps { grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); }
+@media (max-width: 900px) {
+  .lab-left { display: contents; }
+  #visual .controls { order: 1; }
+  #visual .legend { order: 2; margin-top: 0; }
+  #visual .lab-charts { order: 3; margin-top: 0 !important; }
+}

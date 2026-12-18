@@ -1,0 +1,37 @@
+/* ----- Self-attention lesson ----- */
+#stage { touch-action: pan-y; }
+@media (max-width: 600px) { #stage { aspect-ratio: auto; height: 560px; } .eq { font-size: .92rem; } }
+#stage svg text { font-family: var(--font); }
+.chip-q { cursor: pointer; }
+.ctrl.check label { justify-content: flex-start; gap: 8px; font-weight: 600; align-items: center; cursor: pointer; }
+.ctrl.check input { width: 18px; height: 18px; accent-color: var(--c-accent); margin: 0; }
+.readout dd { overflow-wrap: anywhere; }
+/* Step stage holds DOM matrices, so it grows with its content instead of keeping 16:10. */
+.stage.flow { aspect-ratio: auto; min-height: 420px; overflow: auto; padding: 18px; touch-action: auto; }
+@media (max-width: 600px) { .stage.flow { aspect-ratio: auto; min-height: 300px; padding: 12px; } }
+.eqrow { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; margin-bottom: 14px; }
+.eqrow .op { font: 600 1.2rem var(--mono); color: var(--text-3); }
+.m { margin: 0; }
+.m figcaption { font: 600 .78rem var(--mono); color: var(--text-2); margin-bottom: 4px; }
+.m figcaption small { color: var(--text-3); font-weight: 400; }
+.m .mat td, .m .mat th { padding: 4px 7px; min-width: 40px; font-size: .8rem; }
+.m .mat th { font: 600 .72rem var(--mono); color: var(--text-3); padding: 2px 6px; border: 0; text-align: center; }
+.m .mat th.rl { text-align: right; color: var(--text-2); }
+.m .mat tr.hi td { box-shadow: inset 0 2px 0 var(--c-input), inset 0 -2px 0 var(--c-input); }
+.m .mat td.hc { outline: 2px solid var(--c-gradient); outline-offset: -2px; }
+.m .mat td.masked { color: var(--text-3); background: repeating-linear-gradient(45deg, transparent 0 4px, var(--surface-2) 4px 8px); }
+.step-note { font-size: .9rem; color: var(--text-2); margin: 6px 0 0; max-width: 70ch; }
+.arith { font-family: var(--mono); font-size: .85rem; color: var(--text); background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 8px 10px; overflow-x: auto; white-space: nowrap; }
+.bars { display: grid; gap: 6px; font-family: var(--mono); font-size: .8rem; }
+.bars .b { display: grid; grid-template-columns: 56px 1fr 52px; gap: 8px; align-items: center; }
+.bars .b span:first-child { text-align: right; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; }
+.bars .track { height: 14px; border-radius: 4px; background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--border); overflow: hidden; }
+.bars .fill { height: 100%; background: var(--c-hidden); border-radius: 4px; transition: width .4s var(--ease); }
+.bars .b.top span:first-child { color: var(--text); font-weight: 600; }
+.scale-wrap { position: relative; height: 250px; margin-top: 8px; }
+.scale-wrap canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.example-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 14px; }
+.unk { color: var(--c-gradient); font-weight: 600; }
+.shape { font-family: var(--mono); font-size: .88rem; color: var(--text-2); }
+.recap { width: 100%; height: auto; display: block; margin-top: 18px; }
+.recap text { font-family: var(--font); }
