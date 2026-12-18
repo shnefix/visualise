@@ -830,7 +830,13 @@ const bandPath = svgEl('path', { fill: COL.noise, 'fill-opacity': 0.2, stroke: '
 const sdBand = svgEl('path', { fill: COL.var, 'fill-opacity': 0.30, stroke: 'none' }, gClip);
 const biasArea = svgEl('path', { fill: COL.bias, 'fill-opacity': 0.42, stroke: 'none' }, gClip);
 const gFan = svgEl('g', {}, gClip);
-const FANMAX = 500, fanPaths = Array.from({ length: FANMAX }, () => svgEl('path', { fill: 'none', 'stroke-width': 3.4, 'stroke-linejoin': 'round' }, gFan));
+// the fan is drawn into one canvas (inside the SVG, so the camera still moves it): 200 translucent SVG paths
+// made the browser repaint for ~1 s whenever anything else on the stage changed, which stalled the timeline and the narration
+const FANMAX = 500, FANBOX = { x: 130, y: 72, w: 1240, h: 676 }, FANRES = 2.5;
+const fanFO = svgEl('foreignObject', { x: FANBOX.x, y: FANBOX.y, width: FANBOX.w, height: FANBOX.h }, gFan);
+const fanCanvas = document.createElement('canvas'); fanCanvas.width = FANBOX.w * FANRES; fanCanvas.height = FANBOX.h * FANRES;
+fanCanvas.style.cssText = `width:${FANBOX.w}px;height:${FANBOX.h}px;display:block`; fanFO.appendChild(fanCanvas);
+const fanCtx = fanCanvas.getContext('2d');
 const truthPath = svgEl('path', { fill: 'none', stroke: COL.truth, 'stroke-width': 6, 'stroke-linecap': 'round' }, gClip);
 const meanPath = svgEl('path', { fill: 'none', stroke: '#fff', 'stroke-width': 3.4, 'stroke-dasharray': '12 9' }, gClip);
 const FINE = Array.from({ length: 321 }, (_, i) => -1 + i * 2 / 320);
@@ -1092,7 +1098,7 @@ $('track').addEventListener('pointermove', e => { if (scrubbing) seek(timeFromX(
 $('track').addEventListener('pointerup', () => scrubbing = false);
 $('track').addEventListener('keydown', e => { if (e.key === 'Home') seek(0); else if (e.key === 'End') seek(TOTAL); });
 
-function seek(nt) { t = clamp(nt, 0, TOTAL - 0.01); holdVoice = false; }
+function seek(nt) { t = clamp(nt, 0, TOTAL - 0.01); holdVoice = false; if (typeof audio !== 'undefined') { audio.pause(); audioBeat = -1; } }   // the voice restarts from the new spot
 function setPlaying(p) {
   playing = p; if (p) { holdVoice = false; const vs = $('voicestart'); if (vs) vs.classList.remove('show'); }
   $('playicon').innerHTML = p ? '<path d="M3 2h4v12H3zM9 2h4v12H9z"/>' : '<path d="M4 2l10 6-10 6z"/>';
@@ -1137,13 +1143,18 @@ if (VOICE && voiceOn && !REDUCED) {
   probe.play().then(() => { probe.pause(); voiceTried = true; }).catch(e => {
     if (e.name !== 'NotAllowedError') return; voiceTried = true; seek(0); setPlaying(false); $('voicestart').classList.add('show'); });
 }
+// the narration's position on the timeline, when a clip of beat i is audibly playing (else null)
+function voiceClock(i) {
+  if (!voiceOn || voiceStarting || audioBeat !== i || !(audio.currentTime > 0) || (audio.paused && !audio.ended)) return null;
+  return starts[i] + audio.currentTime;
+}
 function voiceTick(S) {
   const clip = VOICE && VOICE.clips[S.beat];
   if (!voiceOn || !clip) { if (!audio.paused) audio.pause(); return; }
   if (audioBeat !== S.beat) { audio.pause(); audio.src = clip.src; audioBeat = S.beat; voiceStarting = false; }
   if (playing) {
     audio.playbackRate = speed;
-    if (S.local >= clip.dur - 0.05) return;
+    if (S.local >= clip.dur - 0.05 || audio.ended) return;   // a finished clip is never replayed
     if (audio.paused) {
       if (voiceStarting) return; voiceStarting = true;
       const go = () => { try { audio.currentTime = S_now ? S_now.local : S.local; } catch {}
@@ -1339,12 +1350,17 @@ function apply(S) {
     fanSig = sig;
     const alpha = Math.min(0.9, 2.3 / Math.sqrt(Math.max(N, 1)));
     const mean = new Float64Array(G), m2 = new Float64Array(G), at0 = [];
-    for (let k = 0; k < FANMAX; k++) {
-      const p = fanPaths[k];
-      if (k >= N) { if (p.style.display !== 'none') p.style.display = 'none'; continue; }
+    const c = fanCtx; c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, fanCanvas.width, fanCanvas.height);
+    c.setTransform(FANRES, 0, 0, FANRES, -FANBOX.x * FANRES, -FANBOX.y * FANRES);
+    c.lineWidth = 3.4; c.lineJoin = 'round'; c.strokeStyle = fanCol;
+    for (let k = 0; k < Math.min(N, FANMAX); k++) {
       const ys = new Array(G); for (let g = 0; g < G; g++) { ys[g] = lerp(Ra.preds[k * G + g], Rb.preds[k * G + g], w); mean[g] += ys[g]; m2[g] += ys[g] * ys[g]; }
-      at0.push(ys[gi]); p.style.display = ''; attr(p, { d: pathOf(GRID, ys), stroke: fanCol, 'stroke-opacity': k === N - 1 && N < 30 ? 1 : alpha });
+      at0.push(ys[gi]);
+      c.globalAlpha = k === N - 1 && N < 30 ? 1 : alpha; c.beginPath();
+      for (let g = 0; g < G; g++) { const X = PX(GRID[g]), Y = PY(YC(ys[g])); g ? c.lineTo(X, Y) : c.moveTo(X, Y); }
+      c.stroke();
     }
+    c.globalAlpha = 1;
     const Nn = Math.max(N, 1); for (let g = 0; g < G; g++) { mean[g] /= Nn; m2[g] = Math.max(0, m2[g] / Nn - mean[g] ** 2); }
     const top = GRID.map((x, g) => mean[g] + Math.sqrt(m2[g])), bot = GRID.map((x, g) => mean[g] - Math.sqrt(m2[g]));
     attr(meanPath, { d: pathOf(GRID, Array.from(mean)) });
@@ -1461,7 +1477,9 @@ function frame(now) {
   const dt = Math.min(0.1, (now - prevNow) / 1000); prevNow = now;
   if (playing) {
     const i = beatAt(t), b = BEATS[i], pauseAt = starts[i] + b.T;
-    const nt = t + dt * speed;
+    // while a narration clip is playing it is the clock: slow frames then drop pictures instead of stalling the voice
+    const vc = typeof voiceClock === 'function' ? voiceClock(i) : null;
+    const nt = vc !== null && vc > t && vc - t < 5 ? vc : t + dt * speed;
     // the video waits at pause-and-predict and tweak beats
     if (((b.predict && !answered.has(i)) || b.tweak) && t < pauseAt && nt >= pauseAt) { t = pauseAt; setPlaying(false); holdVoice = true; }
     else t = nt;
