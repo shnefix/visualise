@@ -109,7 +109,7 @@ H = 2 * np.array([[np.mean(x * x), np.mean(x)],
                   [np.mean(x),     1.0       ]])
 assert H[0, 1] == 0                           # sum x_i = 0 (centred data) -> no cross term -> directions decouple
 lam_w, lam_b = H[0, 0], H[1, 1]
-check("lam_w", lam_w)                         # 1.33  (= 4/3)
+check("x_lam_w", lam_w)                       # 1.33  (= 4/3); this older player copy never shows it, so companion-only
 check("lam_b", lam_b, 0)                      # 2
 check("bounce_lr", 1 / lam_b, 1)              # 0.5: b starts to bounce
 check("diverge_lr", 2 / lam_b, 1)             # 1.0: b blows up
