@@ -275,7 +275,15 @@ The explainers are made with **[ml-explainer](https://github.com/shnefix/ml-expl
 /ml-explainer batch normalisation
 ```
 
-or just say *"explain backprop visually"* or *"make a Welch Labs style animation of PCA"*. The result is written to `ml-viz/<topic>.html`.
+or just say *"explain backprop visually"* or *"make a Welch Labs style animation of PCA"*. The result is written to `ml-viz/<topic>.html`, with three small companion files next to it:
+
+| File | What it's for |
+|---|---|
+| `<topic>.study.md` | The full derivation (every step justified), symbols and shapes, misconceptions, a transfer scenario and the honest limit, real-system connections, active-recall questions, a revision schedule and sources |
+| `<topic>.lab.py` | NumPy from scratch, then PyTorch where the topic lives there, reproducing every number in the player and asserting the derivation numerically |
+| `<topic>.anki.txt` | 6–15 conceptual flashcards; Anki → File → Import, no setup |
+
+The skill plans prerequisites adaptively: maths the explainer depends on gets a bridge on the running example only when it's likely to be missing, never a separate course. See the skill's [`references/learning-method.md`](.claude/skills/ml-explainer/references/learning-method.md). A worked example of the whole arc, for *"help me understand backpropagation"*, is in [`docs/walkthrough-backprop/`](docs/walkthrough-backprop).
 
 For more control, [`prompts/explain-visually.md`](prompts/explain-visually.md) is a fill-in-the-blanks prompt. You can choose the phenomenon, the opening question, the running example, the naive attempt that fails, the knob for the "your turn" tweak, and 2D or 3D:
 
@@ -354,6 +362,7 @@ visualise/
 │   ├── hooks/autosync.sh             commits + pushes after every Claude turn
 │   └── settings.json                 registers the hook
 ├── prompts/explain-visually.md     ← fill-in-the-blanks prompt
+├── docs/walkthrough-backprop/      ← the full learning arc for one request, with a checked lab
 ├── voice-samples/                  ← the 4 narration voices compared
 ├── ml-visualizer-workspace/        ← eval run: with skill vs. without
 └── docs/                           ← README images
@@ -379,7 +388,9 @@ The first version, [`ml-viz/v1/gradient-descent.html`](ml-viz/v1/gradient-descen
 | Time | 475 s ± 267 s | 157 s ± 89 s |
 | Tokens | 152k ± 33k | 79k ± 17k |
 
-The honest reading, from [`benchmark.md`](ml-visualizer-workspace/iteration-1/benchmark.md): both setups produced correct, error-free pages, so most assertions didn't tell them apart. The skill's extra time mostly went into its verification loop, which caught real bugs (such as a crash mid-animation in k-means). This round evaluated the earlier lesson-style skill. Moving to the video-style v2 player came out of it.
+Since then the evals have been rebuilt for the video-style skill: 10 prompts across maths, statistics, ML, deep learning, vision, programming and prerequisite handling, graded in three separate layers. **Technical** (does the player work and look like the video), **educational, automatic** (do the lab, notes and cards exist and show the same numbers), and **educational, reviewed** (a 0–2 rubric on concept, derivation, prerequisites, numbers, implementation, transfer, accuracy, relevance and retention). None of these claims to measure learning; that takes the learner. See the skill's [`references/evaluation-guide.md`](.claude/skills/ml-explainer/references/evaluation-guide.md).
+
+The honest reading of iteration 1, from [`benchmark.md`](ml-visualizer-workspace/iteration-1/benchmark.md): both setups produced correct, error-free pages, so most assertions didn't tell them apart. The skill's extra time mostly went into its verification loop, which caught real bugs (such as a crash mid-animation in k-means). This round evaluated the earlier lesson-style skill. Moving to the video-style v2 player came out of it.
 
 <br>
 

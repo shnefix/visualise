@@ -1,0 +1,18 @@
+#separator:Tab
+#html:true
+#notetype:Basic
+#deck:ML explainers::Gradient descent
+#tags:ml-explainer gradient-descent
+#columns:Front	Back
+Why does gradient descent step along \(-\nabla L\) rather than any other direction?	To first order, \(L(\theta+\delta)\approx L(\theta)+\nabla L\cdot\delta = L(\theta)+|\nabla L||\delta|\cos\varphi\).<br>For a fixed step length this is lowest at \(\varphi=\pi\): exactly opposite the gradient.
+Reconstruct the gradient-descent update rule and define every symbol.	\(\theta_{t+1}=\theta_t-\eta\,\nabla L(\theta_t)\)<br>\(\theta\): all parameters. \(\eta\): learning rate (step size). \(\nabla L\): vector of partial derivatives of the loss, same shape as \(\theta\).
+Why must the learning rate be small?	The rule trusts the tangent-plane (first-order Taylor) approximation of the loss. Its error grows with the square of the step, so a long step lands where the surface has already curved away.
+Derive \(\partial L/\partial w\) for \(L=\frac{1}{n}\sum_i (w x_i+b-y_i)^2\).	Linearity, then the chain rule on each square: \(\frac{\partial L}{\partial w}=\frac{1}{n}\sum_i 2r_i\,\frac{\partial r_i}{\partial w}=\frac{2}{n}\sum_i r_i x_i\), with \(r_i=w x_i+b-y_i\).
+Why do the steps shrink near a minimum even though \(\eta\) is fixed?	The step is \(\eta\nabla L\). As the surface flattens, \(|\nabla L|\to 0\), so the step shrinks with it. Nothing slows the algorithm down explicitly.
+On a quadratic loss with curvature \(\lambda\) along a direction, what does one step do to the distance from the minimum?	Multiplies it by \(1-\eta\lambda\).<br>Smooth if \(\eta \lt 1/\lambda\); bounces (sign flips) if \(1/\lambda \lt \eta \lt 2/\lambda\); diverges if \(\eta \gt 2/\lambda\).
+As \(\eta\) grows, which direction of the loss surface breaks first, and why?	The most sharply curved one (largest \(\lambda\)): its bounce and blow-up thresholds \(1/\lambda\) and \(2/\lambda\) are the smallest.
+Does \(-\nabla L\) point at the minimum?	Not in general. It points steepest downhill <i>locally</i>. When curvature differs between directions it misses the minimum; on long narrow valleys this makes plain gradient descent zig-zag.
+Does gradient descent find the global minimum?	Only guaranteed for convex losses (with a suitable \(\eta\)). Otherwise it stops where \(\nabla L=0\): a local minimum or saddle, decided by the start. Example: \(f(u)=u^4-3u^2+u\) has two basins.
+Is gradient descent like a ball rolling downhill?	Only as an analogy. A ball has momentum and moves continuously; plain gradient descent takes discrete hops that use only the current slope. Momentum methods add the missing inertia on purpose.
+How does the update generalise from 2 parameters to a network with \(d\) parameters?	\(\theta\) and \(\nabla L\) are both vectors in \(\mathbb{R}^d\) with the same shape, so the update is element-wise: one slope and one step per parameter. Backprop is how \(\nabla L\) is computed for a network.
+In PyTorch, what do <code>loss.backward()</code>, <code>optimizer.step()</code> and <code>optimizer.zero_grad()</code> do in this rule?	<code>backward()</code> adds \(\nabla L\) into each parameter's <code>.grad</code>; <code>step()</code> applies \(\theta\leftarrow\theta-\eta\,\text{grad}\) (for SGD); <code>zero_grad()</code> resets <code>.grad</code>, because gradients accumulate.

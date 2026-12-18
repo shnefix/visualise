@@ -1,0 +1,17 @@
+#separator:Tab
+#html:true
+#notetype:Basic
+#deck:ML explainers::Backpropagation
+#tags:ml-explainer backprop
+#columns:Front	Back
+What does backpropagation compute, and what does it <i>not</i> do?	It computes \(\partial L/\partial\theta\) for every parameter, in one backward pass. It does not change any weight: an optimiser (SGD, Adam) uses those gradients to step.
+Why is backprop so much cheaper than nudging each weight (finite differences)?	Nudging costs two forward passes per parameter. Backprop computes each node's sensitivity \(\delta\) once, from the output backwards, and reuses it for every weight feeding that node: one forward and one backward pass in total.
+The chain rule along one path of a network, in one sentence.	The end-to-end slope is the product of the local slopes along the path, e.g. \(\frac{\partial L}{\partial w}=\frac{\partial z}{\partial w}\,\frac{\partial h}{\partial z}\,\frac{\partial \hat y}{\partial h}\,\frac{\partial L}{\partial \hat y}\).
+A value feeds several later nodes. How do you combine their gradients?	Add them (the multivariable chain rule): \(\frac{\partial L}{\partial h_j}=\sum_k \frac{\partial L}{\partial z_k}\,\frac{\partial z_k}{\partial h_j}\).
+Reconstruct the backprop recursion for \(\delta_l=\partial L/\partial z_l\).	\(\delta_l=(W_{l+1}^{\top}\delta_{l+1})\odot\sigma'(z_l)\)<br>Then \(\partial L/\partial W_l=\delta_l\,a_{l-1}^{\top}\) and \(\partial L/\partial b_l=\delta_l\).
+Where does the transpose in \(W^{\top}\delta\) come from?	From the sum over outgoing edges: \(\sum_k \delta_k W_{kj}\) is row \(j\) of \(W^{\top}\delta\). The backward pass walks the forward edges in reverse.
+Why is \(\partial L/\partial W_l\) an outer product, and what shape check does that give you?	\(z_{l,j}=\sum_k W_{jk}a_k+b_j\) is linear in \(W_{jk}\) with slope \(a_k\), so the gradient entry is \(\delta_j a_k\): \(\delta\,a^{\top}\). It must have exactly \(W\)'s (out, in) shape; if not, a transpose is missing.
+Why do deep sigmoid networks suffer vanishing gradients?	Each layer multiplies the backward signal by \(\sigma'(z)\le 0.25\), so the product shrinks geometrically with depth (10 layers: about \(3.5\times10^{-7}\) in the lab's chain).
+What is a dead ReLU unit?	A unit whose pre-activation is \(\le 0\) for its inputs: its slope is 0, so no gradient passes through it and its incoming weights stop learning.
+In PyTorch, what do <code>loss.backward()</code> and <code>retain_grad()</code> give you?	<code>backward()</code> runs reverse-mode autodiff over the recorded graph and fills <code>.grad</code> on every leaf tensor. <code>retain_grad()</code> also keeps <code>.grad</code> on an intermediate (non-leaf) tensor, such as a hidden activation.
+Why do residual connections help gradients reach early layers?	The identity path contributes a term with slope exactly 1 to the backward product, so the signal can't vanish even when the other branch's slopes are small.

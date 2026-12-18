@@ -13,7 +13,8 @@ Running example: [the smallest case, e.g. "3 points", "a 5×5 image", "4 tokens"
 Naive attempt that fails first: [e.g. "plain averaging", "grid search", or "you pick"]
 Knob for the "Your turn" tweak: [e.g. learning rate, k, temperature, kernel size, or "you pick"]
 Stage: [2D / 3D / you pick]
-My level: I know the basics. Show the real mechanism and the real maths, with no beginner padding.
+My level: strong in Python, NumPy and PyTorch; weaker in maths. Don't explain code basics, but bridge any shaky maths (partial derivatives, chain rule, matrix shapes, conditional probability) on the running example. Show the real mechanism and derive the real maths.
+Companion: [study notes + lab + Anki cards (default) / just the animation]
 
 Must have:
 - one phenomenon on one stage, with no overview, applications or quiz sections
@@ -22,6 +23,7 @@ Must have:
 - 2–3 pause-and-predict moments and one live tweak with a computed verdict
 - hover for exact values, a chapter map, and a NumPy code panel
 - one self-contained file at ml-viz/[slug].html, checked at desktop and phone size
+- next to it: [slug].study.md (derivation, recall questions, transfer, sources), [slug].lab.py (NumPy, plus PyTorch if relevant, reproducing every number) and [slug].anki.txt
 
 [Optional extras: "make it a series of N episodes", "also make an offline copy", "keep it under 3 minutes"]
 ```
@@ -44,5 +46,5 @@ Running example: a 2-4-1 network fitting 6 noisy points.
 Naive attempt that fails first: a bigger network with no regularisation, which overfits.
 Knob for the tweak: the drop probability p.
 Stage: 2D.
-My level: I know the basics. Show the real mechanism and the real maths.
+My level: strong code, weaker maths. Bridge the maths I'm likely missing.
 ```
