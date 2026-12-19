@@ -1,0 +1,1240 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Families and Modern Variants</title>
+<meta name="series" content="The Transformer, piece by piece">
+<meta name="episode" content="8">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+<script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
+<style>
+/* @engine:core */
+/* ml-explainer engine CSS: player chrome shared by every explainer. Edit here, then run scripts/sync-engine.mjs. */
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);
+  font:15px/1.45 Inter,system-ui,sans-serif;overflow:hidden;-webkit-font-smoothing:antialiased}
+#app{position:fixed;inset:0}
+svg text{font-family:Inter,sans-serif}
+svg .mono{font-family:"JetBrains Mono",monospace}
+
+/* stage-anchored HTML labels (also the morph into the equation) */
+#labels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.lab{position:absolute;left:0;top:0;white-space:nowrap;font-size:12px;color:var(--dim);
+  transform:translate(-50%,-50%);will-change:transform,opacity;text-shadow:0 1px 3px #000}
+.lab.big{font-size:19px;font-weight:600}
+.lab.tag{background:rgba(11,13,16,.75);border:1px solid var(--line);padding:3px 8px;border-radius:6px;color:var(--fg)}
+.lab .katex{font-size:1.15em}
+.lab small{display:block;text-align:center;font-size:11px;opacity:.9}
+
+/* panels and cards */
+.panel,.card{position:absolute;background:var(--panel);border:1px solid var(--line);border-radius:12px;
+  backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.card{top:16px;left:16px;max-width:min(470px,calc(100vw - 32px));padding:14px 18px;pointer-events:auto}
+.card h4{margin:0 0 6px;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--dim);font-weight:600}
+.card .row{margin:5px 0}
+#recap{left:50%;top:44%;transform:translate(-50%,-50%);max-width:min(620px,calc(100vw - 32px));padding:22px 26px}
+#recap ol{margin:0;padding-left:22px} #recap li{margin:8px 0;font-size:17px}
+#title{position:absolute;left:50%;top:42%;transform:translate(-50%,-50%);text-align:center;pointer-events:none;width:calc(100% - 32px)}
+#title h1{font-size:clamp(30px,5vw,54px);margin:0;font-weight:700;letter-spacing:-.02em}
+#title p{color:var(--dim);font-size:clamp(15px,2vw,19px);margin:10px 0 0}
+
+/* predict + tweak */
+#predict{width:100%;max-width:min(540px,calc(100vw - 32px))}
+#predict .q{font-weight:600;margin-bottom:10px}
+.opts{display:flex;flex-direction:column;gap:8px}
+button{font:inherit;color:inherit}
+.opt{background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:8px;padding:9px 12px;text-align:left;cursor:pointer}
+.opt:hover:not(:disabled){border-color:var(--grad)}
+.opt.right{border-color:#83C167;background:rgba(131,193,103,.12)}
+.opt.wrong{border-color:var(--loss);background:rgba(252,98,85,.10)}
+.opt:disabled{cursor:default}
+.fb{margin-top:10px;color:var(--dim);min-height:1em}
+.btn{background:rgba(255,255,255,.07);border:1px solid var(--line);border-radius:8px;padding:7px 12px;cursor:pointer}
+.btn:hover{background:rgba(255,255,255,.13)}
+.btn.primary{border-color:var(--grad);color:var(--grad)}
+#tweak{width:340px}
+#tweak label{display:flex;justify-content:space-between;font-size:13px;color:var(--dim)}
+#tweak input[type=range]{width:100%;accent-color:var(--step)}
+#tweak .res{font-size:13px;margin:8px 0 10px;min-height:2.8em}
+#tweak .row{display:flex;gap:8px}
+
+/* caption */
+#caption{position:absolute;left:50%;bottom:78px;transform:translateX(-50%);width:min(880px,calc(100% - 32px));
+  text-align:center;pointer-events:none}
+#chapname{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--dim);margin-bottom:4px}
+#captext{display:inline-block;font-size:clamp(15px,1.7vw,19px);line-height:1.5;background:rgba(11,13,16,.75);
+  padding:8px 16px;border-radius:10px;transition:opacity .35s}
+#captext.fade{opacity:0}
+#captext:empty{display:none}
+body.nocap #caption{opacity:0}
+#voicestart{position:absolute;left:50%;top:58%;transform:translate(-50%,-50%);font-size:17px;padding:12px 22px;display:none;z-index:5;background:var(--panel)}
+#voicestart.show{display:block}   /* transcript hidden: the chapter map still names the chapter */
+
+/* control bar + chapter map */
+#bar{position:absolute;left:0;right:0;bottom:0;height:66px;display:flex;align-items:center;gap:10px;padding:0 16px;
+  background:linear-gradient(transparent,rgba(0,0,0,.75))}
+.ib{width:36px;height:36px;border-radius:50%;border:1px solid var(--line);background:rgba(255,255,255,.06);
+  display:grid;place-items:center;cursor:pointer;flex:none}
+.ib:hover{background:rgba(255,255,255,.14)}
+.ib svg{width:16px;height:16px;fill:currentColor}
+.ib.on{color:var(--grad);border-color:var(--grad)}
+#track{flex:1;position:relative;height:44px;cursor:pointer;min-width:80px}
+#segs{position:absolute;left:0;right:0;bottom:12px;height:6px;display:flex;gap:4px}
+.seg{position:relative;height:100%;background:rgba(255,255,255,.14);border-radius:3px}
+.seg i{position:absolute;inset:0;width:0;background:var(--fg);border-radius:3px}
+.seg .tick{position:absolute;top:0;bottom:0;width:1px;background:rgba(0,0,0,.6)}
+.seg span{position:absolute;bottom:12px;left:0;font-size:11px;color:var(--dim);white-space:nowrap;pointer-events:none;
+  overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.seg.cur span{color:var(--fg)}
+#time{font:12px "JetBrains Mono",monospace;color:var(--dim);flex:none;min-width:84px;text-align:right}
+#speed{background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:8px;color:var(--fg);padding:5px;font:12px Inter;flex:none}
+
+/* series: next-episode button on the last beat */
+#nextep{position:absolute;right:16px;bottom:84px;z-index:4;text-decoration:none;color:var(--grad);display:none}
+#nextep.show{display:inline-block}
+
+/* code panel */
+#code{position:absolute;top:16px;right:16px;bottom:84px;width:min(460px,calc(100vw - 32px));z-index:5;
+  background:rgba(10,12,16,.95);border:1px solid var(--line);border-radius:12px;padding:16px;
+  transform:translateX(calc(100% + 24px));transition:transform .35s ease;overflow:auto}
+#code.open{transform:none}
+#code h4{margin:0 0 4px;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--dim)}
+#code p{color:var(--dim);font-size:13px;margin:0 0 10px}
+#code pre{margin:0;font:13px/1.6 "JetBrains Mono",monospace;white-space:pre;color:#d7dae0}
+#code .cm{color:#6b7480} #code .kw{color:#c792ea} #code .nu{color:#f78c6c}
+
+#tooltip{position:fixed;pointer-events:none;background:rgba(10,12,16,.95);border:1px solid var(--line);border-radius:8px;
+  padding:7px 10px;font:12px/1.5 "JetBrains Mono",monospace;opacity:0;transition:opacity .12s;z-index:10;white-space:nowrap}
+#hint{position:absolute;left:16px;bottom:74px;font-size:12px;color:var(--dim);pointer-events:none;transition:opacity .4s}
+#err{position:absolute;inset:auto 16px 90px 16px;color:var(--loss);font:13px monospace;display:none}
+.hidden{visibility:hidden}
+
+@media (max-width:760px){
+  .card{max-width:calc(100vw - 20px);left:10px;top:10px;padding:10px 12px;font-size:13px}
+  .seg span{display:none}
+  #time{display:none} #speed{display:none}
+  #caption{bottom:70px}
+  #tweak{width:calc(100vw - 20px)}
+  #bar{gap:6px;padding:0 10px}
+  #hint{display:none}
+  #recap{padding:14px 16px} #recap li{font-size:14px;margin:5px 0}
+}
+@media (prefers-reduced-motion:reduce){
+  #captext,#code,#tooltip,#hint{transition:none}
+}
+/* @end:core */
+/* ---------- [TOPIC] CSS: colour tokens, stage, this topic's panels and card positions ---------- */
+:root{
+  --bg:#0b0d10; --fg:#e6e8eb; --dim:#8b95a3; --faint:#454d58;
+  --panel:rgba(15,18,23,.88); --line:rgba(255,255,255,.09);
+  --w:#58C4DD; --b:#83C167; --loss:#FC6255; --grad:#F4D345; --step:#FF9F43;
+  /* the series' roles: token/hidden vectors blue, position green, Q coral, K teal, V lilac, attention yellow, sublayer output orange */
+  --tok:#58C4DD; --pos:#83C167; --q:#E07A5F; --k:#5CD0B3; --v:#c792ea; --att:#F4D345; --out:#FF9F43;
+}
+#gl{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none}
+.cw{color:var(--w)} .cb{color:var(--b)} .cl{color:var(--loss)} .cg{color:var(--grad)} .cs{color:var(--step)}
+.ct{color:var(--tok)} .cp{color:var(--pos)} .cq{color:var(--q)} .ck{color:var(--k)} .cv{color:var(--v)}
+b.cw,b.cb,b.cl,b.cg,b.cs,b.ct,b.cp,b.cq,b.ck,b.cv{font-weight:600}
+.lab.val{font:11px/1 "JetBrains Mono",monospace;color:#e6e8eb;text-shadow:0 0 3px #000,0 0 6px #000}
+.lab.chip{font-size:22px;font-weight:600;color:var(--fg);background:rgba(11,13,16,.82);border:1px solid rgba(255,255,255,.18);padding:6px 14px;border-radius:10px}
+.lab.chip small{font:12px "JetBrains Mono",monospace;color:var(--dim);margin-top:2px}
+.lab.chip.big{font-size:34px;padding:8px 18px}
+.lab.chip.pad{color:var(--loss);border-color:rgba(252,98,85,.5)}
+.lab.chip.sub{border-color:rgba(244,211,69,.55)}
+.card{max-width:min(470px,calc(100vw - 32px))}
+.card .katex{font-size:1.04em}
+#eq .katex-display{margin:.3em 0} #eq .katex{font-size:1.45em}
+.card .note{color:var(--dim);font-size:13px;margin-top:6px}
+.card table{border-collapse:collapse;font-size:14px} .card td{padding:4px 10px 4px 0;vertical-align:top}
+.card td.n{font-family:"JetBrains Mono",monospace;text-align:right;white-space:nowrap}
+#predict{left:50%;top:auto;bottom:178px;transform:translateX(-50%)}
+#tweak{top:auto;bottom:178px;width:350px}
+#legend{position:absolute;top:16px;right:16px;font-size:12px;color:var(--dim);background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 12px;pointer-events:none}
+#legend span{display:inline-block;width:10px;height:10px;border-radius:2px;margin:0 5px 0 10px;vertical-align:-1px}
+#legend span:first-child{margin-left:0}
+@media (max-width:760px){
+  .card{max-width:calc(100vw - 20px)} #eq .katex{font-size:1.1em} .card .katex{font-size:.92em}
+  #predict,#tweak{top:10px;bottom:auto;left:10px;transform:none;z-index:3}
+  #legend{display:none} .lab.chip{font-size:16px;padding:4px 9px} .lab.chip.big{font-size:22px}
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <canvas id="gl" tabindex="0" aria-label="3D view of the attention tensors. Drag to orbit, scroll or pinch to zoom."></canvas>
+  <div id="labels"></div>
+
+  <div id="title"><h1>Families and Modern Variants</h1><p>Same blocks, different masks, and the parts that changed since 2017</p></div>
+  <div id="legend"><span style="background:var(--tok)"></span>reads the source <span style="background:var(--att)"></span>reads the target / scores <span style="background:var(--loss)"></span>blocked / loss <span style="background:var(--q)"></span>q <span style="background:var(--k)"></span>k</div>
+
+  <div id="famcard" class="card"><h4>Three families</h4>
+    <table>
+      <tr><td></td><td style="color:var(--dim)">attention</td><td style="color:var(--dim)">trained to</td><td style="color:var(--dim)">examples · used for</td></tr>
+      <tr><td><b>Encoder-only</b></td><td>bidirectional</td><td>fill in masked tokens (BERT masks 15%)</td><td>BERT, RoBERTa · classification, tagging, embeddings for search and retrieval</td></tr>
+      <tr><td><b>Decoder-only</b></td><td>causal</td><td>predict the next token</td><td>GPT-2/3, Llama · generation, chat, code</td></tr>
+      <tr><td><b>Encoder–decoder</b></td><td>bidirectional + causal + cross</td><td>generate a target from a source</td><td>2017 Transformer, T5, BART · translation, summarisation</td></tr>
+    </table><div class="note">Devlin et al. (2019); Radford et al. (2019); Vaswani et al. (2017); Raffel et al. (2020). The one-stream picture ignores that an encoder–decoder has separate weights for each half, and that cross-attention reads the encoder's last layer.</div></div>
+  <div id="ropecard" class="card"><h4>Rotary position embedding (RoPE)</h4><div id="ropebody"></div></div>
+  <div id="normcard" class="card"><h4>RMSNorm and where the norm sits</h4><div id="normbody"></div></div>
+  <div id="swicard" class="card"><h4>Activations and gated FFNs</h4><div id="swibody"></div></div>
+  <div id="moecard" class="card"><h4>Mixture of experts</h4><div id="moebody"></div></div>
+  <div id="varcard" class="card"><h4>2017 → a Llama-style block</h4>
+    <table>
+      <tr><td style="color:var(--dim)">part</td><td style="color:var(--dim)">2017 (this series)</td><td style="color:var(--dim)">now, typically</td><td style="color:var(--dim)">why</td></tr>
+      <tr><td>positions</td><td>sinusoids added</td><td>RoPE (or ALiBi)</td><td>relative offsets, longer contexts</td></tr>
+      <tr><td>norm</td><td>post-LN</td><td>pre-RMSNorm</td><td>stable deep training, cheaper</td></tr>
+      <tr><td>FFN</td><td>ReLU, 4d</td><td>SwiGLU, ≈ 8d/3</td><td>lower loss at equal size</td></tr>
+      <tr><td>K/V heads</td><td>one per query head</td><td>GQA groups</td><td>smaller KV cache (episode 7)</td></tr>
+      <tr><td>FFN count</td><td>one</td><td>one, or top-k of many (MoE)</td><td>more capacity per FLOP</td></tr>
+    </table><div class="note">Llama 2 (Touvron et al., 2023) uses pre-RMSNorm, RoPE, SwiGLU and, in its larger models, GQA. Mixtral adds MoE.</div></div>
+  <div id="recap" class="card">
+    <h4>Recap</h4>
+    <ol>
+      <li>The families differ mainly in the <b>mask</b> and the <b>objective</b>: bidirectional + masked tokens (BERT), causal + next token (GPT), both + cross-attention (encoder–decoder).</li>
+      <li><b>RoPE</b> rotates q and k by their positions, so a score depends only on the offset; <b>ALiBi</b> subtracts a distance penalty.</li>
+      <li><b>RMSNorm</b> drops the mean; <b>pre-LN</b> moves the norm inside the residual branch.</li>
+      <li><b>GELU/SiLU</b> smooth ReLU; <b>SwiGLU</b> adds a gate. <b>MoE</b> routes each token to k of many FFNs.</li>
+    </ol>
+  </div>
+
+  <div id="tweak" class="card">
+    <h4>Your turn</h4>
+    <label><span>shift both tokens by <b class="cg">s</b> positions</span><b id="sv" class="cg">0</b></label>
+    <input id="sin" type="range" min="0" max="40" step="1" value="10" aria-label="position shift">
+    <div class="res" id="tres"></div>
+    <div class="row"><button class="btn" id="trun">↻ Replay</button><button class="btn primary" id="tnext">Continue ▸</button></div>
+  </div>
+
+  <div id="hint">drag to orbit · scroll / pinch to zoom · hover a pillar for its value</div>
+<!-- @engine:chrome -->
+  <!-- ml-explainer engine HTML: caption, code panel, control bar. Edit here, then run scripts/sync-engine.mjs. -->
+  <div id="predict" class="card"></div>
+  <aside id="code" aria-label="Code for this scene"><h4>The code for this scene</h4><p id="codenote"></p><pre id="codepre"></pre></aside>
+  <div id="caption" aria-live="polite"><div id="chapname"></div><div id="captext"></div></div>
+  <a id="nextep" class="btn primary" href="#">Next episode ▸</a>
+  <div id="err"></div>
+  <button id="voicestart" class="btn primary">▶ Play with narration</button>
+  <div id="bar">
+    <button class="ib" id="prev" title="Previous beat (←)" aria-label="Previous beat"><svg viewBox="0 0 16 16"><path d="M3 2h2v12H3zM14 2v12L6 8z"/></svg></button>
+    <button class="ib" id="play" title="Play / pause (space)" aria-label="Play"><svg viewBox="0 0 16 16" id="playicon"><path d="M4 2l10 6-10 6z"/></svg></button>
+    <button class="ib" id="next" title="Next beat (→)" aria-label="Next beat"><svg viewBox="0 0 16 16"><path d="M11 2h2v12h-2zM2 2v12l8-6z"/></svg></button>
+    <div id="track" role="slider" aria-label="Timeline" tabindex="0"><div id="segs"></div></div>
+    <div id="time">0:00 / 0:00</div>
+    <select id="speed" aria-label="Playback speed"><option value="0.75">0.75×</option><option value="1" selected>1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="2">2×</option></select>
+    <button class="ib" id="voicebtn" title="Turn on narration (V)" aria-label="Narration" aria-pressed="false"><svg viewBox="0 0 16 16" id="voiceicon"></svg></button>
+    <button class="ib on" id="capbtn" title="Hide transcript (T)" aria-label="Transcript" aria-pressed="true"><svg viewBox="0 0 16 16"><path d="M2 3h12a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H2a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zm.5 1.5v7h11v-7zM7 6.6l-.9.6A1.2 1.2 0 0 0 5 6.6a1.4 1.4 0 0 0 0 2.8 1.2 1.2 0 0 0 1.1-.6l.9.6A2.3 2.3 0 0 1 5 10.5a2.5 2.5 0 0 1 0-5 2.3 2.3 0 0 1 2 1.1zm5 0l-.9.6a1.2 1.2 0 0 0-1.1-.6 1.4 1.4 0 0 0 0 2.8 1.2 1.2 0 0 0 1.1-.6l.9.6a2.3 2.3 0 0 1-2 1.1 2.5 2.5 0 0 1 0-5 2.3 2.3 0 0 1 2 1.1z"/></svg></button>
+    <button class="ib" id="codebtn" title="Show code (C)" aria-label="Show code"><svg viewBox="0 0 16 16"><path d="M5.5 3.5L1 8l4.5 4.5 1.1-1.1L2.2 8l3.4-3.4zM10.5 3.5L9.4 4.6 12.8 8l-3.4 3.4 1.1 1.1L15 8z"/></svg></button>
+    <button class="ib" id="viewbtn" title="Reset view to the script (R)" aria-label="Reset view"><svg viewBox="0 0 16 16"><path d="M8 2a6 6 0 1 0 6 6h-2a4 4 0 1 1-1.2-2.8L8.5 7.5H14V2l-1.8 1.8A6 6 0 0 0 8 2z"/></svg></button>
+  </div>
+  <div id="tooltip"></div>
+<!-- @end:chrome -->
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+/* =====================================================================
+   1. [TOPIC] THE RUNNING EXAMPLE. The model (shared by the series) and this episode's numbers.
+   ===================================================================== */
+/* @tf:model */
+/* Transformer series: THE MODEL. One tiny encoder–decoder, trained on 7 toy sentence pairs (ml-viz/src/transformer/train.py),
+   every weight rounded to one decimal. Every number in every episode is computed here, live, from these weights.
+   Shared by all episodes: edit ml-viz/src/transformer/model.js, then run node ml-viz/src/transformer/sync-core.mjs.
+   Convention: batch-first with B = 1 dropped. X is (L, d_model); a row is one token; matrices act on the right (X W). */
+const TF = (() => {
+  const M = {"vocab":["<pad>","<bos>","<eos>","the","cat","fish","sleeps","eats","le","chat","poisson","dort","mange"],"pairs":[["the cat sleeps","le chat dort"],["the fish sleeps","le poisson dort"],["the cat eats","le chat mange"],["the fish eats","le poisson mange"],["the cat eats fish","le chat mange poisson"],["the fish eats cat","le poisson mange chat"],["the cat","le chat"]],"config":{"V":13,"d_model":4,"h":2,"d_k":2,"d_ff":16,"n_layers":2,"eps":0.00001},"weights":{"E":[[0.3,0.3,0.3,0],[0.2,0.2,0.1,-0.3],[0.5,-1.2,-1.4,1.3],[0.4,0.4,0.2,0.2],[0.1,0.1,0,-0.5],[0.4,0.3,0.2,0.1],[0.3,0.3,0.3,-0.3],[0.5,0.5,0.3,0.3],[-1.4,0.7,-0.2,0.2],[-0.3,-1.2,0.9,-0.1],[0.5,1.2,-0.9,-0.9],[-0.1,0.8,0.8,-1.5],[1.4,-0.6,0.1,-1.4]],"enc":[{"att":{"Wq":[[-0.6,1.3,0.2,0.3],[-0.1,1,0.4,-0.5],[-0.3,0.1,-0.2,-1],[-0.1,0.6,0.4,-0.2]],"Wk":[[0.5,-0.3,-0.9,0],[0.3,0.3,-0.2,0.1],[0.2,-0.2,-0.1,-0.4],[0.7,-1,0,0.6]],"Wv":[[0.2,-0.2,0,-0.3],[0.3,-0.3,0.3,-0.1],[-0.1,0,-0.5,-0.4],[0.6,-0.1,0,-0.2]],"Wo":[[0.8,-0.2,-0.7,-0.1],[0.1,-0.5,-0.3,-0.1],[-0.4,0.8,-0.1,0.2],[0.4,-0.1,-0.3,0.2]]},"ln1":{"g":[0,1,0.7,0.8],"b":[-0.2,0,0.1,0]},"ffn":{"W1":[[0.9,-0.4,0,0,-0.2,-0.5,0,0.3,0.2,0.3,0.1,-0.3,0.4,0.2,-0.1,0.1],[-0.7,-0.5,0.1,-0.3,0.6,-0.9,-0.8,0.2,-0.9,0,-0.3,0.5,0.1,-0.6,-0.2,0.1],[0.7,0,-0.7,0.3,-0.1,0.5,0.5,0.1,0.3,0,0,-0.4,0.4,0.1,-0.2,0.1],[1.2,-0.1,0.4,0.1,0,-0.7,-0.2,-0.8,0.4,0,0.1,0.9,0.3,0.1,-0.3,-0.3]],"b1":[-0.3,-0.4,0.2,-0.5,-0.1,0.2,0.1,-0.1,-0.2,-0.3,-0.3,-0.2,-0.1,-0.2,-0.2,-0.1],"W2":[[1.4,0.3,-0.4,-0.7],[0.3,0.2,0,0.1],[0,-0.1,-0.1,0.7],[0.2,0.2,0.4,0.3],[0,0.6,-0.2,0.2],[0.4,-0.2,-0.2,-0.5],[0.7,0.1,-0.2,-0.1],[-0.3,0.3,0.7,-0.6],[1.1,-0.1,-0.5,0.5],[-0.1,0.2,0.2,-0.6],[0.2,0,-0.4,-0.3],[-0.1,-0.4,-0.1,0.5],[0,0.3,-0.2,0.4],[0.3,0.2,-0.2,0.3],[0.1,0.1,-0.1,0],[-0.2,0,-0.3,0]],"b2":[-0.1,0.1,0.1,0.1]},"ln2":{"g":[0.7,0.7,0.6,0.8],"b":[0.1,0,-0.2,-0.2]}},{"att":{"Wq":[[-0.1,0.1,0,-0.8],[0.2,-0.1,0.3,0.7],[0.5,-0.5,-0.8,0.2],[-0.2,0,0,0.5]],"Wk":[[-0.2,0.3,0.1,0.5],[-0.1,0.2,-0.8,-0.4],[0.3,-0.6,0.1,-0.2],[-0.2,-0.2,0.1,-0.4]],"Wv":[[0,0,-0.2,0.4],[0.3,-0.4,-0.8,0.2],[-0.1,0.1,0.4,0.3],[0,0.4,0.7,0]],"Wo":[[-0.1,-0.4,0.2,0],[0.4,-0.2,0,0],[0.2,0.1,-0.4,-0.6],[-0.3,0.5,0,-0.1]]},"ln1":{"g":[1,0.7,0.3,0.9],"b":[-0.1,0,-0.1,0.4]},"ffn":{"W1":[[-0.2,0,-0.3,0.3,0,0.1,0,-0.4,0.7,-0.1,-0.1,-0.6,1,0.2,-0.3,-0.3],[-0.3,-0.1,-0.4,-0.4,-0.1,0.1,-0.2,-0.6,-0.3,-0.2,-0.1,-0.2,-0.1,-0.2,-0.5,0.3],[0.5,0,0.2,-0.3,0.1,0.1,0.2,-0.3,0.2,0.5,-0.1,0.2,0.1,-0.1,-0.1,0],[-0.2,0.1,0.4,0.9,-0.1,0.1,0.1,0.9,-0.8,-0.1,-0.1,0.7,-0.1,0.7,-0.2,-0.2]],"b1":[-0.5,-0.3,-0.1,0.2,-0.3,-0.2,-0.5,-0.4,-0.3,-0.6,-0.1,0.2,-0.3,0.2,-0.8,-0.4],"W2":[[-0.2,0.1,0.2,-0.1],[-0.3,-0.3,-0.3,-0.2],[0.2,-0.1,0.3,0.3],[0.1,-0.6,-0.2,0.5],[0,0,-0.3,0],[0.1,-0.1,0.1,-0.3],[0,0,0,-0.1],[0.1,-0.3,0.1,0.9],[0.1,0.6,-0.2,-0.2],[0,-0.1,0.3,-0.1],[0.1,-0.2,0,-0.1],[-0.1,-0.2,0.1,0.7],[0.2,0.1,-0.4,-0.5],[0.3,-0.2,0.1,0.6],[0,0,0,0],[-0.2,0.3,0.1,-0.1]],"b2":[0.1,0,0,-0.2]},"ln2":{"g":[0.8,0.7,0.3,0.6],"b":[0,0.2,0.1,-0.1]}}],"dec":[{"self":{"Wq":[[-0.5,0.7,-0.3,0.6],[-0.4,-0.4,-1.1,-0.6],[0.2,-0.3,1.3,-0.2],[-0.3,0.8,0,-0.2]],"Wk":[[0.6,-0.5,-0.8,0],[0.8,0.1,-1.1,0.6],[0,-0.3,0.5,-0.8],[0.3,0.4,0,0.3]],"Wv":[[0.7,1.1,-0.6,-0.4],[0,0.2,0.6,0.3],[0.3,0.2,-0.1,0.2],[-0.2,-0.6,0.2,0]],"Wo":[[-0.6,-0.4,0.5,-0.4],[-0.1,0.2,1,-0.4],[0.5,-0.4,0.2,-0.4],[0.5,0,0.1,-0.1]]},"ln1":{"g":[0.5,0.7,1,0.7],"b":[0.4,-0.1,-0.1,-0.3]},"cross":{"Wq":[[0.8,-0.6,0.1,0.2],[0.3,-0.1,-0.1,-1.3],[-0.5,0.3,-0.2,-0.2],[-0.7,0.4,0.6,-0.4]],"Wk":[[-1,0.5,0,0.5],[-0.7,0.5,-0.6,-0.7],[0.7,-0.9,0.3,-0.6],[0.6,-0.5,-0.2,-0.1]],"Wv":[[-0.6,-0.9,0.2,-0.1],[0.1,-0.4,-0.3,0],[0.2,0.1,-0.1,0],[0.2,-0.5,0.2,-0.2]],"Wo":[[-0.1,-0.6,0.4,0.5],[-0.2,-0.4,0,0.2],[0.2,0,-0.5,0],[-0.1,0,0.1,0.1]]},"ln2":{"g":[0.5,0.3,1,0.7],"b":[0.2,0.1,-0.1,-0.2]},"ffn":{"W1":[[-0.1,-0.9,-0.2,0.2,0.1,-0.4,-0.5,0.3,-0.1,-0.9,-0.1,-0.1,-0.3,-0.2,-0.5,0],[-0.2,0.4,0,1,0.2,0.5,-0.1,-0.4,-0.2,0,-0.3,1.2,0.1,-0.3,-0.1,0.6],[0.4,0.7,0.1,-0.5,-0.6,-0.8,0.7,0,0,0.1,0,-0.4,-0.4,-0.1,0.2,0.6],[-0.1,0.3,0.4,0.4,0.4,-0.1,0.4,0.3,0.2,0.4,0,-0.2,0.1,0.1,0.4,-0.7]],"b1":[-0.4,-0.2,-0.4,-0.3,-0.1,0,-0.1,0.2,-0.3,-0.3,-0.2,-0.1,-0.1,-0.3,-0.6,0],"W2":[[0.1,-0.4,0,-0.1],[0.6,0.3,-0.1,-0.6],[0,-0.1,-0.2,0.1],[0.1,-0.5,0.2,0.4],[0,-0.5,-0.1,0.2],[0.3,-0.5,0.4,0.2],[0.2,0.4,-0.2,-0.6],[0.4,0.4,-0.1,0],[0,0.2,0.2,0.1],[0,0.2,-0.3,0.4],[-0.2,-0.3,0,-0.3],[-0.1,-0.8,0.4,-0.2],[-0.1,0,0.2,0.6],[0,0.1,0.1,0],[0,0.2,-0.2,-0.4],[-0.6,0.8,0.2,-0.6]],"b2":[0.1,0.3,-0.2,-0.1]},"ln3":{"g":[0.4,0.5,0.5,0.8],"b":[0.1,-0.1,0,0.3]}},{"self":{"Wq":[[0,0.1,0.2,-0.3],[0.3,-0.1,-0.3,-0.2],[-0.1,0.5,-0.2,0.1],[0.2,-0.1,-0.4,0.1]],"Wk":[[-0.1,0.2,0.6,-0.6],[0.2,-0.2,0.2,0.2],[0.1,0.4,0,-0.1],[0.1,-0.1,0.1,0.1]],"Wv":[[-0.2,0.2,-0.2,0.2],[-0.4,-0.4,0.3,-0.8],[-0.5,-0.5,0,0.1],[0.1,0.9,-0.4,0.3]],"Wo":[[0.5,0.1,0.1,-0.3],[0.9,0.3,-0.1,-0.9],[-0.1,0,0,0.6],[0.1,0.3,-0.2,-0.7]]},"ln1":{"g":[1,0.9,0.8,1.2],"b":[0,0.1,0.1,-0.2]},"cross":{"Wq":[[0.1,-1,-0.6,1],[-0.1,0.8,-0.3,-0.2],[-0.4,0.5,1.1,-1.1],[1.1,0.5,0.1,0.6]],"Wk":[[-0.9,-0.5,0.3,-0.4],[0.8,-1,-1,1],[0.7,0.4,-0.5,0.5],[0.3,0.6,0.4,-0.9]],"Wv":[[-0.6,0.7,0.3,-0.2],[0.3,-0.1,-0.4,-0.2],[-0.2,0,-0.4,-0.1],[-0.4,-0.5,0.6,0]],"Wo":[[0,-0.2,0.7,0.2],[0.2,-0.1,-0.6,0.9],[0,0.8,-0.7,0.4],[0.2,0.1,0,-0.1]]},"ln2":{"g":[1,1.1,1,0.9],"b":[-0.5,0.3,0.3,-0.3]},"ffn":{"W1":[[-1.5,-0.3,-0.2,-0.4,-0.4,0,0,-1.5,0.5,-1,1.1,-0.5,-0.2,0.7,0.1,-1],[1.3,-0.2,0.9,-0.4,-0.1,-0.3,0,0.5,0.1,1.3,-0.1,0.4,1.3,0,0.1,-0.1],[0.1,0.2,-0.3,-0.5,-0.1,0.7,-1.2,0.5,0.6,0.7,-0.1,-0.7,-1.3,-0.2,0.5,1.1],[0,0.5,0.1,1,-0.2,-0.1,1.3,0.4,-1.2,-0.7,-0.5,0.7,-0.4,-0.1,-1.1,-0.6]],"b1":[-0.3,-0.5,-0.4,-0.1,-0.7,-0.3,-0.4,-0.4,-0.7,0.5,0,-0.9,-0.1,-0.1,-0.3,-0.2],"W2":[[1.4,0.4,-1,-0.2],[0.5,-0.5,-0.1,-0.1],[-1,-0.2,0.6,0.4],[-0.4,0.7,-0.5,-0.7],[-0.4,0.2,0.3,0],[0.1,-0.6,0.2,0.1],[1.3,1,-1.3,-0.1],[-1.5,1.3,0.3,0.4],[0.8,0.1,-1.1,0.2],[-0.9,-0.3,-0.7,1.2],[-0.5,0.2,0.9,-0.6],[0,-0.9,1.5,0.5],[0.7,-1.3,0.9,0.6],[-0.4,0.5,-0.1,-0.1],[0.9,0.5,-1,0.6],[-0.5,-1.4,0.8,1.4]],"b2":[-0.4,0.2,0.2,-0.2]},"ln3":{"g":[1.5,1.5,1.5,0.9],"b":[-0.5,0.3,0.1,-0.6]}}]},"init_weights":{"E":[[-0.1,0.3,-0.5,0.1],[0.5,-0.2,1.1,-1.1],[0,-0.2,0.2,-0.2],[0.6,0.1,0.4,0.3],[0.2,0.7,-0.4,-1.2],[0.7,0.4,-0.1,0],[0.4,1.6,1.3,-0.8],[0.7,0.3,1.7,-0.1],[-0.3,-0.2,-0.2,0.2],[0.5,-1.6,0.9,-0.2],[0.4,1.3,-1.1,0.4],[-0.6,-0.4,0.9,1],[0.4,0.8,-0.1,0.4]],"enc":[{"att":{"Wq":[[-0.8,0.7,-0.5,0.6],[0.4,0.5,0.9,-0.7],[-0.3,-0.4,-0.4,-0.9],[0.2,0.3,0.3,-0.1]],"Wk":[[1,0.2,-0.7,-0.1],[0.2,0.1,-0.3,0],[0.6,0,-0.3,-0.2],[0.3,-0.4,0.3,0.7]],"Wv":[[0.2,0.5,-0.1,0],[0.3,0.3,0.2,0.4],[-0.6,0.6,-0.6,-0.4],[0.6,0.3,0.4,0.2]],"Wo":[[1.1,-0.2,-0.4,-1.3],[-0.6,-0.1,0.1,-0.4],[0,1.2,-0.4,0.1],[0.4,0,0,0]]},"ln1":{"g":[1,1,1,1],"b":[0,0,0,0]},"ffn":{"W1":[[0.8,-0.5,-0.3,-0.4,-0.4,-0.8,-0.1,0.5,0.1,0,0,-0.6,0.7,0.4,-0.1,0.1],[0.6,-1.4,-0.2,-0.6,0.5,-1.5,-0.8,0,-0.6,-0.2,-0.2,1.3,0.4,-0.5,-0.9,-0.2],[0.2,0,-0.8,-0.1,0,0.3,0.3,0,0,-0.1,-0.3,-0.5,0.6,-0.4,-0.5,0.7],[1.1,-0.6,1.2,0.7,0.1,-0.6,-0.3,0.1,0.3,0,-0.2,1,0.6,-0.2,-0.7,-0.9]],"b1":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"W2":[[0.4,-0.2,0.2,0.6],[0.1,0.2,0.3,0.4],[-0.1,0.4,-0.2,0.7],[-0.2,0.6,0.5,0.7],[0.4,0.5,-0.2,0.1],[0.1,-0.3,-0.3,-0.3],[0.9,0.1,-0.1,-0.2],[-0.4,0,0.4,-0.5],[0.7,-0.1,-0.3,0.4],[-0.6,0.4,0.5,-1.1],[0.1,-0.1,-0.2,-0.6],[-0.4,-0.8,0.2,0.4],[0.3,0.6,-0.5,0.6],[0.3,0.3,0.2,0.2],[-0.4,0.3,0,0.3],[-0.1,-0.2,-0.9,0.6]],"b2":[0,0,0,0]},"ln2":{"g":[1,1,1,1],"b":[0,0,0,0]}},{"att":{"Wq":[[-0.3,0,-0.5,-0.7],[0.3,-0.1,0,0.5],[-0.1,-0.3,-0.6,0.8],[0.4,0,0.5,0.4]],"Wk":[[-0.1,0.1,-0.6,0.4],[0.3,0.1,-0.5,-0.2],[-0.3,0,0.2,-0.3],[-0.2,-0.7,0.3,-0.2]],"Wv":[[-0.1,-0.1,-1,-0.2],[-0.1,-0.8,-0.5,0.6],[0.2,0.6,0.6,0.3],[-0.1,0.7,0.6,0.8]],"Wo":[[-0.4,0.2,-0.5,0.3],[0.7,-0.6,0.2,0.4],[0.1,-0.2,-0.3,-0.8],[-0.3,0.2,0.2,0.4]]},"ln1":{"g":[1,1,1,1],"b":[0,0,0,0]},"ffn":{"W1":[[-0.2,-0.4,-0.5,-0.3,-0.1,0.1,0.5,0.3,1,-0.1,-0.3,-0.7,0.6,0,-0.2,-0.6],[0.2,-0.2,-0.6,-0.1,0,0.1,0.3,-0.6,0.2,-0.2,0.1,0.4,0.6,0.4,-0.3,-0.1],[0.2,0.2,0.1,-0.1,-0.1,0.5,0.2,-0.5,-0.4,0.5,-0.2,0.1,0.2,-0.1,0.4,-0.5],[-0.2,0.7,0.4,1,-0.2,0.2,-0.6,-0.2,0.7,0.2,0,0.6,0.2,0.4,-1.9,0.4]],"b1":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"W2":[[-0.2,-0.1,0.6,-0.3],[-0.5,-0.3,-0.7,-0.4],[0.2,0.2,0.6,0.3],[-0.1,-0.3,-0.4,0],[-0.7,0.3,-0.2,-0.1],[0.1,0.2,-0.5,-0.3],[0.3,-0.3,0.3,-0.2],[-0.1,0.1,0.2,1],[0.1,0.7,0.1,0.6],[0.1,-0.1,0,0],[0.3,-0.5,0.2,-0.4],[0.4,0.1,-0.4,0.4],[0.2,0,-0.5,-0.2],[0.2,0.2,0.3,0.3],[-0.1,0.3,-0.3,0.1],[0,0.6,-0.4,-0.2]],"b2":[0,0,0,0]},"ln2":{"g":[1,1,1,1],"b":[0,0,0,0]}}],"dec":[{"self":{"Wq":[[0.1,0.3,-0.6,0.3],[-0.2,-0.4,-0.3,-0.1],[-0.2,-0.5,0.8,0.2],[0.6,0.4,-0.2,-0.6]],"Wk":[[0.3,-0.1,0,0.6],[0.3,-0.2,-0.6,0.1],[0.7,-0.4,-0.1,-0.5],[0.6,0.1,-0.3,-0.1]],"Wv":[[0,0.6,0,0.6],[-0.2,0,0.2,-0.1],[-0.8,0.2,-0.9,0.1],[0.1,-0.8,-0.1,-0.6]],"Wo":[[0.1,-0.7,-0.4,-0.6],[0.2,0.2,1.1,0.1],[0.7,-0.5,0.3,-0.2],[0.4,0.2,0.6,0]]},"ln1":{"g":[1,1,1,1],"b":[0,0,0,0]},"cross":{"Wq":[[0.8,-0.4,0.7,-1],[-0.1,0.1,0.3,0.3],[-0.4,0.1,-0.9,0],[-0.2,0.1,0.1,-0.1]],"Wk":[[-0.2,0,-0.2,0.9],[-0.5,0.4,-0.5,-0.9],[0,-1.6,0.1,-0.7],[0.2,-0.5,-0.2,-0.9]],"Wv":[[0,-0.6,0.2,0.3],[-0.2,-1.2,-0.2,-0.5],[0.1,0.1,-0.1,0.2],[0.3,-1.1,-0.1,-0.6]],"Wo":[[-0.3,-0.4,0.6,0.4],[-0.4,-0.4,-0.1,0],[0.1,-0.2,-1.1,0.4],[-0.2,0,0.1,0.2]]},"ln2":{"g":[1,1,1,1],"b":[0,0,0,0]},"ffn":{"W1":[[-0.4,-1.2,-0.1,0.7,0.4,-0.7,0,0.3,0.4,-1,-0.2,0.2,-0.2,-0.2,-0.7,0.4],[-0.7,0.8,-0.2,0.4,-0.6,0,0.6,-0.2,-0.4,-0.4,-0.5,1.4,-0.3,-0.9,0.2,0.6],[0.6,0.3,0.4,-0.3,-0.7,-0.9,0.8,0,-0.5,0.4,-0.2,-0.2,-0.4,0.1,1,-0.1],[0.2,0.8,0.6,0.3,0.7,-0.7,-0.5,0,0.3,0.9,-0.1,-0.8,-0.3,0.1,-0.3,-0.3]],"b1":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"W2":[[-0.1,-0.7,0,0],[0.5,0.5,0.4,-0.4],[-0.2,-0.2,0.2,-0.2],[0.1,-0.1,0.1,0.3],[-0.3,-0.4,-0.3,0.1],[0.7,0.2,0.3,-0.2],[0,0,-0.4,0.2],[0.4,0.2,0.4,0.1],[-0.3,0.5,0.3,0.2],[0.1,0.4,-0.2,0.1],[-0.6,-0.5,0.1,-0.5],[0,-0.6,-0.4,-0.3],[-0.2,0.2,0.4,0.7],[-0.1,0.1,0.3,0],[-0.3,0,-0.3,0.1],[0.1,0.1,-0.2,-0.2]],"b2":[0,0,0,0]},"ln3":{"g":[1,1,1,1],"b":[0,0,0,0]}},{"self":{"Wq":[[-0.4,0.3,-0.2,-0.1],[1.1,-0.7,-0.5,0.1],[0.1,0.6,-1.2,0.1],[0,-0.1,-0.6,0.3]],"Wk":[[0.4,0.3,0.7,-1],[-0.2,-0.4,0.6,-0.1],[0,0.5,-0.1,-0.3],[0.6,-0.2,0.2,0.3]],"Wv":[[-0.6,0.5,-0.1,0.2],[-0.1,0.7,0,-0.7],[-0.5,-0.4,-0.1,0.6],[-0.6,0,-0.5,0.3]],"Wo":[[-0.3,0.7,0.5,-0.4],[0.1,0.4,0,-0.6],[0.4,0.3,-0.2,0.5],[-0.1,0,-0.8,-0.5]]},"ln1":{"g":[1,1,1,1],"b":[0,0,0,0]},"cross":{"Wq":[[0.4,0.3,0.3,0.4],[0.4,-0.3,-0.6,0.4],[-0.4,-0.1,0.8,0.4],[0.1,1.1,-0.2,0]],"Wk":[[-0.1,-0.1,-0.6,0.2],[0.4,-0.5,-0.7,-0.1],[-0.2,0.4,-0.2,0.3],[0.7,-0.1,0.7,-0.7]],"Wv":[[-0.7,0.5,0.7,-0.5],[0.6,-0.2,-0.8,0.2],[-0.6,0.3,-0.7,-0.3],[-0.3,-0.7,0.1,0.1]],"Wo":[[0.3,0.2,0.6,0],[-0.2,0.2,-0.4,1.1],[0.8,1,-0.4,-0.5],[0.1,-0.2,-0.2,0.4]]},"ln2":{"g":[1,1,1,1],"b":[0,0,0,0]},"ffn":{"W1":[[-1.1,1,0,-0.1,0,0.3,0.2,-0.5,-0.5,-0.6,0.6,0,0.2,0.7,-0.7,0],[0.7,-0.5,0.6,-0.3,-0.7,0,-0.6,-0.7,0.2,0.5,-0.2,-0.2,0.1,0,0,-0.9],[0,0,0.2,0,-0.4,-0.1,-0.2,0.1,0.2,-0.5,0.9,0.1,-0.6,1.1,0.5,-0.1],[0.1,0,0.1,0.2,-0.2,-0.1,0.7,-0.6,-0.7,-0.8,0.4,-0.3,-0.1,-0.3,-0.6,-0.7]],"b1":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"W2":[[0.5,0.4,-0.1,0.6],[0.5,-0.3,-0.1,-0.6],[-0.4,-0.6,-0.4,0.6],[-0.1,-0.5,-0.5,0],[0,0.4,0,0.3],[0.2,-0.4,0,0.1],[0.3,-0.2,-0.3,0.6],[-0.3,0.4,0,0.4],[0.1,-0.1,0.2,-0.3],[-0.2,-0.1,-0.4,0.1],[0.4,-0.2,-0.3,-0.1],[-0.3,0.5,-0.4,-0.1],[0.1,-0.7,0.5,0],[-0.2,0.3,-0.7,0.5],[0.7,0.7,-0.5,0.1],[-0.5,0.2,-0.7,-0.5]],"b2":[0,0,0,0]},"ln3":{"g":[1,1,1,1],"b":[0,0,0,0]}}]},"init_loss":3.8023,"curve":[3.8023,2.1001,1.8452,1.7842,1.6852,1.662,1.5475,1.3376,1.2255,1.0675,1.04,1.2405,0.9885,0.8882,0.8039,0.7392,1.4867,1.0713,0.9573,0.7899,0.7974,1.099,0.7653,0.7643,0.7795,0.7122,0.6819,0.6578,1.4897,1.05,0.9717,0.8838,0.7936,0.731,0.6895,0.6643,0.9777,0.8383,0.7271,0.6746,0.6432,0.628,0.6213,0.6166,0.6133,0.6111,0.6096,0.6084,0.6073,0.6064,0.6056,0.6049,0.9179,0.6913,0.6374,0.617,0.612,0.6076,0.6055,0.6042,0.6033,0.6026,0.6019,0.6014,0.601,0.6005,0.6001,0.5998,0.5994,0.5991,0.5988,0.5985,0.5983,0.598,0.5978,0.5975,0.5973,0.5971,0.5969,0.5967,0.5965,0.5963,0.5961,0.5965,0.6725,0.6191,0.6066,0.6017,0.599,0.5975,0.5965,0.596,0.5957,0.5954,0.5952,0.595,0.5948,0.5946,0.5944,0.5943,0.5941],"curve_plain":[3.8334,1.9974,1.6897,1.5833,1.4491,1.4286,1.2857,1.0397,0.8862,0.6627,0.6229,0.8803,0.6027,0.4792,0.3492,0.2598,1.1131,0.6969,0.5803,0.3502,0.3252,0.6742,0.3313,0.3105,0.3254,0.246,0.1997,0.1787,1.1153,0.697,0.6305,0.4893,0.3494,0.2629,0.2016,0.1688,0.5256,0.4125,0.2814,0.2067,0.1457,0.1286,0.1284,0.1306,0.1298,0.1284,0.128,0.1277,0.1271,0.1267,0.1262,0.126,0.487,0.2359,0.1598,0.1274,0.1245,0.1253,0.1265,0.1262,0.1255,0.1248,0.1245,0.1243,0.1244,0.1242,0.1241,0.124,0.1239,0.1239,0.1237,0.1235,0.1235,0.1234,0.1233,0.1232,0.1232,0.123,0.123,0.123,0.1229,0.1229,0.1228,0.124,0.2302,0.146,0.1182,0.1203,0.1259,0.1232,0.1226,0.1226,0.1223,0.1225,0.1225,0.1223,0.1221,0.1221,0.122,0.1219,0.1218],"curve_every":10,"steps":6000,"final_loss":0.564,"final_plain_ce":0.1036,"seed":3,"weight_decay":0.01};
+  const VOCAB = M.vocab, ID = Object.fromEntries(M.vocab.map((w, i) => [w, i]));
+  const C = M.config, D = C.d_model, H = C.h, DK = C.d_k, DFF = C.d_ff, EPS = C.eps;
+  const PAD = 0, BOS = 1, EOS = 2;
+  // ---- linear algebra on plain arrays ----
+  const mm = (A, B) => A.map(r => B[0].map((_, j) => r.reduce((s, a, k) => s + a * B[k][j], 0)));
+  const T = A => A[0].map((_, j) => A.map(r => r[j]));
+  const add = (A, B) => A.map((r, i) => r.map((v, j) => v + B[i][j]));
+  const sc = (A, s) => A.map(r => r.map(v => v * s));
+  const cols = (A, a, b) => A.map(r => r.slice(a, b));
+  const zeros = (r, c) => Array.from({ length: r }, () => Array(c).fill(0));
+  const lerpM = (A, B, t) => A.map((r, i) => r.map((v, j) => v + (B[i][j] - v) * t));
+  const softmax = z => { const f = z.filter(Number.isFinite); if (!f.length) return z.map(() => 0);
+    const m = Math.max(...f), e = z.map(v => Number.isFinite(v) ? Math.exp(v - m) : 0), s = e.reduce((a, b) => a + b, 0); return e.map(v => v / s); };
+  const mean = v => v.reduce((a, b) => a + b, 0) / v.length;
+  const ids = s => s.trim().split(/\s+/).map(w => ID[w]);
+  const words = a => a.map(i => VOCAB[i]);
+  // ---- the pieces ----
+  function pe(L, d = D) {                // sinusoidal positional encoding (Vaswani et al. 2017, § 3.5)
+    return Array.from({ length: L }, (_, pos) => Array.from({ length: d }, (_, j) => {
+      const i = j - (j % 2), ang = pos / Math.pow(10000, i / d); return j % 2 ? Math.cos(ang) : Math.sin(ang); }));
+  }
+  function embedTok(a, W = M.weights) { return a.map(t => W.E[t].map(v => v * Math.sqrt(D))); }   // E[id] · √d_model
+  function embed(a, o = {}) { const W = o.W || M.weights, e = embedTok(a, W), p = pe(a.length), al = o.pos ?? 1;
+    return e.map((r, i) => r.map((v, j) => v + al * p[i][j])); }
+  function layernorm(x, q) {               // per row (per token): over the d_model features
+    const mu = x.map(mean), va = x.map((r, i) => mean(r.map(v => (v - mu[i]) ** 2)));
+    const hat = x.map((r, i) => r.map(v => (v - mu[i]) / Math.sqrt(va[i] + EPS)));
+    return { mu, va, hat, out: hat.map(r => r.map((v, j) => q.g[j] * v + q.b[j])) };
+  }
+  // keep[i][j] = true where query i may attend to key j
+  function mha(xq, xkv, q, keep, o = {}) {
+    const h = o.h || H, dk = D / h, s = o.scale ?? 1 / Math.sqrt(dk);
+    const Q = mm(xq, q.Wq), K = mm(xkv, q.Wk), V = mm(xkv, q.Wv), heads = [];
+    for (let k = 0; k < h; k++) {
+      const Qh = cols(Q, k * dk, (k + 1) * dk), Kh = cols(K, k * dk, (k + 1) * dk), Vh = cols(V, k * dk, (k + 1) * dk);
+      const raw = mm(Qh, T(Kh)), scaled = sc(raw, s);
+      const masked = scaled.map((r, i) => r.map((v, j) => keep && !keep[i][j] ? -Infinity : v));
+      const A = masked.map(softmax), out = mm(A, Vh);
+      heads.push({ Q: Qh, K: Kh, V: Vh, raw, scaled, masked, A, out });
+    }
+    const cat = heads[0].out.map((_, i) => heads.flatMap(hd => hd.out[i])), out = mm(cat, q.Wo);
+    return { Q, K, V, heads, cat, out };
+  }
+  function ffn(x, q) { const pre = add(mm(x, q.W1), x.map(() => q.b1)), hid = pre.map(r => r.map(v => Math.max(0, v)));
+    return { pre, hid, out: add(mm(hid, q.W2), x.map(() => q.b2)) }; }
+  const padKeep = (Lq, src) => Array.from({ length: Lq }, () => src.map(t => t !== PAD));
+  const causalKeep = L => Array.from({ length: L }, (_, i) => Array.from({ length: L }, (_, j) => j <= i));
+  // ---- encoder (post-LayerNorm, as in the 2017 paper) ----
+  function encode(src, o = {}) {
+    const W = o.W || M.weights, x0 = embed(src, o), layers = []; let x = x0;
+    const keep = o.keep || (o.noPadMask ? null : padKeep(src.length, src));
+    (W.enc.slice(0, o.layers ?? W.enc.length)).forEach(l => {
+      const t = { in: x }; t.att = mha(x, x, l.att, keep, o);
+      t.res1 = o.noRes ? t.att.out : add(x, t.att.out); t.ln1 = layernorm(t.res1, l.ln1); x = t.ln1.out;
+      t.ffn = ffn(x, l.ffn); t.res2 = o.noRes ? t.ffn.out : add(x, t.ffn.out); t.ln2 = layernorm(t.res2, l.ln2); x = t.ln2.out;
+      layers.push(t);
+    });
+    return { x0, layers, out: x };
+  }
+  // ---- decoder: masked self-attention, cross-attention, FFN; logits through the tied embedding ----
+  function decode(din, mem, src, o = {}) {
+    const W = o.W || M.weights, y0 = embed(din, o), layers = []; let y = y0;
+    const self = o.selfKeep || (o.noCausal ? null : causalKeep(din.length)), cross = padKeep(din.length, src);
+    W.dec.forEach(l => {
+      const t = { in: y }; t.self = mha(y, y, l.self, self, o); t.res1 = add(y, t.self.out); t.ln1 = layernorm(t.res1, l.ln1); y = t.ln1.out;
+      t.cross = mha(y, mem, l.cross, cross, o); t.res2 = add(y, t.cross.out); t.ln2 = layernorm(t.res2, l.ln2); y = t.ln2.out;
+      t.ffn = ffn(y, l.ffn); t.res3 = add(y, t.ffn.out); t.ln3 = layernorm(t.res3, l.ln3); y = t.ln3.out;
+      layers.push(t);
+    });
+    const logits = mm(y, T(W.E));
+    return { y0, layers, out: y, logits, probs: logits.map(softmax) };
+  }
+  // ---- generation: greedy (argmax) or sampling with temperature (seeded, so it replays exactly) ----
+  function rng(seed) { let a = seed >>> 0; return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+  function generate(src, o = {}) {
+    const mem = encode(src, o).out, din = [BOS], steps = [], R = o.temp ? rng(o.seed ?? 1) : null;
+    for (let s = 0; s < (o.max ?? 6); s++) {
+      const d = decode(din, mem, src, o), lg = d.logits[d.logits.length - 1];
+      const p = o.temp ? softmax(lg.map(v => v / o.temp)) : softmax(lg);
+      let nx; if (R) { let u = R(), c = 0; nx = p.findIndex(v => (c += v) >= u); if (nx < 0) nx = p.length - 1; }
+      else nx = lg.indexOf(Math.max(...lg));
+      steps.push({ din: [...din], logits: lg, probs: p, next: nx }); din.push(nx); if (nx === EOS) break;
+    }
+    return { steps, out: din.slice(1), text: words(din.slice(1).filter(t => t !== EOS)).join(' ') };
+  }
+  const xent = (p, target) => -Math.log(p[target]);
+  return { M, W: M.weights, W0: M.init_weights, VOCAB, ID, D, H, DK, DFF, EPS, PAD, BOS, EOS, PAIRS: M.pairs,
+    mm, T, add, sc, cols, zeros, lerpM, softmax, mean, ids, words, pe, embedTok, embed, layernorm, mha, ffn,
+    padKeep, causalKeep, encode, decode, generate, rng, xent };
+})();
+// number formatting: a real minus sign, fixed decimals (toFixed rounds like the lab's check() helper)
+const fmt = (v, d = 2) => (v < 0 && Math.abs(v).toFixed(d) !== (0).toFixed(d) ? '−' : '') + Math.abs(v).toFixed(d);
+const fmtS = (v, d = 2) => (v < 0 ? '−' : '+') + Math.abs(v).toFixed(d);
+const vec = (r, d = 2) => '(' + r.map(v => fmt(v, d)).join(', ') + ')';
+const texNum = (v, d = 2) => (v < 0 && Math.abs(v).toFixed(d) !== (0).toFixed(d) ? '-' : '') + Math.abs(v).toFixed(d);
+// a matrix as KaTeX: texMat(A, 2, '#58C4DD') or with a per-cell colour function (i, j) => '#hex' | null
+function texMat(A, d = 2, color = null) {
+  const cell = (v, i, j) => { const s = Number.isFinite(v) ? texNum(v, d) : (v < 0 ? '-\\infty' : '\\infty');
+    const c = typeof color === 'function' ? color(i, j) : color; return c ? `\\textcolor{${c}}{${s}}` : s; };
+  return '\\begin{bmatrix}' + A.map((r, i) => r.map((v, j) => cell(v, i, j)).join(' & ')).join(' \\\\ ') + '\\end{bmatrix}';
+}
+/* @end:tf:model */
+const esc = w => w.replace('<', '&lt;').replace('>', '&gt;');
+const VOC = TF.VOCAB.map(esc);
+// ---- three families as "who may attend to whom" over one stream: the cat sleeps | <bos> le chat dort ----
+const STREAM = ['the', 'cat', 'sleeps', '<bos>', 'le', 'chat', 'dort'], NST = STREAM.length, NSRC = 3;
+const FAM = ['encoder–decoder', 'decoder-only', 'encoder-only'];
+const allowed = (f, i, j) => f === 2 ? true : f === 1 ? j <= i : (i < NSRC ? j < NSRC : j < NSRC || j <= i);
+const LOSSPOS = [[0, 0, 0, 1, 1, 1, 1], [0, 0, 1, 1, 1, 1, 1], [0, 1, 0, 0, 0, 1, 0]];   // where a prediction is scored
+const LOSSWHAT = [['', '', '', 'le', 'chat', 'dort', '&lt;eos&gt;'], ['', '', '&lt;bos&gt;', 'le', 'chat', 'dort', '&lt;eos&gt;'], ['', 'cat', '', '', '', 'chat', '']];
+const ENC_A = TF.encode(TF.ids('the cat sleeps')).out, ENC_B = TF.encode(TF.ids('the fish sleeps')).out;
+const BIDI = Math.max(...ENC_A[0].map((v, j) => Math.abs(v - ENC_B[0][j])));
+// ---- RoPE on real vectors: decoder layer 0, head 0 (d_k = 2, one rotating pair, θ = 1 rad per position) ----
+const SQ = Math.sqrt(TF.D), emb = w => TF.W.E[TF.ID[w]].map(v => v * SQ), LD = TF.W.dec[0].self;
+const head0 = (x, M) => TF.mm([x], M)[0].slice(0, TF.DK);
+const QW = 'chat', KW = 'le', QP = 2, KP = 1;                        // "chat" at position 2 reads "le" at position 1
+const q0 = head0(emb(QW), LD.Wq), k0 = head0(emb(KW), LD.Wk);
+const rot = (v, a) => [v[0] * Math.cos(a) - v[1] * Math.sin(a), v[0] * Math.sin(a) + v[1] * Math.cos(a)];
+const dot2 = (a, b) => (a[0] * b[0] + a[1] * b[1]) / Math.sqrt(TF.DK);
+const ropeScore = s => dot2(rot(q0, QP + s), rot(k0, KP + s));
+const absScore = s => { const P = TF.pe(QP + s + 1); return dot2(head0(emb(QW).map((v, j) => v + P[QP + s][j]), LD.Wq), head0(emb(KW).map((v, j) => v + P[KP + s][j]), LD.Wk)); };
+const R0 = ropeScore(0), R10 = ropeScore(10), RAW = dot2(q0, k0), FAR = dot2(rot(q0, QP + 3), rot(k0, KP));   // FAR: 4 apart instead of 1
+const ABS = [0, 10].map(absScore), ABSR = [...Array(41)].map((_, s) => absScore(s)), ABSMIN = Math.min(...ABSR), ABSMAX = Math.max(...ABSR);
+// ---- ALiBi (an ablation on this model): decoder layer 0 head 0, row "dort", bias −m·(i − j) ----
+const SRC = TF.ids('the cat sleeps'), MEM = TF.encode(SRC).out, DIN = [TF.BOS, ...TF.ids('le chat dort')];
+const DH = TF.decode(DIN, MEM, SRC).layers[0].self.heads[0];
+const alibi = m => DH.scaled.map((r, i) => TF.softmax(r.map((v, j) => j > i ? -Infinity : v - m * (i - j))));
+const AL0 = alibi(0), AL5 = alibi(0.5);
+// ---- RMSNorm vs LayerNorm on the residual row of "cat" (encoder layer 0, episode 4) ----
+const ENC = TF.encode(SRC), H = ENC.layers[0].res1[1];
+const MU = TF.mean(H), VA = TF.mean(H.map(v => (v - MU) ** 2)), RMS = Math.sqrt(TF.mean(H.map(v => v * v)));
+const LNH = H.map(v => (v - MU) / Math.sqrt(VA + TF.EPS)), RMSH = H.map(v => v / Math.sqrt(RMS * RMS + TF.EPS));
+// ---- activations on a grid of 25 inputs ----
+const erf = x => { const t = 1 / (1 + 0.3275911 * Math.abs(x)), y = 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-x * x); return x >= 0 ? y : -y; };
+const ACT = [x => Math.max(0, x), x => 0.5 * x * (1 + erf(x / Math.SQRT2)), x => x / (1 + Math.exp(-x))], ACTN = ['ReLU', 'GELU', 'SiLU'];
+const XS = [...Array(25)].map((_, i) => -3 + i * 0.25);
+const fine = [...Array(601)].map((_, i) => -6 + i * 0.01), MIN_G = Math.min(...fine.map(ACT[1])), MIN_S = Math.min(...fine.map(ACT[2]));
+// ---- mixture of experts: an ILLUSTRATIVE router (seeded random weights, not trained) on the encoder output ----
+const NE = 4, TOPK = 2, RG = TF.rng(7), WR = [...Array(TF.D)].map(() => [...Array(NE)].map(() => (RG() - 0.5) * 2));
+const RL = TF.mm(ENC.out, WR), RP = RL.map(TF.softmax);
+const TOP = RP.map(p => p.map((v, e) => [v, e]).sort((a, b) => b[0] - a[0]).slice(0, TOPK).map(x => x[1]));
+const FFN_P = TF.D * TF.DFF + TF.DFF + TF.DFF * TF.D + TF.D;           // one expert = our FFN: 148 parameters
+const fa = (v, d = 2) => (Math.abs(v) < 0.5 * 10 ** -d ? 0 : v).toFixed(d);
+const deg = a => Math.round(((a * 180 / Math.PI) % 360 + 360) % 360);
+const angBetween = (a, b) => { let d = Math.atan2(b[1], b[0]) - Math.atan2(a[1], a[0]); d = ((d + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI; return Math.abs(d); };
+
+/* =====================================================================
+   2. [TOPIC] THE SCRIPT
+   ===================================================================== */
+const V3 = {
+  title:  { az: 0.3, el: 0.9, dist: 24, tx: 0, ty: 0, tz: 2 },
+  fam:    { az: 0.16, el: 0.82, dist: 10, tx: 0, ty: 0.3, tz: 0.9 },
+  fam2:   { az: 0.34, el: 0.62, dist: 9.6, tx: 0, ty: 0.4, tz: 0.9 },
+  famT:   { az: 0.5, el: 0.85, dist: 12, tx: 1.2, ty: 0, tz: 0.9 },
+  rope:   { az: 0.0, el: 1.0, dist: 8.9, tx: 12.6, ty: 0, tz: 0.7 },
+  rope2:  { az: 0.14, el: 0.86, dist: 8.9, tx: 12.6, ty: 0.3, tz: 0.7 },
+  tweak:  { az: 0.06, el: 0.92, dist: 9.4, tx: 13.4, ty: 0, tz: 1.0 },
+  alibi:  { az: 0.18, el: 0.75, dist: 6.6, tx: 13.0, ty: 0.4, tz: 6.6 },
+  norm:   { az: 0.2, el: 0.7, dist: 7.5, tx: -11.4, ty: 0.5, tz: 0 },
+  norm2:  { az: 0.36, el: 0.52, dist: 7.5, tx: -11.4, ty: 0.6, tz: 0.4 },
+  act:    { az: 0.0, el: 0.42, dist: 7.6, tx: -12, ty: 0.8, tz: 7.0 },
+  act2:   { az: 0.25, el: 0.36, dist: 7.4, tx: -12, ty: 0.7, tz: 7.0 },
+  moe:    { az: 0.16, el: 0.8, dist: 7.4, tx: 0.4, ty: 0.4, tz: 8.8 },
+  moe2:   { az: 0.36, el: 0.6, dist: 7.2, tx: 0.4, ty: 0.6, tz: 8.8 },
+  far:    { az: 0.26, el: 0.8, dist: 11.5, tx: 0.4, ty: 0.2, tz: 1.6 },
+};
+const CHAPTERS = ['Three families', 'Positions', 'Normalisation', 'Activations', 'Experts', 'Zoom out'];
+const BEATS = [
+  { ch: 0, dur: 4.5, T: 1, set: { titleOp: 1, cam: V3.title }, cap: '' },
+  { ch: 0, T: 3, set: { titleOp: 0, famOp: 1, fam: 0, cam: V3.fam }, code: 'masks',
+    cap: `The 2017 model has an encoder and a decoder. BERT keeps only the encoder, GPT only the decoder. The clearest way to see the difference: who may attend to whom, over one stream of 7 tokens.` },
+  { ch: 0, T: 3.5, set: { lossOp: 1 }, code: 'masks',
+    cap: `Our model, encoder–decoder: the source sees the whole source; each target token sees the source (cross-attention) and its own past (causal). Blue reads the source, yellow the target, red is blocked. Below: the scored positions.` },
+  { ch: 0, T: 1.5, set: {},
+    cap: `GPT has no encoder and no cross-attention. So how could it translate “the cat sleeps”?`,
+    predict: { q: 'A decoder-only model gets the same job. What does it do with the source sentence?',
+      options: ['It cannot translate without an encoder', 'It reads the source as a prompt, under the same causal mask', 'It needs cross-attention added back'], correct: 1,
+      explain: 'Everything becomes one stream: “the cat sleeps <bos> le chat dort”. The source is just the earlier part of the prompt; the causal mask covers all of it.' } },
+  { ch: 0, T: 3.5, set: { fam: 1, cam: V3.fam2 }, code: 'masks',
+    cap: `Decoder-only: one causal triangle over the whole stream. The source tokens now only see their own past, and every position can be scored on the next token: plain language modelling.` },
+  { ch: 0, T: 3.5, set: { fam: 2 }, code: 'masks',
+    cap: () => `Encoder-only: no mask at all, every token sees every token. It can't generate left to right, so BERT is trained by hiding tokens and predicting them. Even “the” changes when “cat” becomes “fish” (by up to ${fmt(BIDI, 2)} here).` },
+  { ch: 0, T: 3, set: { famcardOp: 1, cam: V3.famT },
+    cap: `Same blocks, three masks, three training objectives. That's most of the difference between the families.` },
+
+  { ch: 1, T: 3, set: { famcardOp: 0, famOp: 0.15, lossOp: 0, ropeOp: 1, rp: 0, cam: V3.rope }, code: 'rope',
+    cap: () => `Now the parts. Positions first. Our model adds sinusoids to the embeddings. RoPE instead rotates q and k. Decoder layer 0, head 0 has d<sub>k</sub> = 2, so q (“${QW}”) and k (“${KW}”) are arrows in a plane.` },
+  { ch: 1, T: 3.5, set: { rp: 1 }, code: 'rope',
+    cap: () => `Rotate each by its position: q by ${QP} rad, k by ${KP} rad. The score is still a dot product, ${fmt(R0, 3)}, and it depends only on the angle between the arrows.` },
+  { ch: 1, T: 1.5, set: {},
+    cap: `Now move both tokens 10 positions later, as if the sentence started further into a document.`,
+    predict: { q: 'Both q and k are rotated by 10 more radians. What happens to their score?',
+      options: ['It changes, because both positions changed', 'It stays exactly the same', 'It shrinks, because the tokens are far from the start'], correct: 1,
+      explain: 'Rotating both arrows by the same angle leaves the angle between them unchanged, so the dot product is unchanged. Only the offset m − n matters.' } },
+  { ch: 1, T: 3.5, set: { rp: 2, ropecardOp: 1, cam: V3.rope2 }, role: 'derive', code: 'rope',
+    cap: () => `Both arrows turn 10 rad further, together: score ${fmt(R10, 3)}, unchanged. Rotations compose: (R<sub>m</sub>q)ᵀ(R<sub>n</sub>k) = qᵀR<sub>n−m</sub>k. Only the distance n − m enters the score.` },
+  { ch: 1, T: 3, set: { ropecardOp: 0, scOp: 1 }, code: 'rope',
+    cap: () => `Compare our model's own scheme. With sinusoids added to the embeddings, the same pair scores ${fmt(ABS[0], 2)} at positions ${QP} and ${KP}, and ${fmt(ABS[1], 2)} when both move 10 later. Absolute position leaks into every score.` },
+  { ch: 1, T: 1.5, set: { cam: V3.tweak }, tweak: true, code: 'rope',
+    cap: `Your turn: slide both tokens further into the text and watch the two scores. One of them never moves.` },
+  { ch: 1, T: 3.5, set: { ropeOp: 0, scOp: 0, alOp: 1, alm: 0, cam: V3.alibi }, code: 'alibi',
+    cap: () => `ALiBi drops position vectors altogether: it subtracts m·(distance) from each score. These are the real weights for “dort” (bottom row); “dort” gives the oldest key, &lt;bos&gt;, ${fmt(AL0[3][0], 3)}.` },
+  { ch: 1, T: 3, set: { alm: 1 }, role: 'limit',
+    cap: () => `With a slope of m = 0.5 (steeper than the paper's, to make it visible; and an ablation, since this model wasn't trained with it), &lt;bos&gt; drops to ${fmt(AL5[3][0], 3)} and “dort” itself rises to ${fmt(AL5[3][3], 3)}. Near keys win.` },
+
+  { ch: 2, T: 3, set: { alOp: 0, ropeOp: 0, famOp: 0, normOp: 1, nst: 0, cam: V3.norm }, code: 'rms',
+    cap: () => `Normalisation. Episode 4's LayerNorm on the residual row of “cat”, h = (${H.map(v => fmt(v)).join(', ')}): subtract the mean ${fmt(MU, 3)}, divide by the standard deviation.` },
+  { ch: 2, T: 3, set: { nst: 1, cam: V3.norm2 }, code: 'rms',
+    cap: () => `RMSNorm skips the mean: divide by the root mean square, ${fmt(RMS, 3)}, and that's it. Feature 0 becomes ${fmt(RMSH[0], 2)} instead of ${fmt(LNH[0], 2)}. One statistic instead of two, and no shift.` },
+  { ch: 2, T: 3, set: { normcardOp: 1 }, code: 'prenorm',
+    cap: `The other change is where the norm sits. Our model normalises after each residual add (post-LN); GPT-2 onwards normalises the input to each sublayer (pre-LN), leaving the residual path clean.` },
+
+  { ch: 3, T: 3, set: { normcardOp: 0, normOp: 0, actOp: 1, act: 0, cam: V3.act }, code: 'swiglu',
+    cap: `Activations. Each pillar is f(x) for x from −3 to 3. Our FFN uses ReLU: zero for every negative input, a hard corner at 0.` },
+  { ch: 3, T: 3, set: { act: 1 }, code: 'swiglu',
+    cap: () => `GELU, x·Φ(x), bends smoothly through 0 and dips slightly below it (lowest ${fmt(MIN_G, 3)}). BERT and GPT-2 use it.` },
+  { ch: 3, T: 3, set: { act: 2, cam: V3.act2 }, code: 'swiglu',
+    cap: () => `SiLU, x·σ(x), is similar with a deeper dip (${fmt(MIN_S, 3)}). In SwiGLU it gates a second linear branch: (SiLU(xW₁) ⊙ xW₃)W₂, as in Llama.` },
+  { ch: 3, T: 2.5, set: { swicardOp: 1 }, code: 'swiglu',
+    cap: `Three weight matrices instead of two, so the hidden size shrinks to about 8d/3 to keep the parameter count. Shazeer (2020) found these gated units train to lower loss.` },
+
+  { ch: 4, T: 3, set: { swicardOp: 0, actOp: 0, moeOp: 1, moeS: 0, cam: V3.moe }, code: 'moe',
+    cap: `Mixture of experts replaces the one FFN with several, plus a router. These router probabilities use random, untrained router weights on our 3 encoder rows: an illustration of the mechanics only.` },
+  { ch: 4, T: 3, set: { moeS: 1, cam: V3.moe2 }, code: 'moe',
+    cap: () => `Each token goes to its top ${TOPK} experts, weighted by the renormalised probabilities: “the” → ${TOP[0].map(e => `E${e + 1}`).join(' + ')}, “cat” → ${TOP[1].map(e => `E${e + 1}`).join(' + ')}, “sleeps” → ${TOP[2].map(e => `E${e + 1}`).join(' + ')}.` },
+  { ch: 4, T: 1.5, set: {},
+    cap: `${NE} experts, each the size of our FFN.`,
+    predict: { q: `With ${NE} experts and top-${TOPK} routing, how much of the FFN parameters does one token actually use?`,
+      options: ['All of them', 'Half of them', 'One quarter'], correct: 1,
+      explain: `${TOPK} of ${NE} experts: ${TOPK * FFN_P} of ${NE * FFN_P} parameters. Capacity grows with the number of experts; compute per token grows only with k.` } },
+  { ch: 4, T: 3, set: { moecardOp: 1 }, code: 'moe',
+    cap: () => `So ${NE * FFN_P} FFN parameters, ${TOPK * FFN_P} active per token. At scale, Mixtral 8x7B has 8 experts with top-2: about 47B parameters, about 13B used per token. The price: routing, load balancing, and memory for all of them.` },
+
+  { ch: 5, T: 3, set: { moecardOp: 0, varcardOp: 1, famOp: 1, fam: 1, ropeOp: 1, rp: 1, normOp: 1, nst: 1, actOp: 1, act: 2, moeOp: 0, cam: V3.far },
+    cap: `Put the modern choices together and you get a Llama-style decoder block: pre-RMSNorm, RoPE inside attention, grouped-query K/V, a SwiGLU FFN, under one causal mask.` },
+  { ch: 5, T: 2.5, set: { varcardOp: 0 },
+    cap: `Every one of those is a part you've now seen working on real numbers, in a model small enough to check by hand.` },
+  { ch: 5, dur: 14, T: 1.5, set: { recapOp: 1, famOp: 0, ropeOp: 0, normOp: 0, actOp: 0, moeOp: 0 }, cap: `Families and modern variants.` },
+];
+const DEFAULTS = {
+  cam: V3.title, titleOp: 0, famOp: 0, fam: 0, lossOp: 0, famcardOp: 0, ropeOp: 0, rp: 0, ropecardOp: 0, scOp: 0, alOp: 0, alm: 0,
+  normOp: 0, nst: 0, normcardOp: 0, actOp: 0, act: 0, swicardOp: 0, moeOp: 0, moeS: 0, moecardOp: 0, varcardOp: 0, recapOp: 0,
+};
+const LINEAR = new Set(['rp']);
+
+const CODE = {
+  masks: ['Three families, three masks', `i = np.arange(L)[:, None]; j = np.arange(L)[None, :]
+bert   = np.ones((L, L), bool)              # everyone sees everyone
+gpt    = j <= i                             # causal, whole stream
+encdec = np.where(i < n_src, j < n_src,     # source: the source
+                  (j < n_src) | (j <= i))   # target: source + own past`],
+  rope: ['RoPE on one 2-d pair (PyTorch)', `def rope(x, pos, theta=1.0):            # x: (..., 2)
+    a = pos * theta
+    c, s = torch.cos(a), torch.sin(a)
+    return torch.stack([x[..., 0]*c - x[..., 1]*s, x[..., 0]*s + x[..., 1]*c], -1)
+(rope(q, 2) * rope(k, 1)).sum() / 2**0.5      # ${fa(R0, 3)}
+(rope(q, 12) * rope(k, 11)).sum() / 2**0.5    # ${fa(R10, 3)}  same
+# real models: one theta per pair, theta_i = 10000**(-2i/d)`],
+  alibi: ['ALiBi', `bias = -m * (i - j)                  # linear in the distance
+S = q @ K.T / np.sqrt(d_k) + bias
+S[j > i] = -np.inf                   # still causal
+a = softmax(S[3])   # m=0: ${AL0[3].map(v => fa(v, 2)).join(' ')} | m=0.5: ${AL5[3].map(v => fa(v, 2)).join(' ')}`],
+  rms: ['LayerNorm vs RMSNorm', `h = np.array([${H.map(v => fa(v, 3)).join(', ')}])
+ln  = (h - h.mean()) / np.sqrt(h.var() + eps)      # ${LNH.map(v => fa(v, 2)).join(' ')}
+rms = h / np.sqrt((h**2).mean() + eps)             # ${RMSH.map(v => fa(v, 2)).join(' ')}
+# both then multiply by a learned gain g (LN also adds a bias b)`],
+  prenorm: ['Post-LN vs pre-LN', `# post-LN (2017, this series' model)
+x = LN(x + MHA(x));  x = LN(x + FFN(x))
+# pre-LN (GPT-2, Llama with RMSNorm)
+x = x + MHA(LN(x));  x = x + FFN(LN(x))
+x = LN(x)                       # one final norm before the output`],
+  swiglu: ['FFN variants', `relu_ffn   = lambda x: np.maximum(0, x @ W1) @ W2
+gelu_ffn   = lambda x: gelu(x @ W1) @ W2
+swiglu_ffn = lambda x: (silu(x @ W1) * (x @ W3)) @ W2   # gated
+# silu(x) = x * sigmoid(x);  d_ff ~ 8/3 d_model keeps 3 matrices ~ 2 at 4d`],
+  moe: ['Top-k mixture of experts', `p = softmax(h @ W_router)                 # (L, n_experts)
+top = np.argsort(-p, axis=1)[:, :${TOPK}]           # each token's top-${TOPK}
+w = np.take_along_axis(p, top, 1); w /= w.sum(1, keepdims=True)
+out = sum(w[:, k:k+1] * experts[top[:, k]](h) for k in range(${TOPK}))
+# (per token, in practice: tokens are grouped by expert)`],
+};
+
+/* =====================================================================
+   3. [ENGINE] TIMELINE, DOM HELPERS, 3D STAGE. Shared by every explainer: edit assets/engine/*, then sync.
+   ===================================================================== */
+/* @engine:timeline */
+/* ml-explainer engine: TIMELINE MATHS. The scene is a pure function of time.
+   Needs from the topic (declared earlier): BEATS, DEFAULTS. Optional: LINEAR (Set of keys that advance linearly).
+   Edit here, then run scripts/sync-engine.mjs. */
+const plain = c => String(typeof c === 'function' ? c() : c).replace(/<[^>]+>/g, '');
+// narration: per-beat audio baked in by scripts/voice.mjs (a JSON script element with id mlx-voice). Optional.
+const VOICE = (() => { try { const v = document.getElementById('mlx-voice'); return v ? JSON.parse(v.textContent) : null; } catch { return null; } })();
+const starts = []; let TOTAL = 0;
+// dur defaults to reading time: max(T + 2.5, characters / 16 + 1.5). With narration, a beat also lasts its clip + 0.9 s.
+BEATS.forEach((b, i) => {
+  b.T = b.T ?? 1.5; b.dur = b.dur ?? Math.round(Math.max(b.T + 2.5, plain(b.cap).length / 16 + 1.5));
+  const vd = VOICE && VOICE.clips[i] && VOICE.clips[i].dur; if (vd) b.dur = Math.max(b.dur, Math.ceil((vd + 0.9) * 2) / 2);
+  starts.push(TOTAL); TOTAL += b.dur;
+});
+const ends = []; {
+  let prev = { ...DEFAULTS };
+  BEATS.forEach((b, i) => { const e = { ...prev, ...b.set }; ends.push(e); prev = e; });
+}
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const ease = t => t < .5 ? 4*t*t*t : 1 - Math.pow(-2*t + 2, 3) / 2;
+const lerp = (a, b, t) => a + (b - a) * t;
+const LINEAR_KEYS = typeof LINEAR !== 'undefined' ? LINEAR : new Set();
+function beatAt(t) { let i = 0; while (i < BEATS.length - 1 && t >= starts[i + 1]) i++; return i; }
+
+// cameras are objects of numbers; 'z' (2D zoom) and 'dist' (3D distance) interpolate in log space so zooms feel even
+function lerpCam(a, b, q) {
+  const c = {};
+  for (const k in b) c[k] = (k === 'z' || k === 'dist') && a[k] > 0 && b[k] > 0 ? Math.exp(lerp(Math.log(a[k]), Math.log(b[k]), q)) : lerp(a[k] ?? b[k], b[k], q);
+  return c;
+}
+function stateAt(t) {
+  const i = beatAt(t), beat = BEATS[i], local = t - starts[i];
+  const from = i === 0 ? DEFAULTS : ends[i - 1], to = ends[i];
+  const ql = clamp(local / beat.T, 0, 1), q = ease(ql);
+  const S = { beat: i, local };
+  for (const k in to) {
+    const a = from[k], b = to[k];
+    if (k === 'cam') S.cam = lerpCam(a, b, q);
+    else if (typeof b === 'string' || typeof b === 'boolean') S[k] = b;
+    else if (k === 'pathN') S.pathN = lerp(from.pathKey === to.pathKey ? a : 0, b, ql);   // steps advance at a steady rate; a new path starts at 0
+    else if (LINEAR_KEYS.has(k)) S[k] = lerp(a, b, ql);
+    else S[k] = lerp(a, b, q);
+  }
+  return S;
+}
+/* @end:timeline */
+/* @engine:dom */
+/* ml-explainer engine: DOM + SVG helpers, tooltip, KaTeX, hero transform.
+   Edit here, then run scripts/sync-engine.mjs. */
+const $ = id => document.getElementById(id);
+const NS = 'http://www.w3.org/2000/svg';
+const svgEl = (tag, attrs, parent) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); parent && parent.appendChild(e); return e; };
+const attr = (e, a) => { for (const k in a) e.setAttribute(k, a[k]); return e; };
+function setOp(el, v) { el.style.opacity = v; el.classList.toggle('hidden', v < 0.01); }
+const tex = (src, opt = {}) => window.katex ? katex.renderToString(src, { throwOnError: false, ...opt }) : src;
+const REDUCED = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+
+const tooltip = $('tooltip');
+function showTip(html, x, y) {
+  tooltip.innerHTML = html; tooltip.style.opacity = 1;
+  tooltip.style.left = Math.max(8, Math.min(x + 14, innerWidth - tooltip.offsetWidth - 8)) + 'px';
+  tooltip.style.top = Math.min(y + 14, innerHeight - tooltip.offsetHeight - 8) + 'px';
+}
+function hideTip() { tooltip.style.opacity = 0; }
+
+/* a panel can fly to the centre of the screen and back (h: 0 → 1) */
+function heroTransform(el, h) {
+  if (h < 0.001) { el.style.transform = ''; return; }
+  const W = innerWidth, Hh = innerHeight, w = el.offsetWidth, hh = el.offsetHeight, r = el.getBoundingClientRect();
+  const cur = new DOMMatrixReadOnly(getComputedStyle(el).transform === 'none' ? undefined : getComputedStyle(el).transform);
+  const left = r.left - cur.e, top = r.top - cur.f;   // untransformed position
+  const s = Math.min(2.3, (W * 0.72) / w, (Hh * 0.52) / hh);
+  const dx = W / 2 - s * w / 2 - left, dy = Hh * 0.40 - s * hh / 2 - top;
+  const e = ease(h); el.style.transform = `translate(${dx * e}px, ${dy * e}px) scale(${1 + (s - 1) * e})`;
+}
+/* @end:dom */
+/* @engine:stage3d */
+/* ml-explainer engine: 3D STAGE (Three.js). Renderer with a no-WebGL fallback, camera + OrbitControls hand-off,
+   lights, thick rods/arrows, label projection, resize. Needs: <canvas id="gl">, THREE and OrbitControls imported.
+   Cameras are { az, el, dist, tx, ty, tz } (spherical around a target). Edit here, then run scripts/sync-engine.mjs. */
+const canvas = $('gl');
+let renderer;
+try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true }); }
+catch (e) {
+  window.__noWebGL = true;
+  $('app').innerHTML = `<div style="position:absolute;inset:0;display:grid;place-items:center;padding:24px;text-align:center">
+    <div><h2 style="margin:0 0 8px">This explainer needs WebGL (3D graphics)</h2>
+    <p style="color:#8b95a3;max-width:520px">Your browser has WebGL turned off or unavailable. Open this file in an up-to-date Chrome, Firefox or Edge with hardware acceleration turned on.</p></div></div>`;
+  throw e;
+}
+renderer.setPixelRatio(Math.min(2, devicePixelRatio));
+renderer.setClearColor(0x0b0d10);
+const scene = new THREE.Scene();
+scene.fog = new THREE.Fog(0x0b0d10, 30, 60);
+const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 200);
+const controls = new OrbitControls(camera, canvas);
+controls.enableDamping = true; controls.dampingFactor = 0.08;
+controls.minDistance = 2.5; controls.maxDistance = 60; controls.maxPolarAngle = Math.PI * 0.495;
+scene.add(new THREE.AmbientLight(0xffffff, 0.55));
+{ const sun = new THREE.DirectionalLight(0xffffff, 1.0); sun.position.set(4, 10, 6); scene.add(sun);
+  const rim = new THREE.DirectionalLight(0x88aaff, 0.35); rim.position.set(-6, 4, -6); scene.add(rim); }
+
+const basic = (color, op = 1) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity: op });
+function setMatOp(mat, op, base = 1) { mat.opacity = op * base; mat.visible = op > 0.005; }
+const v3 = (x, y, z) => new THREE.Vector3(x, y, z);
+
+/* rods & arrows: thick lines that work everywhere (WebGL lines are 1px) */
+const CYL = new THREE.CylinderGeometry(1, 1, 1, 10, 1).translate(0, 0.5, 0);
+const CONE = new THREE.ConeGeometry(1, 1, 16).translate(0, 0.5, 0);
+const UP = new THREE.Vector3(0, 1, 0), tmpV = new THREE.Vector3();
+function makeRod(color, r = 0.02, mat) {
+  const mesh = new THREE.Mesh(CYL, mat || basic(color));
+  return { mesh, set(a, b, rr = r) {
+    tmpV.subVectors(b, a); const len = tmpV.length();
+    mesh.position.copy(a); mesh.scale.set(rr, Math.max(len, 1e-4), rr);
+    if (len > 1e-6) mesh.quaternion.setFromUnitVectors(UP, tmpV.divideScalar(len));
+  } };
+}
+function makeArrow(color, r = 0.035) {
+  const mat = basic(color), group = new THREE.Group();
+  const shaft = new THREE.Mesh(CYL, mat), head = new THREE.Mesh(CONE, mat); group.add(shaft, head);
+  return { group, mat, set(a, b) {
+    tmpV.subVectors(b, a); const len = tmpV.length(), hl = Math.min(0.28, len * 0.4);
+    group.position.copy(a); if (len > 1e-6) group.quaternion.setFromUnitVectors(UP, tmpV.clone().divideScalar(len));
+    shaft.scale.set(r, Math.max(len - hl, 1e-4), r); head.position.y = len - hl; head.scale.set(r * 2.6, hl, r * 2.6);
+  } };
+}
+
+/* camera: scripted until the viewer grabs it; reset (button or R) blends back over 0.9 s */
+let userCam = false, camBlend = null;
+controls.addEventListener('start', () => { userCam = true; camBlend = null; $('viewbtn').classList.add('on'); const h = $('hint'); if (h) h.style.opacity = 0; });
+function camPose() {
+  const tg = controls.target, d = camera.position.clone().sub(tg), dist = d.length();
+  return { az: Math.atan2(d.x, d.z), el: Math.asin(clamp(d.y / dist, -1, 1)), dist, tx: tg.x, ty: tg.y, tz: tg.z };
+}
+function resetView() { if (!userCam) return; camBlend = REDUCED ? null : { from: camPose(), t0: performance.now() }; userCam = false; $('viewbtn').classList.remove('on'); }
+function applyCam(c) {
+  if (userCam) { controls.update(); return; }
+  if (camBlend) {
+    const k = ease(clamp((performance.now() - camBlend.t0) / 900, 0, 1)), f = camBlend.from;
+    let daz = c.az - f.az; daz = Math.atan2(Math.sin(daz), Math.cos(daz));
+    c = { az: f.az + daz * k, el: lerp(f.el, c.el, k), dist: lerp(f.dist, c.dist, k), tx: lerp(f.tx, c.tx, k), ty: lerp(f.ty, c.ty, k), tz: lerp(f.tz, c.tz, k) };
+    if (k >= 1) camBlend = null;
+  }
+  controls.target.set(c.tx, c.ty, c.tz);
+  camera.position.set(c.tx + c.dist * Math.cos(c.el) * Math.sin(c.az), c.ty + c.dist * Math.sin(c.el), c.tz + c.dist * Math.cos(c.el) * Math.cos(c.az));
+  camera.lookAt(controls.target);
+}
+
+/* labels: posFn returns a THREE.Vector3 in world space */
+const projV = new THREE.Vector3();
+function labelScreen(p) {
+  projV.copy(p).project(camera);
+  if (projV.z > 1) return null;
+  return { x: (projV.x + 1) / 2 * innerWidth, y: (1 - projV.y) / 2 * innerHeight };
+}
+
+/* picking: ray from a pointer event */
+const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+function pick(e) {
+  const r = canvas.getBoundingClientRect(); ndc.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1);
+  ray.setFromCamera(ndc, camera);
+}
+
+function stageResize() {
+  const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h;
+  camera.fov = w < h ? 58 : 42; camera.updateProjectionMatrix();
+}
+function stageRender() { renderer.render(scene, camera); }
+/* @end:stage3d */
+
+/* =====================================================================
+   4. [TOPIC] THE SCENE: tensor tiles (series kit) laid out on the bench
+   ===================================================================== */
+/* @tf:kit */
+/* Transformer series: STAGE KIT. Every matrix is a "tensor tile": a grid of lit pillars on a dark plate, one pillar per number.
+   Height = the value (negative values hang below the plate), colour = what the tensor IS (one colour per role, fixed across
+   the whole series), brightness = magnitude. Hover any pillar for its exact value, its tensor, its index and the tensor's shape.
+   Shared by all episodes: edit ml-viz/src/transformer/kit.js, then run node ml-viz/src/transformer/sync-core.mjs.
+   Needs: THREE, scene, camera, basic, setMatOp, makeArrow, v3 (stage block). Labels are created later by makeTileLabels()
+   because the labels block comes after this one. */
+const TC = { tok: '#58C4DD', pos: '#83C167', q: '#E07A5F', k: '#5CD0B3', v: '#c792ea', att: '#F4D345', out: '#FF9F43',
+  mask: '#FC6255', ffn: '#f78c6c', white: '#ffffff' };
+const BOXG = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x1b2430, 0.55));      // pillars read as lit colour, not as dark boxes
+const TILES = [];
+const _c = new THREE.Color(), _w = new THREE.Color(0xffffff), _dk = new THREE.Color(0x1a2029), _m4 = new THREE.Matrix4();
+const _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _p = new THREE.Vector3();
+class Tile {
+  // o: { name, rows, cols, color, hs (height per unit value), vmax (value at full brightness), cell, rowLabels, colLabels,
+  //      title (html), tip(r, c, v) → html, flat (true: heat tiles, height ∝ value ≥ 0) }
+  constructor(o) {
+    this.o = { cell: 0.56, gap: 0.08, hs: 0.45, vmax: 2, ...o };
+    const R = this.R = o.rows, Cc = this.C = o.cols; this.pitch = this.o.cell + this.o.gap;
+    this.group = new THREE.Group(); scene.add(this.group);
+    this.mat = new THREE.MeshStandardMaterial({ roughness: 0.5, metalness: 0.05, transparent: true });
+    this.mesh = new THREE.InstancedMesh(BOXG, this.mat, R * Cc); this.mesh.userData.tile = this;
+    this.mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(R * Cc * 3), 3);
+    this.group.add(this.mesh);
+    const w = Cc * this.pitch + 0.14, d = R * this.pitch + 0.14;
+    this.plateMat = new THREE.MeshStandardMaterial({ color: 0x1a2330, roughness: 0.9, transparent: true, opacity: 0.92 }); this.plateBase = this.o.plateOp ?? 0.92;
+    this.plate = new THREE.Mesh(new THREE.BoxGeometry(w, 0.05, d).translate(0, -0.03, 0), this.plateMat); this.group.add(this.plate);
+    this.rimMat = new THREE.LineBasicMaterial({ color: new THREE.Color(this.o.color), transparent: true, opacity: 0.5 });
+    const e = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(w, 0.05, d).translate(0, -0.03, 0)), this.rimMat);
+    this.group.add(e);
+    this.vals = Array.from({ length: R }, () => Array(Cc).fill(0));
+    this.op = 0; this.labOp = 1; this.valOp = 0; this.rowOp = 1; this.labs = [];
+    this.base = new THREE.Color(this.o.color);
+    TILES.push(this);
+  }
+  cx(c) { return (c - (this.C - 1) / 2) * this.pitch; }
+  cz(r) { return (r - (this.R - 1) / 2) * this.pitch; }
+  // world position of a cell (top of its pillar if top = true)
+  at(r, c, top = true) { const v = this.vals[r]?.[c] ?? 0, h = top ? Math.max(0, v * this.o.hs) + 0.12 : 0;
+    _p.set(this.cx(c), h, this.cz(r)); return this.group.localToWorld(_p.clone()); }
+  edge(side, off = 0.45) {   // a point just off one edge, for titles: 'back' | 'front' | 'left' | 'right'
+    const hw = this.C * this.pitch / 2, hd = this.R * this.pitch / 2;
+    const p = { back: [0, 0.05, -hd - off], front: [0, 0.05, hd + off], left: [-hw - off, 0.05, 0], right: [hw + off, 0.05, 0] }[side];
+    return this.group.localToWorld(new THREE.Vector3(...p));
+  }
+  // vals: R×C numbers (±Infinity allowed: −∞ draws as a red sunken chip). o: { op, hi(r,c) 0..1, dim(r,c) 0..1 (1 = full),
+  //   show(r,c) 0..1 (grow from nothing), color(r,c,v) → css colour | null, base(r,c) → y offset (stacking) }
+  set(vals, op = 1, o = {}) {
+    this.op = op; const vis = op > 0.005;
+    this.group.visible = vis; if (!vis) return;
+    setMatOp(this.mat, op); setMatOp(this.plateMat, op, this.plateBase); this.plateMat.depthWrite = this.plateBase > 0.9; setMatOp(this.rimMat, op, 0.5);
+    this.mat.depthWrite = op > 0.97;
+    const { cell, hs, vmax, flat } = this.o, wdt = cell * 0.86;
+    for (let r = 0; r < this.R; r++) for (let c = 0; c < this.C; c++) {
+      const i = r * this.C + c, v = vals[r]?.[c] ?? 0; this.vals[r][c] = v;
+      const show = o.show ? clamp(o.show(r, c), 0, 1) : 1;
+      let h, y;
+      if (!Number.isFinite(v)) { h = 0.04; y = -0.09; }
+      else { const hv = v * hs; h = Math.max(Math.abs(hv), 0.025) * show; y = hv < 0 ? -h : 0; }
+      if (o.base) y += o.base(r, c);                       // stacking: this pillar starts on top of another one
+      _s.set(wdt * (0.25 + 0.75 * show), h, wdt * (0.25 + 0.75 * show)); _p.set(this.cx(c), y, this.cz(r));
+      _m4.compose(_p, _q, show < 0.01 ? _s.set(1e-4, 1e-4, 1e-4) : _s); this.mesh.setMatrixAt(i, _m4);
+      const cc = o.color && o.color(r, c, v);
+      if (!Number.isFinite(v)) _c.set(TC.mask);
+      else if (cc) _c.set(cc);
+      else { const m = clamp(Math.abs(v) / vmax, 0, 1); _c.copy(this.base).lerp(_dk, Math.min(0.85, 0.62 * (1 - m) ** 2 + (v < 0 && !flat ? 0.12 : 0))); }   // zeros read as empty
+      if (o.hi) { const k = clamp(o.hi(r, c), 0, 1); if (k > 0) _c.lerp(_w, 0.32 * k); }
+      if (o.dim) { const k = clamp(o.dim(r, c), 0, 1); _c.lerp(_dk, 1 - k); }
+      this.mesh.setColorAt(i, _c);
+    }
+    this.mesh.instanceMatrix.needsUpdate = true; this.mesh.instanceColor.needsUpdate = true;
+    this.mesh.computeBoundingSphere();
+  }
+  place(x, y, z, s = 1) { this.group.position.set(x, y, z); this.group.scale.setScalar(s); return this; }
+  tipAt(r, c) {
+    const v = this.vals[r][c], rl = this.o.rowLabels ? this.o.rowLabels[r] : r, cl = this.o.colLabels ? this.o.colLabels[c] : c;
+    if (this.o.tip) return this.o.tip(r, c, v);
+    return `<b style="color:${this.o.color}">${this.o.name}</b> [${rl}, ${cl}] = <b>${Number.isFinite(v) ? fmt(v, 3) : '−∞'}</b>` +
+      `<br><span style="color:var(--dim)">shape ${this.R}×${this.C}${this.o.shapeNote ? ' · ' + this.o.shapeNote : ''}</span>`;
+  }
+}
+// labels for every tile: title (above the back edge), row labels (left edge), optional value labels on the pillars
+function makeTileLabels() {
+  for (const t of TILES) {
+    const th = v => clamp((v - 0.3) / 0.7, 0, 1);
+    if (t.o.title) t.labs.push(addLabel(t.o.title, 'tag', () => t.edge(t.o.titleSide || 'back', t.o.titleOff ?? 0.5).add(new THREE.Vector3(0, t.o.titleLift ?? 0.35, 0)), () => th(t.op * t.labOp)));
+    t.rowLabs = [];
+    if (t.o.rowLabels) t.o.rowLabels.forEach((s, r) => { const L = addLabel(s, '', () => {
+      const p = t.group.localToWorld(new THREE.Vector3(-t.C * t.pitch / 2 - 0.42, 0.05, t.cz(r))); return p; }, () => th(t.op * t.labOp * t.rowOp)); t.labs.push(L); t.rowLabs.push(L); });
+    if (t.o.colLabels && t.o.showCols) t.o.colLabels.forEach((s, c) => t.labs.push(addLabel(s, '', () =>
+      t.group.localToWorld(new THREE.Vector3(t.cx(c), 0.05, -t.R * t.pitch / 2 - 0.3)), () => th(t.op * t.labOp))));
+    if (t.o.values) {
+      t.vlab = [];
+      for (let r = 0; r < t.R; r++) for (let c = 0; c < t.C; c++) {
+        const L = addLabel('', 'val', () => t.at(r, c), () => th(t.op * t.valOp * (t.valMask ? t.valMask(r, c) : 1)));
+        L.r = r; L.c = c; t.vlab.push(L);
+      }
+    }
+  }
+}
+// change a row label's text (only touches the DOM when it changes)
+function setRowLabel(t, r, html) { const L = t.rowLabs && t.rowLabs[r]; if (L && L.el.innerHTML !== html) L.el.innerHTML = html; }
+// refresh value-label text (call after set) — only touches the DOM when the text changes
+function tileValues(t, d = 2) {
+  if (!t.vlab || t.valOp < 0.01) return;
+  for (const L of t.vlab) { const v = t.vals[L.r][L.c], s = Number.isFinite(v) ? fmt(v, d) : '−∞'; if (L.el.textContent !== s) L.el.textContent = s; }
+}
+// hover: the pillar under the pointer, from any visible tile
+function pickTile(e) {
+  pick(e);
+  const ms = TILES.filter(t => t.group.visible && t.op > 0.3).map(t => t.mesh);
+  const hit = ray.intersectObjects(ms, false)[0];
+  if (!hit) return null;
+  const t = hit.object.userData.tile, r = Math.floor(hit.instanceId / t.C), c = hit.instanceId % t.C;
+  return { t, r, c };
+}
+// a soft floor so tiles sit in a space, not in a void
+const floorGrid = (() => {
+  const pts = []; for (let i = -24; i <= 24; i += 1) pts.push(i, -0.08, -24, i, -0.08, 24, -24, -0.08, i, 24, -0.08, i);
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+  const m = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0x1c222b, transparent: true, opacity: 0.6 })); scene.add(m); return m;
+})();
+// thick flow arrows between tiles (data moving from one tensor to the next)
+function flowArrow(color, r = 0.04) { const a = makeArrow(new THREE.Color(color).getHex(), r); a.mat.depthTest = false; a.group.children.forEach(c => c.renderOrder = 8); scene.add(a.group); return a; }
+// portrait phones: the same shot from further back (the wide bench doesn't fit a tall screen otherwise)
+function scriptedCam(S) { const c = { ...S.cam }; if (innerWidth < innerHeight) c.dist *= 1.0 + 1.0 * clamp(innerHeight / innerWidth - 1, 0, 1); return c; }
+/* @end:tf:kit */
+const PT = 0.64, RO = { x: 12.6, z: 0.2 }, RS = 1.75, ALX = 13.0, ALZ = 6.6, NX = -12, AZ = 7.0, MX = 0.4, MZ = 8.6;
+const tM = new Tile({ name: 'may attend', rows: NST, cols: NST, color: TC.white, hs: 0.5, vmax: 1, flat: true, rowLabels: STREAM.map(esc), colLabels: STREAM.map(esc), showCols: true,
+  title: 'query (row) may attend to key (column)', titleSide: 'left', titleOff: 1.3,
+  tip: (r, c, v) => `<b>${esc(STREAM[r])}</b> → <b>${esc(STREAM[c])}</b>: ${Number.isFinite(v) ? '<b class="cb">allowed</b>' : '<b class="cl">blocked (−∞)</b>'}` }).place(0, 0, 0);
+const tLoss = new Tile({ name: 'scored positions', rows: 1, cols: NST, color: TC.mask, hs: 0.5, vmax: 1, flat: true,
+  title: 'positions with a loss', titleSide: 'left', titleOff: 1.3,
+  tip: (r, c, v) => v > 0.5 ? `position <b>${esc(STREAM[c])}</b> is scored` : `position ${esc(STREAM[c])}: no loss` }).place(0, 0, NST / 2 * PT + 0.9);
+const ring = (() => { const pts = []; for (let i = 0; i <= 96; i++) { const a = i / 96 * 2 * Math.PI; pts.push(new THREE.Vector3(RO.x + 3.3 * Math.cos(a), 0.02, RO.z - 3.3 * Math.sin(a))); }
+  const l = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0x3a4450, transparent: true, opacity: 0.8 })); scene.add(l); return l; })();
+const axes = (() => { const g = new THREE.BufferGeometry().setFromPoints([v3(RO.x - 3.6, 0.02, RO.z), v3(RO.x + 3.6, 0.02, RO.z), v3(RO.x, 0.02, RO.z - 3.6), v3(RO.x, 0.02, RO.z + 3.6)]);
+  const l = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0x2a323c, transparent: true, opacity: 0.8 })); scene.add(l); return l; })();
+const aQ = flowArrow(TC.q, 0.15), aK = flowArrow(TC.k, 0.15), aQ0 = flowArrow(TC.q, 0.03), aK0 = flowArrow(TC.k, 0.03);
+const tSc = new Tile({ name: 'score', rows: 2, cols: 1, color: TC.att, hs: 0.6, vmax: 2.5, values: true, cell: 0.9, gap: 0.12, rowLabels: ['absolute PE', 'RoPE'],
+  title: 'score q·k/√d<sub>k</sub>', titleOff: 0.4, tip: (r, c, v) => `${r ? 'RoPE' : 'sinusoids added to the embeddings'}: <b>${fmt(v, 3)}</b>` }).place(RO.x + 4.7, 0, RO.z);
+const tQc = new Tile({ name: 'q (rotated)', rows: 1, cols: 2, color: TC.q, hs: 0.6, vmax: 2.5, values: true, cell: 0.8, gap: 0.1, rowLabels: ['q'], title: '<b class="cq">q</b> components', titleOff: 0.3 }).place(RO.x - 4.7, 0, RO.z - 0.85);
+const tKc = new Tile({ name: 'k (rotated)', rows: 1, cols: 2, color: TC.k, hs: 0.6, vmax: 2.5, values: true, cell: 0.8, gap: 0.1, rowLabels: ['k'], title: '<b class="ck">k</b> components', titleSide: 'front', titleOff: 0.3, titleLift: 0.05 }).place(RO.x - 4.7, 0, RO.z + 0.85);
+const tAl = new Tile({ name: 'decoder layer 0 head 0 weights', rows: 4, cols: 4, color: TC.att, hs: 1.3, vmax: 0.9, values: true, cell: 0.7,
+  rowLabels: TF.words(DIN).map(esc), title: 'weights with ALiBi bias −m·(i − j)', titleOff: 0.4,
+  tip: (r, c, v) => c > r ? 'future: causal mask' : `${VOC[DIN[r]]} → ${VOC[DIN[c]]}: <b>${fmt(v, 3)}</b> (distance ${r - c})` }).place(ALX, 0, ALZ);
+const tH = new Tile({ name: 'h (residual row of cat)', rows: 1, cols: TF.D, color: TC.tok, hs: 0.8, vmax: 1.5, values: true, rowLabels: ['h'], title: '<b class="ct">h</b> · residual row of “cat”', titleOff: 0.35 }).place(NX, 0, -2.5, 1.5);
+const tLN = new Tile({ name: 'LayerNorm (before γ, β)', rows: 1, cols: TF.D, color: TC.tok, hs: 0.8, vmax: 1.5, values: true, rowLabels: ['LN'], title: 'LayerNorm: (h − μ)/σ', titleOff: 0.35 }).place(NX, 0, 0, 1.5);
+const tRM = new Tile({ name: 'RMSNorm (before g)', rows: 1, cols: TF.D, color: TC.pos, hs: 0.8, vmax: 1.5, values: true, rowLabels: ['RMS'], title: '<b class="cp">RMSNorm</b>: h / rms(h)', titleSide: 'front', titleOff: 0.35, titleLift: 0.05 }).place(NX, 0, 2.5, 1.5);
+const muPlane = new THREE.Mesh(new THREE.BoxGeometry((TF.D * PT + 0.2) * 1.5, 0.012, PT * 0.95 * 1.5), basic(0xffffff, 0.45)); scene.add(muPlane);
+// the angle between q and k, filled: the only thing the score depends on
+const wedge = new THREE.Mesh(new THREE.BufferGeometry(), basic(new THREE.Color(TC.att).getHex(), 0.3)); wedge.material.side = THREE.DoubleSide; scene.add(wedge);
+function setWedge(a0, a1, r = 2.0) {
+  let d = a1 - a0; d = ((d + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI;
+  const n = 40, pts = [];
+  for (let i = 0; i < n; i++) { const u = a0 + d * i / n, w = a0 + d * (i + 1) / n;
+    pts.push(RO.x, 0.04, RO.z, RO.x + r * Math.cos(u), 0.04, RO.z - r * Math.sin(u), RO.x + r * Math.cos(w), 0.04, RO.z - r * Math.sin(w)); }
+  wedge.geometry.dispose(); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3)); wedge.geometry = g;
+}
+const tAct = new Tile({ name: 'f(x)', rows: 1, cols: XS.length, color: TC.ffn, hs: 1.0, vmax: 3, cell: 0.3, gap: 0.06,
+  title: 'f(x), x from −3 to 3', titleOff: 0.4, tip: (r, c, v) => `x = ${fmt(XS[c], 2)}: f(x) = <b>${fmt(v, 3)}</b>` }).place(NX, 0, AZ);
+const tR = new Tile({ name: 'router probabilities', rows: 3, cols: NE, color: TC.att, hs: 1.4, vmax: 0.7, values: true,
+  rowLabels: TF.words(SRC), colLabels: [...Array(NE)].map((_, e) => `E${e + 1}`), showCols: true, title: 'router: softmax(h W<sub>r</sub>) · illustrative weights', titleSide: 'front', titleOff: 0.4, titleLift: 0.05,
+  tip: (r, c, v) => `P(expert ${c + 1} | ${TF.VOCAB[SRC[r]]}) = <b>${fmt(v, 3)}</b>${TOP[r].includes(c) ? ' · <b class="cg">chosen</b>' : ''}<br><span style="color:var(--dim)">router weights are random, not trained</span>` }).place(MX, 0, MZ, 1.7);
+
+/* =====================================================================
+   5. LABELS: tile labels, token chips, and the morph into the equation
+   ===================================================================== */
+/* @engine:labels */
+/* ml-explainer engine: LABELS anchored to stage points, and the morph into the equation.
+   Needs from the stage block: labelScreen(pos) → { x, y } in screen px, or null when off-screen/behind the camera.
+   addLabel(html, cls, posFn(S), opFn(S), { target: 'eq-id' }) — a label with a target flies into that DOM element as S.morph goes 0 → 1.
+   Edit here, then run scripts/sync-engine.mjs. */
+const labelsEl = $('labels');
+const labels = [];
+function addLabel(html, cls, pos, op, extra = {}) {
+  const el = document.createElement('div'); el.className = 'lab ' + (cls || ''); el.innerHTML = html; labelsEl.appendChild(el);
+  const L = { el, pos, op, ...extra }; labels.push(L); return L;
+}
+// a label that takes part in the morph: KaTeX symbol in its colour, optional value underneath (fades during flight)
+const morphLab = (src, color, val, pos, target, op) =>
+  addLabel(`<span style="color:${color}">${tex(src)}</span>${val ? `<small style="color:${color}">${val}</small>` : ''}`, 'big', pos, op, { target });
+let morphTerms = [];   // set by the topic: the equation elements (\htmlId) that appear when the morph lands
+function updateLabels(S) {
+  const m = ease(clamp(S.morph ?? 0, 0, 1));
+  for (const L of labels) {
+    let op = clamp(L.op(S), 0, 1);
+    if (L.target && m >= 0.995) op = 0;                       // the equation term has taken over
+    if (op < 0.01) { L.el.style.opacity = 0; continue; }
+    const p = labelScreen(L.pos(S));
+    if (!p) { L.el.style.opacity = 0; continue; }
+    let sx = p.x, sy = p.y;
+    if (L.target && m > 0) {
+      const el = document.getElementById(L.target);
+      if (el) { const r = el.getBoundingClientRect(); sx = lerp(sx, r.left + r.width / 2, m); sy = lerp(sy, r.top + r.height / 2, m); }
+      const sm = L.el.querySelector('small'); if (sm) sm.style.opacity = 1 - m;
+    }
+    L.el.style.opacity = op;
+    L.el.style.transform = `translate(${sx}px, ${sy}px) translate(-50%,-50%)`;
+  }
+  morphTerms.forEach(e => e.style.opacity = m >= 0.995 ? 1 : 0);
+}
+/* @end:labels */
+const K_ = tex;
+const th = v => clamp((v - 0.3) / 0.7, 0, 1);
+makeTileLabels();
+const lossW = STREAM.map((_, c) => addLabel('', 'val', () => v3(tLoss.cx(c), 0.62, NST / 2 * PT + 0.9), S => th(S.famOp * S.lossOp)));
+addLabel('', 'tag', () => v3(0, 0.05, -NST / 2 * PT - 0.85), S => th(S.famOp * (1 - S.recapOp))).el.id = 'famlab';
+const qLab = addLabel('', 'tag', () => S_now ? S_now._qTip : v3(0, 0, 0), S => th(S.ropeOp));
+const kLab = addLabel('', 'tag', () => S_now ? S_now._kTip : v3(0, 0, 0), S => th(S.ropeOp));
+addLabel('', 'tag', () => v3(RO.x, 0.05, RO.z - 3.75), S => th(S.ropeOp)).el.id = 'anglab';
+addLabel(`μ = ${fmt(MU, 3)}`, 'tag', () => v3(NX + (2 * PT + 0.85) * 1.5, MU * 0.8 * 1.5, -2.5), S => th(S.normOp * (1 - S.nst)));
+addLabel(`rms = ${fmt(RMS, 3)}`, 'tag', () => v3(NX + (2 * PT + 0.95) * 1.5, 0.05, 2.5), S => th(S.normOp * S.nst));
+['−3', '0', '3'].forEach((s, k) => addLabel(`x = ${s}`, '', () => v3(NX + tAct.cx(k * 12), 0.05, AZ + 0.55), S => th(S.actOp)));
+addLabel('', 'tag', () => v3(NX + 4.9, 0.05, AZ), S => th(S.actOp)).el.id = 'actlab';
+addLabel('', 'tag', () => v3(ALX, 0.05, ALZ + 1.75), S => th(S.alOp)).el.id = 'allab';
+
+/* =====================================================================
+   6. [TOPIC] CARDS (KaTeX from computed values)
+   ===================================================================== */
+{
+  $('ropebody').innerHTML = [
+    K_(String.raw`R_\phi = \begin{bmatrix}\cos\phi & -\sin\phi\\ \sin\phi & \cos\phi\end{bmatrix},\qquad \tilde q_m = R_{m\theta}\,q,\quad \tilde k_n = R_{n\theta}\,k`),
+    K_(String.raw`\tilde q_m^{\top}\tilde k_n = q^{\top}R_{m\theta}^{\top}R_{n\theta}\,k = q^{\top}R_{(n-m)\theta}\,k`),
+    K_(String.raw`m{=}${QP}, n{=}${KP}: ${texNum(R0, 3)}\qquad m{=}${QP + 10}, n{=}${KP + 10}: ${texNum(R10, 3)}\qquad m{=}${QP + 3}, n{=}${KP}: ${texNum(FAR, 3)}`),
+  ].map(s => `<div class="row">${s}</div>`).join('') + `<div class="note">Rᵀ<sub>a</sub>R<sub>b</sub> = R<sub>b−a</sub> because rotations compose. With d<sub>k</sub> &gt; 2, the vector is split into d<sub>k</sub>/2 pairs, pair i turning at θ<sub>i</sub> = 10000<sup>−2i/d<sub>k</sub></sup>. Su et al. (2021).</div>`;
+  $('normbody').innerHTML = [
+    K_(String.raw`\mathrm{LN}(h) = g\odot\frac{h-\mu}{\sqrt{\sigma^2+\epsilon}} + b \qquad \mathrm{RMSNorm}(h) = g\odot\frac{h}{\sqrt{\tfrac1d\sum_j h_j^2+\epsilon}}`),
+    K_(String.raw`\text{post-LN: } x \leftarrow \mathrm{LN}\big(x + F(x)\big)\qquad \text{pre-LN: } x \leftarrow x + F\big(\mathrm{LN}(x)\big)`),
+  ].map(s => `<div class="row">${s}</div>`).join('') + `<div class="note">Pre-LN keeps an un-normalised identity path from input to output, which makes deep stacks train stably without a long learning-rate warm-up (Xiong et al., 2020). RMSNorm: Zhang &amp; Sennrich (2019).</div>`;
+  $('swibody').innerHTML = [
+    K_(String.raw`\mathrm{GELU}(x) = x\,\Phi(x),\qquad \mathrm{SiLU}(x) = x\,\sigma(x)`),
+    K_(String.raw`\mathrm{FFN}_{\text{SwiGLU}}(x) = \big(\mathrm{SiLU}(xW_1)\odot xW_3\big)W_2`),
+    K_(String.raw`3\,d\,d_{ff}' = 2\,d\,(4d) \Rightarrow d_{ff}' = \tfrac{8}{3}d`),
+  ].map(s => `<div class="row">${s}</div>`).join('') + `<div class="note">Φ is the standard normal CDF, σ the logistic sigmoid. GELU: Hendrycks &amp; Gimpel (2016). Gated variants: Shazeer (2020).</div>`;
+  $('moebody').innerHTML = [
+    K_(String.raw`p = \mathrm{softmax}(h\,W_r),\qquad y = \sum_{e\,\in\,\mathrm{top}\text{-}k(p)} \frac{p_e}{\sum_{e'\in \mathrm{top}\text{-}k} p_{e'}}\ \mathrm{FFN}_e(h)`),
+  ].map(s => `<div class="row">${s}</div>`).join('') +
+    `<table><tr><td>here</td><td>${NE} experts × ${FFN_P} = <b>${NE * FFN_P}</b> FFN parameters, <b>${TOPK * FFN_P}</b> active per token</td></tr>
+     <tr><td>Mixtral 8x7B</td><td>8 experts, top-2: about 47B parameters, about 13B active (Jiang et al., 2024)</td></tr>
+     <tr><td>trade-off</td><td>needs a load-balancing loss so experts are used evenly (Shazeer et al., 2017; Fedus et al., 2022), and memory for every expert</td></tr></table>`;
+}
+
+/* =====================================================================
+   7. [ENGINE] PLAYER: timeline, chapter map, keys, predict, captions, code panel
+   ===================================================================== */
+/* @engine:player */
+/* ml-explainer engine: PLAYER. Timeline state, chapter map, transport + keys, pause-and-predict, captions, code panel.
+   Needs from the topic: BEATS, CHAPTERS, CODE. Optional (function declaration): rerunUser() for the tweak beat.
+   Edit here, then run scripts/sync-engine.mjs. */
+let t = 0, playing = false, speed = 1, lastBeat = -1, S_now = null;
+const answered = new Map();      // beat index → chosen option
+let userAnimStart = performance.now();   // the tweak beat's own clock (the viewer's run animates while paused)
+
+// chapter map: one segment per chapter sized by duration, a tick per beat; click or drag to scrub
+const segs = $('segs'); const chDur = CHAPTERS.map(() => 0), chStart = CHAPTERS.map(() => Infinity);
+BEATS.forEach((b, i) => { chDur[b.ch] += b.dur; chStart[b.ch] = Math.min(chStart[b.ch], starts[i]); });
+const segEls = CHAPTERS.map((name, c) => {
+  const s = document.createElement('div'); s.className = 'seg'; s.style.flex = chDur[c];
+  s.innerHTML = `<i></i><span>${name}</span>`;
+  BEATS.forEach((b, i) => { if (b.ch === c && starts[i] > chStart[c]) { const tk = document.createElement('div'); tk.className = 'tick'; tk.style.left = ((starts[i] - chStart[c]) / chDur[c] * 100) + '%'; s.appendChild(tk); } });
+  segs.appendChild(s); return s;
+});
+function timeFromX(clientX) {
+  for (let c = 0; c < segEls.length; c++) {
+    const r = segEls[c].getBoundingClientRect();
+    if (clientX <= r.right + 2 || c === segEls.length - 1) return clamp(chStart[c] + clamp((clientX - r.left) / r.width, 0, 1) * chDur[c], 0, TOTAL - 0.01);
+  }
+}
+let scrubbing = false;
+$('track').addEventListener('pointerdown', e => { scrubbing = true; $('track').setPointerCapture(e.pointerId); seek(timeFromX(e.clientX)); });
+$('track').addEventListener('pointermove', e => { if (scrubbing) seek(timeFromX(e.clientX)); });
+$('track').addEventListener('pointerup', () => scrubbing = false);
+$('track').addEventListener('keydown', e => { if (e.key === 'Home') seek(0); else if (e.key === 'End') seek(TOTAL); });
+
+function seek(nt) { t = clamp(nt, 0, TOTAL - 0.01); holdVoice = false; if (typeof audio !== 'undefined') { audio.pause(); audioBeat = -1; } }   // the voice restarts from the new spot
+function setPlaying(p) {
+  playing = p; if (p) { holdVoice = false; const vs = $('voicestart'); if (vs) vs.classList.remove('show'); }
+  $('playicon').innerHTML = p ? '<path d="M3 2h4v12H3zM9 2h4v12H9z"/>' : '<path d="M4 2l10 6-10 6z"/>';
+  $('play').setAttribute('aria-label', p ? 'Pause' : 'Play');
+}
+function gotoBeat(i) { i = clamp(i, 0, BEATS.length - 1); seek(starts[i] + 0.001); }
+$('play').onclick = () => { if (t >= TOTAL - 0.05) seek(0); setPlaying(!playing); };
+$('next').onclick = () => gotoBeat(beatAt(t) + 1);
+$('prev').onclick = () => { const i = beatAt(t); gotoBeat(t - starts[i] > 1.5 ? i : i - 1); };
+$('speed').onchange = e => speed = +e.target.value;
+$('codebtn').onclick = () => { $('code').classList.toggle('open'); $('codebtn').classList.toggle('on'); };
+$('viewbtn').onclick = () => resetView();
+// transcript on/off: remembered per viewer (storage can be blocked: then it just resets on reload)
+const store = { get(k) { try { return localStorage.getItem('mlx.' + k); } catch { return null; } }, set(k, v) { try { localStorage.setItem('mlx.' + k, v); } catch {} } };
+function setCaptions(on) {
+  document.body.classList.toggle('nocap', !on); const b = $('capbtn');
+  b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); b.title = on ? 'Hide transcript (T)' : 'Show transcript (T)';
+  store.set('captions', on ? '1' : '0');
+}
+$('capbtn').onclick = () => setCaptions(document.body.classList.contains('nocap'));
+setCaptions(store.get('captions') !== '0');
+
+// narration: one <audio> follows the timeline (seek, pause, speed). At a predict/tweak pause the sentence is allowed to finish.
+let holdVoice = false, voiceOn = !!VOICE && store.get('voice') !== '0', voiceStarting = false, voiceTried = false;
+const audio = new Audio(); audio.preload = 'auto';
+let audioBeat = -1;
+$('voicebtn').style.display = VOICE ? '' : 'none';
+function setVoice(on) {
+  voiceOn = on && !!VOICE; const b = $('voicebtn');
+  b.classList.toggle('on', voiceOn); b.setAttribute('aria-pressed', voiceOn); b.title = voiceOn ? 'Mute narration (V)' : 'Turn on narration (V)';
+  $('voiceicon').innerHTML = voiceOn ? '<path d="M2 6h3l4-3v10l-4-3H2zM11 5.2a4 4 0 0 1 0 5.6l-.9-.9a2.7 2.7 0 0 0 0-3.8zM12.8 3.4a6.5 6.5 0 0 1 0 9.2l-.9-.9a5.2 5.2 0 0 0 0-7.4z"/>'
+                                    : '<path d="M2 6h3l4-3v10l-4-3H2zM10.6 6.1l.9-.9L13 6.7l1.5-1.5.9.9L13.9 7.6l1.5 1.5-.9.9L13 8.5 11.5 10l-.9-.9 1.5-1.5z"/>';
+  if (VOICE) store.set('voice', voiceOn ? '1' : '0');
+  if (!voiceOn) audio.pause();
+}
+$('voicebtn').onclick = () => setVoice(!voiceOn);
+setVoice(voiceOn);
+$('voicestart').onclick = () => setPlaying(true);
+// test once at load whether this browser lets sound start before a click; if not, wait at the start with a big play button
+if (VOICE && voiceOn && !REDUCED) {
+  const probe = new Audio(VOICE.clips.find(Boolean).src); probe.volume = 0;
+  probe.play().then(() => { probe.pause(); voiceTried = true; }).catch(e => {
+    if (e.name !== 'NotAllowedError') return; voiceTried = true; seek(0); setPlaying(false); $('voicestart').classList.add('show'); });
+}
+// the narration's position on the timeline, when a clip of beat i is audibly playing (else null)
+function voiceClock(i) {
+  if (!voiceOn || voiceStarting || audioBeat !== i || !(audio.currentTime > 0) || (audio.paused && !audio.ended)) return null;
+  return starts[i] + audio.currentTime;
+}
+function voiceTick(S) {
+  const clip = VOICE && VOICE.clips[S.beat];
+  if (!voiceOn || !clip) { if (!audio.paused) audio.pause(); return; }
+  if (audioBeat !== S.beat) { audio.pause(); audio.src = clip.src; audioBeat = S.beat; voiceStarting = false; }
+  if (playing) {
+    audio.playbackRate = speed;
+    if (S.local >= clip.dur - 0.05 || audio.ended) return;   // a finished clip is never replayed
+    if (audio.paused) {
+      if (voiceStarting) return; voiceStarting = true;
+      const go = () => { try { audio.currentTime = S_now ? S_now.local : S.local; } catch {}
+        audio.play().then(() => { voiceStarting = false; voiceTried = true; }).catch(e => {
+          voiceStarting = false;
+          // the browser blocks sound until the viewer interacts: the first time, wait at the start with a big play button
+          if (e.name === 'NotAllowedError' && !voiceTried) { voiceTried = true; setPlaying(false); $('voicestart').classList.add('show'); }
+        }); };
+      audio.readyState >= 1 ? go() : audio.addEventListener('loadedmetadata', go, { once: true });
+    } else if (Math.abs(audio.currentTime - S.local) > 0.35 * Math.max(1, speed)) audio.currentTime = S.local;
+  } else if (!holdVoice && !audio.paused) audio.pause();
+}
+addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+  if (e.code === 'Space') { e.preventDefault(); $('play').click(); }
+  else if (e.code === 'ArrowRight') $('next').click();
+  else if (e.code === 'ArrowLeft') $('prev').click();
+  else if (e.key === 'c' || e.key === 'C') $('codebtn').click();
+  else if (e.key === 'r' || e.key === 'R') resetView();
+  else if (e.key === 't' || e.key === 'T') $('capbtn').click();
+  else if (e.key === 'v' || e.key === 'V') $('voicebtn').click();
+});
+if ($('tnext')) $('tnext').onclick = () => { gotoBeat(beatAt(t) + 1); setPlaying(true); };
+
+// pause-and-predict: the beat with `predict` asks; the next beat answers
+function renderPredict(i) {
+  const b = BEATS[i], p = b.predict, el = $('predict'), ans = answered.get(i);
+  el.innerHTML = `<div class="q">${p.q}</div><div class="opts">${p.options.map((o, j) =>
+    `<button class="opt ${ans !== undefined ? (j === p.correct ? 'right' : (j === ans ? 'wrong' : '')) : ''}" data-j="${j}" ${ans !== undefined ? 'disabled' : ''}>${o}</button>`).join('')}</div>
+    <div class="fb">${ans !== undefined ? (ans === p.correct ? '✓ ' : 'Not quite. ') + p.explain : 'Pick one. The video waits for you.'}</div>
+    ${ans !== undefined ? '<div style="margin-top:10px"><button class="btn primary" id="pcont">Show me ▸</button></div>' : ''}`;
+  el.querySelectorAll('.opt').forEach(btn => btn.onclick = () => { answered.set(i, +btn.dataset.j); renderPredict(i); });
+  const pc = $('pcont'); if (pc) pc.onclick = () => { gotoBeat(i + 1); setPlaying(true); };
+}
+
+// captions, chapter label and code follow the beat
+const capEl = $('captext'), chapEl = $('chapname');
+function onBeatChange(i) {
+  const b = BEATS[i];
+  const put = () => { capEl.innerHTML = typeof b.cap === 'function' ? b.cap() : b.cap; capEl.classList.remove('fade'); };
+  if (lastBeat === -1 || REDUCED) put(); else { capEl.classList.add('fade'); setTimeout(put, 220); }
+  chapEl.textContent = i === 0 ? '' : `${b.ch + 1} · ${CHAPTERS[b.ch]}`;
+  const code = CODE[b.code || codeFor(i)];
+  if (code) { $('codenote').textContent = code[0]; $('codepre').innerHTML = hl(code[1]); }
+  if (b.predict) renderPredict(i);
+  if (b.tweak) { userAnimStart = performance.now(); if (typeof rerunUser === 'function') rerunUser(); }
+  segEls.forEach((s, c) => s.classList.toggle('cur', c === b.ch));
+}
+function codeFor(i) { for (let j = i; j >= 0; j--) if (BEATS[j].code) return BEATS[j].code; return Object.keys(CODE)[0]; }
+function hl(src) {
+  const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  return src.split('\n').map(line => {
+    const ci = line.indexOf('#'); let code = ci >= 0 ? line.slice(0, ci) : line, cm = ci >= 0 ? line.slice(ci) : '';
+    code = esc(code).replace(/\b(import|from|as|def|return|for|in|if|else|print|range|lambda|class|while|not|and|or)\b/g, '<span class="kw">$1</span>')
+                    .replace(/(?<![\w.])(-?\d+\.?\d*(?:e-?\d+)?)/g, '<span class="nu">$1</span>');
+    return code + (cm ? `<span class="cm">${esc(cm)}</span>` : '');
+  }).join('\n');
+}
+
+// series: <link rel="next" href="02-....html" title="..."> in <head> shows a "Next episode" button on the last beat
+const nextLink = document.querySelector('link[rel=next]');
+if (nextLink) { $('nextep').href = nextLink.getAttribute('href'); $('nextep').textContent = `Next: ${nextLink.title || 'next episode'} ▸`; }
+
+// everything the engine draws itself: predict/tweak cards, chapter progress, clock, next-episode button
+const fmtClock = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+function applyChrome(S) {
+  const beat = BEATS[S.beat];
+  setOp($('predict'), beat.predict && S.local >= beat.T - 0.2 ? 1 : 0);
+  if ($('tweak')) setOp($('tweak'), beat.tweak && S.local >= beat.T * 0.6 ? 1 : 0);
+  segEls.forEach((s, c) => { s.firstChild.style.width = (clamp((t - chStart[c]) / chDur[c], 0, 1) * 100) + '%'; });
+  $('time').textContent = `${fmtClock(t)} / ${fmtClock(TOTAL)}`;
+  if (nextLink) $('nextep').classList.toggle('show', S.beat === BEATS.length - 1 && S.local > beat.T);
+}
+/* @end:player */
+
+/* =====================================================================
+   8. [TOPIC] the tweak card (rerunUser) and hover picking
+   ===================================================================== */
+const sIn = $('sin');
+function rerunUser() {
+  const s = +sIn.value, a = absScore(s), r = ropeScore(s); $('sv').textContent = s;
+  $('tres').innerHTML = `positions ${QP + s} and ${KP + s}<br><b class="cg">absolute PE: ${fmt(a, 3)}</b> (${Math.abs(a - ABS[0]) < 5e-4 ? 'same as at s = 0' : `${fmtS(a - ABS[0], 3)} vs s = 0`}) · <b class="cb">RoPE: ${fmt(r, 3)}</b> (${Math.abs(r - R0) < 5e-4 ? 'unchanged' : 'changed'})<br><span style="color:var(--dim)">over s = 0…40 the absolute score ranges ${fmt(ABSMIN, 2)} to ${fmt(ABSMAX, 2)}</span>`;
+}
+sIn.addEventListener('input', rerunUser);
+$('trun').onclick = () => { userAnimStart = performance.now(); rerunUser(); };
+rerunUser();
+
+canvas.addEventListener('pointermove', e => {
+  if (e.buttons) { hideTip(); return; }
+  const h = pickTile(e); if (h) showTip(h.t.tipAt(h.r, h.c), e.clientX, e.clientY); else hideTip();
+});
+canvas.addEventListener('pointerleave', hideTip);
+
+/* =====================================================================
+   9. [TOPIC] APPLY STATE → SCREEN
+   ===================================================================== */
+const el = {}; for (const k of ['title', 'famcard', 'ropecard', 'normcard', 'swicard', 'moecard', 'varcard', 'recap', 'legend']) el[k] = $(k);
+const W2 = v => v3(RO.x + v[0] * RS, 0.08, RO.z - v[1] * RS);
+function apply(S) {
+  const tw = !!BEATS[S.beat].tweak;
+  setOp(el.title, S.titleOp); setOp(el.famcard, S.famcardOp); setOp(el.ropecard, S.ropecardOp); setOp(el.normcard, S.normcardOp);
+  setOp(el.swicard, S.swicardOp); setOp(el.moecard, S.moecardOp); setOp(el.varcard, S.varcardOp); setOp(el.recap, S.recapOp);
+  setOp(el.legend, (1 - S.recapOp) * (1 - S.titleOp));
+  floorGrid.material.opacity = 0.6 * (1 - S.recapOp);
+  // families: the mask morphs cell by cell (a cell that flips shrinks, then regrows in its new state)
+  const f = clamp(S.fam, 0, 2), i0 = Math.floor(f), i1 = Math.min(2, i0 + 1), t = f - i0;
+  const flip = (i, j) => allowed(i0, i, j) !== allowed(i1, i, j);
+  const famNow = (i, j) => allowed(t < 0.5 ? i0 : i1, i, j);
+  tM.set(STREAM.map((_, i) => STREAM.map((_, j) => famNow(i, j) ? 1 : -Infinity)), S.famOp, {
+    show: (i, j) => flip(i, j) ? Math.abs(1 - 2 * t) : 1,
+    color: (i, j) => famNow(i, j) ? (j < NSRC ? TC.tok : TC.att) : null });
+  const fl = Math.round(f), LP = LOSSPOS[fl];
+  tLoss.set([LP], S.famOp * S.lossOp, { show: c => LP[c] ? 1 : 0.25 });
+  lossW.forEach((L, c) => { const s = LP[c] ? `→ ${LOSSWHAT[fl][c]}` : ''; if (L.el.innerHTML !== s) L.el.innerHTML = s; });
+  const fm = $('famlab'), fS = FAM[fl]; if (fm.innerHTML !== fS) fm.innerHTML = fS;
+  // RoPE: q and k as 2-d arrows, rotated by their positions
+  const rp = clamp(S.rp, 0, 2), sh = tw ? +sIn.value : rp <= 1 ? 0 : 10 * (rp - 1), rr = Math.min(1, rp);
+  const aq = rr * QP + sh, ak = rr * KP + sh, qv = rot(q0, aq), kv = rot(k0, ak), ro = S.ropeOp;
+  for (const [a, v] of [[aQ, qv], [aK, kv], [aQ0, q0], [aK0, k0]]) { const ghost = a === aQ0 || a === aK0, op = ro * (ghost ? 0.35 * clamp(rp * 2, 0, 1) : 1);
+    a.group.visible = op > 0.02; if (op > 0.02) { a.set(v3(RO.x, 0.08, RO.z), W2(v)); setMatOp(a.mat, op); } }
+  wedge.visible = ro > 0.02; if (wedge.visible) { setWedge(Math.atan2(qv[1], qv[0]), Math.atan2(kv[1], kv[0])); wedge.material.opacity = 0.3 * ro; }
+  ring.material.opacity = 0.8 * ro; axes.material.opacity = 0.8 * ro; ring.visible = axes.visible = ro > 0.02;
+  S._qTip = W2(qv.map(x => x * 1.12)); S._kTip = W2(kv.map(x => x * 1.12));
+  const qs = `<b class="cq">q</b> · ${QW} · pos ${fmt(QP * rr + sh, 0)}`, ks = `<b class="ck">k</b> · ${KW} · pos ${fmt(KP * rr + sh, 0)}`;
+  if (qLab.el.innerHTML !== qs) qLab.el.innerHTML = qs; if (kLab.el.innerHTML !== ks) kLab.el.innerHTML = ks;
+  const an = $('anglab'), aS = `angle between them: ${Math.round(angBetween(qv, kv) * 180 / Math.PI)}° · score ${fmt(dot2(qv, kv), 3)}`; if (an.innerHTML !== aS) an.innerHTML = aS;
+  tSc.valOp = 1; tSc.valMask = r => r === 0 ? (tw ? 1 : S.scOp) : 1; tSc.set([[absScore(Math.round(sh))], [dot2(qv, kv)]], ro, { show: r => r === 0 ? (tw ? 1 : S.scOp) : 1 }); tileValues(tSc, 3);
+  tQc.valOp = tKc.valOp = 1; tQc.set([qv], ro); tKc.set([kv], ro); tileValues(tQc, 2); tileValues(tKc, 2);
+  // ALiBi on the real decoder weights (row dort at the bottom)
+  const am = clamp(S.alm, 0, 1), AL = AL0.map((r, i) => r.map((v, j) => j > i ? -Infinity : v + (AL5[i][j] - v) * am));
+  tAl.valOp = 1; tAl.valMask = (r, c) => c <= r ? 1 : 0; tAl.set(AL, S.alOp, { hi: r => r === 3 ? 0.35 : 0 }); tileValues(tAl, 3);
+  const al = $('allab'), alS = `slope m = ${fmt(0.5 * am, 2)}`; if (al.innerHTML !== alS) al.innerHTML = alS;
+  // LayerNorm vs RMSNorm on one row
+  const no = S.normOp, ns = clamp(S.nst, 0, 1);
+  tH.valOp = tLN.valOp = tRM.valOp = 1;
+  tH.set([H], no); tLN.set([LNH], no); tRM.set([RMSH], no * ns, { show: () => ns });
+  tileValues(tH, 2); tileValues(tLN, 2); tileValues(tRM, 2);
+  muPlane.visible = no * (1 - ns) > 0.02; muPlane.position.set(NX, MU * 0.8 * 1.5, -2.5); muPlane.material.opacity = 0.45 * no * (1 - ns);
+  // activations morph ReLU → GELU → SiLU
+  const ac = clamp(S.act, 0, 2), a0 = Math.floor(ac), a1 = Math.min(2, a0 + 1), at = ac - a0;
+  tAct.set([XS.map(x => ACT[a0](x) + (ACT[a1](x) - ACT[a0](x)) * at)], S.actOp);
+  const acl = $('actlab'), acS = ACTN[Math.round(ac)]; if (acl.innerHTML !== acS) acl.innerHTML = acS;
+  // router: top-k chosen, the rest dimmed
+  const ms = clamp(S.moeS, 0, 1);
+  tR.valOp = 1; tR.set(RP, S.moeOp, { dim: (r, c) => TOP[r].includes(c) ? 1 : 1 - 0.8 * ms, hi: (r, c) => TOP[r].includes(c) ? 0.5 * ms : 0 }); tileValues(tR, 2);
+}
+const TEST = { TF, R0, R10, FAR, ABS, ABSMIN, ABSMAX, AL0, AL5, H, MU, VA, RMS, LNH, RMSH, MIN_G, MIN_S, RP, TOP, FFN_P, BIDI, q0, k0, ropeScore, absScore };
+
+/* =====================================================================
+   10. [ENGINE] FRAME LOOP. Keep last.
+   ===================================================================== */
+/* @engine:loop */
+/* ml-explainer engine: FRAME LOOP + test hook. Must be the last block of the main script.
+   Needs from the topic: apply(S). Optional: scriptedCam(S) → camera to use instead of S.cam (e.g. a portrait layout),
+   TEST = { ... } extra data exposed on window.__gd for probe checks.
+   Edit here, then run scripts/sync-engine.mjs. */
+addEventListener('resize', stageResize); stageResize();
+let prevNow = performance.now();
+function frame(now) {
+  const dt = Math.min(0.1, (now - prevNow) / 1000); prevNow = now;
+  if (playing) {
+    const i = beatAt(t), b = BEATS[i], pauseAt = starts[i] + b.T;
+    // while a narration clip is playing it is the clock: slow frames then drop pictures instead of stalling the voice
+    const vc = typeof voiceClock === 'function' ? voiceClock(i) : null;
+    const nt = vc !== null && vc > t && vc - t < 5 ? vc : t + dt * speed;
+    // the video waits at pause-and-predict and tweak beats
+    if (((b.predict && !answered.has(i)) || b.tweak) && t < pauseAt && nt >= pauseAt) { t = pauseAt; setPlaying(false); holdVoice = true; }
+    else t = nt;
+    if (t >= TOTAL - 0.01) { t = TOTAL - 0.01; setPlaying(false); }
+  }
+  const S = stateAt(t); S_now = S;
+  if (S.beat !== lastBeat) { onBeatChange(S.beat); lastBeat = S.beat; }
+  apply(S);
+  applyCam(typeof scriptedCam === 'function' ? scriptedCam(S) : { ...S.cam });
+  updateLabels(S);
+  applyChrome(S);
+  voiceTick(S);
+  stageRender();
+  requestAnimationFrame(frame);
+}
+window.__gd = { stateAt, BEATS, CHAPTERS, DEFAULTS, CODE, starts, TOTAL, answered, seek: v => seek(v), gotoBeat,
+  get t() { return t; }, setPlaying, VOICE, get voice() { return { on: voiceOn, paused: audio.paused, time: audio.currentTime, beat: audioBeat, hold: holdVoice }; }, setVoice, ...(typeof TEST !== 'undefined' ? TEST : {}) };
+requestAnimationFrame(frame);
+if (!REDUCED) setPlaying(true);   // with reduced motion the viewer starts it
+/* @end:loop */
+</script>
+<script>
+addEventListener('error', e => { if (window.__noWebGL) return; const el = document.getElementById('err'); el.style.display = 'block'; el.textContent = 'Error: ' + e.message; });
+</script>
+</body>
+</html>

@@ -1,0 +1,480 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Transformer Lab</title>
+<meta name="series" content="Transformer">
+<meta name="episode" content="9">
+<meta name="description" content="Every tensor of the series' tiny Transformer, live: tokens, attention, masks, heads, shapes, positions, generation and the KV cache.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0b0d10; --fg:#e6e8eb; --dim:#8b95a3; --faint:#454d58; --panel:#11151b; --line:rgba(255,255,255,.09);
+  --tok:#58C4DD; --pos:#83C167; --q:#E07A5F; --k:#5CD0B3; --v:#c792ea; --att:#F4D345; --out:#FF9F43; --loss:#FC6255; --ffn:#f78c6c;
+}
+:root[data-theme="light"]{ --bg:#f6f7f9; --fg:#1b1f24; --dim:#5b6573; --faint:#b9c0c9; --panel:#ffffff; --line:rgba(0,0,0,.1); }
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 Inter,system-ui,sans-serif}
+header{padding:28px 24px 8px;max-width:1180px;margin:0 auto}
+header h1{margin:0;font-size:28px;letter-spacing:-.01em}
+header p{margin:6px 0 0;color:var(--dim);max-width:820px}
+main{max-width:1180px;margin:0 auto;padding:8px 24px 60px}
+.mono,code,td.n{font-family:"JetBrains Mono",monospace}
+code{font-size:.92em;background:rgba(127,127,127,.12);padding:1px 5px;border-radius:4px}
+.bar{position:sticky;top:0;z-index:5;background:var(--bg);padding:12px 0 10px;border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.bar label{color:var(--dim);font-size:13px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1px solid var(--line);background:var(--panel);color:var(--fg);border-radius:999px;padding:4px 10px;font:13px "JetBrains Mono",monospace;cursor:pointer}
+.chip:hover{border-color:var(--tok)} .chip.sel{background:var(--tok);color:#071014;border-color:var(--tok)}
+.chip.x{color:var(--loss)}
+.src{font:16px "JetBrains Mono",monospace;padding:6px 12px;border-radius:8px;background:var(--panel);border:1px solid var(--line);min-width:240px}
+.tabs{display:flex;flex-wrap:wrap;gap:4px;margin:16px 0 12px}
+.tab{border:1px solid var(--line);background:transparent;color:var(--dim);border-radius:8px;padding:7px 12px;font:13px Inter;cursor:pointer}
+.tab.on{color:var(--fg);border-color:var(--att);background:rgba(244,211,69,.08)}
+.tab b{color:var(--att);margin-right:6px}
+section{display:none} section.on{display:block}
+section h2{font-size:19px;margin:6px 0 4px}
+section > p.lead{color:var(--dim);margin:0 0 14px;max-width:860px}
+.grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(320px,1fr))}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px;overflow-x:auto}
+.box h3{margin:0 0 8px;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--dim);font-weight:600}
+table{border-collapse:collapse;font-size:13px}
+td,th{padding:3px 8px;text-align:right;white-space:nowrap} th{color:var(--dim);font-weight:500} td.l,th.l{text-align:left}
+.hm td.c{min-width:46px;height:30px;text-align:center;font:12px "JetBrains Mono",monospace;border-radius:4px;color:#0b0d10;cursor:default}
+.hm td.c.ninf{background:rgba(252,98,85,.18)!important;color:var(--loss)}
+.ctl{display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin-bottom:12px}
+.ctl label{font-size:13px;color:var(--dim);display:flex;gap:6px;align-items:center}
+select,input[type=number]{background:var(--panel);color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:4px 6px;font:13px Inter}
+input[type=range]{accent-color:var(--out)}
+button.b{background:var(--panel);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:6px 12px;font:13px Inter;cursor:pointer}
+button.b:hover{border-color:var(--att)} button.b.p{border-color:var(--att);color:var(--att)}
+.ok{color:var(--pos)} .bad{color:var(--loss)} .warn{color:var(--att)} .dim{color:var(--dim)}
+.note{color:var(--dim);font-size:13px;margin-top:8px}
+.big{font:20px "JetBrains Mono",monospace}
+.tip{position:fixed;pointer-events:none;background:#0f1319;color:#e6e8eb;border:1px solid rgba(255,255,255,.15);border-radius:8px;padding:6px 9px;font-size:12px;z-index:20;display:none;max-width:320px}
+.theme{margin-left:auto}
+@media (max-width:640px){ header,main{padding-left:16px;padding-right:16px} .src{min-width:0;width:100%} .grid{grid-template-columns:1fr} }
+</style>
+</head>
+<body>
+<header>
+  <h1>Transformer Lab</h1>
+  <p>The series' tiny encoder–decoder (d<sub>model</sub> = 4, h = 2, d<sub>k</sub> = 2, 2 + 2 layers, 1,108 parameters, trained on 7 toy sentence pairs). Every number below is computed live from its weights. It is an educational simulation, not a real translator: it only knows 13 words.</p>
+</header>
+<main>
+  <div class="bar">
+    <label>source</label><span class="src" id="srcView"></span>
+    <div class="chips" id="wordChips"></div>
+    <button class="b" id="clr">clear</button>
+    <select id="preset" aria-label="preset sentences"></select>
+    <button class="b theme" id="theme" aria-label="toggle light or dark theme">◐</button>
+  </div>
+  <nav class="tabs" id="tabs"></nav>
+
+  <section id="A"><h2>A · Token inspector</h2>
+    <p class="lead">Each word becomes an id, the id picks a row of the embedding table E (scaled by √d<sub>model</sub> = 2), and the sinusoidal position vector is added. That sum is the encoder's input X, one row per token.</p>
+    <div class="box"><h3>tokens → X</h3><div id="tokTable"></div><div class="note" id="tokNote"></div></div>
+  </section>
+
+  <section id="B"><h2>B · Attention inspector</h2>
+    <p class="lead">Pick any attention in the model and any stage of it. Rows are queries, columns are keys. Hover a cell for the score, its scaled and masked versions and the final weight.</p>
+    <div class="ctl">
+      <label>attention <select id="bKind"><option value="enc">encoder self</option><option value="self">decoder self (masked)</option><option value="cross">decoder cross</option></select></label>
+      <label>layer <select id="bLayer"><option>0</option><option>1</option></select></label>
+      <label>head <select id="bHead"><option>0</option><option>1</option></select></label>
+      <label>stage <select id="bStage"><option value="raw">QKᵀ</option><option value="scaled">÷ √d_k</option><option value="masked">+ mask</option><option value="A" selected>softmax = A</option></select></label>
+    </div>
+    <div class="grid"><div class="box"><h3 id="bTitle"></h3><div id="bHeat"></div><div class="note" id="bNote"></div></div>
+      <div class="box"><h3>this head's Q, K, V</h3><div id="bQKV"></div></div></div>
+  </section>
+
+  <section id="C"><h2>C · Mask toggles</h2>
+    <p class="lead">Masks add −∞ to blocked scores before the softmax. Turn them off and see what leaks. The source gets a &lt;pad&gt; appended (as in a batch with a longer sentence); the target's last word can be swapped to test causality.</p>
+    <div class="ctl">
+      <label><input type="checkbox" id="cPad" checked> padding mask (source keys)</label>
+      <label><input type="checkbox" id="cCausal" checked> causal mask (decoder self-attention)</label>
+      <label>swap the last target word for <select id="cSwap"></select></label>
+    </div>
+    <div class="grid">
+      <div class="box"><h3>padding: attention mass on &lt;pad&gt;</h3><div id="cPadOut"></div></div>
+      <div class="box"><h3>causality: which decoder rows change after the swap?</h3><div id="cCauOut"></div></div>
+    </div>
+  </section>
+
+  <section id="D"><h2>D · Head comparison</h2>
+    <p class="lead">The two heads of the same attention, side by side, with each row's entropy (0 = all weight on one key; ln L = uniform). Heads are not assigned roles in advance; whatever they do is learned.</p>
+    <div class="ctl"><label>attention <select id="dKind"><option value="enc">encoder self</option><option value="self">decoder self</option><option value="cross" selected>decoder cross</option></select></label>
+      <label>layer <select id="dLayer"><option>0</option><option selected>1</option></select></label></div>
+    <div class="grid"><div class="box"><h3>head 0</h3><div id="dH0"></div></div><div class="box"><h3>head 1</h3><div id="dH1"></div></div></div>
+  </section>
+
+  <section id="E"><h2>E · Dimension inspector</h2>
+    <p class="lead">Every named tensor for the current input, batch-first (B, …) as in PyTorch. B = 1 here; L<sub>src</sub> and L<sub>tgt</sub> follow your sentence and the generated translation.</p>
+    <div class="box"><div id="eTable"></div></div>
+  </section>
+
+  <section id="F"><h2>F · Positional-encoding experiment</h2>
+    <p class="lead">Scale the position vectors by α before adding them. At α = 0 the encoder sees a bag of words: it is permutation-equivariant, so reordering the source just reorders its output rows.</p>
+    <div class="ctl"><label>α <input type="range" id="fA" min="0" max="2" step="0.1" value="1"> <b id="fAv" class="mono">1.0</b></label></div>
+    <div class="grid"><div class="box"><h3>all 7 training sentences</h3><div id="fPairs"></div></div>
+      <div class="box"><h3>word order test</h3><div id="fOrder"></div></div></div>
+  </section>
+
+  <section id="G"><h2>G · Generation stepping</h2>
+    <p class="lead">The autoregressive loop, one step at a time: run the decoder on the prefix, read the last row's probabilities, pick a token, append it.</p>
+    <div class="ctl">
+      <label>mode <select id="gMode"><option value="greedy">greedy (argmax)</option><option value="sample">sample</option></select></label>
+      <label>temperature <input type="range" id="gT" min="0.1" max="3" step="0.1" value="1"> <b id="gTv" class="mono">1.0</b></label>
+      <label>seed <input type="number" id="gSeed" value="1" min="1" max="999" style="width:64px"></label>
+      <button class="b p" id="gStep">step ▸</button><button class="b" id="gRun">run to the end</button><button class="b" id="gReset">reset</button>
+    </div>
+    <div class="grid"><div class="box"><h3>steps</h3><div id="gSteps"></div></div>
+      <div class="box"><h3>last step: P(next token)</h3><div id="gProbs"></div><div class="note" id="gNote"></div></div></div>
+  </section>
+
+  <section id="H"><h2>H · KV-cache experiment</h2>
+    <p class="lead">Generate the translation twice: recomputing the whole prefix at every step, and with a KV cache that appends one K and one V row per step. Then cap the cache with a sliding window.</p>
+    <div class="ctl"><label>sliding window w <input type="range" id="hW" min="1" max="6" step="1" value="6"> <b id="hWv" class="mono">6</b></label></div>
+    <div class="grid"><div class="box"><h3>recompute vs cache</h3><div id="hCmp"></div></div>
+      <div class="box"><h3>sliding window (an ablation: the model was trained without one)</h3><div id="hWin"></div></div></div>
+  </section>
+</main>
+<div class="tip" id="tip"></div>
+
+<script>
+/* @tf:model */
+/* Transformer series: THE MODEL. One tiny encoder–decoder, trained on 7 toy sentence pairs (ml-viz/src/transformer/train.py),
+   every weight rounded to one decimal. Every number in every episode is computed here, live, from these weights.
+   Shared by all episodes: edit ml-viz/src/transformer/model.js, then run node ml-viz/src/transformer/sync-core.mjs.
+   Convention: batch-first with B = 1 dropped. X is (L, d_model); a row is one token; matrices act on the right (X W). */
+const TF = (() => {
+  const M = {"vocab":["<pad>","<bos>","<eos>","the","cat","fish","sleeps","eats","le","chat","poisson","dort","mange"],"pairs":[["the cat sleeps","le chat dort"],["the fish sleeps","le poisson dort"],["the cat eats","le chat mange"],["the fish eats","le poisson mange"],["the cat eats fish","le chat mange poisson"],["the fish eats cat","le poisson mange chat"],["the cat","le chat"]],"config":{"V":13,"d_model":4,"h":2,"d_k":2,"d_ff":16,"n_layers":2,"eps":0.00001},"weights":{"E":[[0.3,0.3,0.3,0],[0.2,0.2,0.1,-0.3],[0.5,-1.2,-1.4,1.3],[0.4,0.4,0.2,0.2],[0.1,0.1,0,-0.5],[0.4,0.3,0.2,0.1],[0.3,0.3,0.3,-0.3],[0.5,0.5,0.3,0.3],[-1.4,0.7,-0.2,0.2],[-0.3,-1.2,0.9,-0.1],[0.5,1.2,-0.9,-0.9],[-0.1,0.8,0.8,-1.5],[1.4,-0.6,0.1,-1.4]],"enc":[{"att":{"Wq":[[-0.6,1.3,0.2,0.3],[-0.1,1,0.4,-0.5],[-0.3,0.1,-0.2,-1],[-0.1,0.6,0.4,-0.2]],"Wk":[[0.5,-0.3,-0.9,0],[0.3,0.3,-0.2,0.1],[0.2,-0.2,-0.1,-0.4],[0.7,-1,0,0.6]],"Wv":[[0.2,-0.2,0,-0.3],[0.3,-0.3,0.3,-0.1],[-0.1,0,-0.5,-0.4],[0.6,-0.1,0,-0.2]],"Wo":[[0.8,-0.2,-0.7,-0.1],[0.1,-0.5,-0.3,-0.1],[-0.4,0.8,-0.1,0.2],[0.4,-0.1,-0.3,0.2]]},"ln1":{"g":[0,1,0.7,0.8],"b":[-0.2,0,0.1,0]},"ffn":{"W1":[[0.9,-0.4,0,0,-0.2,-0.5,0,0.3,0.2,0.3,0.1,-0.3,0.4,0.2,-0.1,0.1],[-0.7,-0.5,0.1,-0.3,0.6,-0.9,-0.8,0.2,-0.9,0,-0.3,0.5,0.1,-0.6,-0.2,0.1],[0.7,0,-0.7,0.3,-0.1,0.5,0.5,0.1,0.3,0,0,-0.4,0.4,0.1,-0.2,0.1],[1.2,-0.1,0.4,0.1,0,-0.7,-0.2,-0.8,0.4,0,0.1,0.9,0.3,0.1,-0.3,-0.3]],"b1":[-0.3,-0.4,0.2,-0.5,-0.1,0.2,0.1,-0.1,-0.2,-0.3,-0.3,-0.2,-0.1,-0.2,-0.2,-0.1],"W2":[[1.4,0.3,-0.4,-0.7],[0.3,0.2,0,0.1],[0,-0.1,-0.1,0.7],[0.2,0.2,0.4,0.3],[0,0.6,-0.2,0.2],[0.4,-0.2,-0.2,-0.5],[0.7,0.1,-0.2,-0.1],[-0.3,0.3,0.7,-0.6],[1.1,-0.1,-0.5,0.5],[-0.1,0.2,0.2,-0.6],[0.2,0,-0.4,-0.3],[-0.1,-0.4,-0.1,0.5],[0,0.3,-0.2,0.4],[0.3,0.2,-0.2,0.3],[0.1,0.1,-0.1,0],[-0.2,0,-0.3,0]],"b2":[-0.1,0.1,0.1,0.1]},"ln2":{"g":[0.7,0.7,0.6,0.8],"b":[0.1,0,-0.2,-0.2]}},{"att":{"Wq":[[-0.1,0.1,0,-0.8],[0.2,-0.1,0.3,0.7],[0.5,-0.5,-0.8,0.2],[-0.2,0,0,0.5]],"Wk":[[-0.2,0.3,0.1,0.5],[-0.1,0.2,-0.8,-0.4],[0.3,-0.6,0.1,-0.2],[-0.2,-0.2,0.1,-0.4]],"Wv":[[0,0,-0.2,0.4],[0.3,-0.4,-0.8,0.2],[-0.1,0.1,0.4,0.3],[0,0.4,0.7,0]],"Wo":[[-0.1,-0.4,0.2,0],[0.4,-0.2,0,0],[0.2,0.1,-0.4,-0.6],[-0.3,0.5,0,-0.1]]},"ln1":{"g":[1,0.7,0.3,0.9],"b":[-0.1,0,-0.1,0.4]},"ffn":{"W1":[[-0.2,0,-0.3,0.3,0,0.1,0,-0.4,0.7,-0.1,-0.1,-0.6,1,0.2,-0.3,-0.3],[-0.3,-0.1,-0.4,-0.4,-0.1,0.1,-0.2,-0.6,-0.3,-0.2,-0.1,-0.2,-0.1,-0.2,-0.5,0.3],[0.5,0,0.2,-0.3,0.1,0.1,0.2,-0.3,0.2,0.5,-0.1,0.2,0.1,-0.1,-0.1,0],[-0.2,0.1,0.4,0.9,-0.1,0.1,0.1,0.9,-0.8,-0.1,-0.1,0.7,-0.1,0.7,-0.2,-0.2]],"b1":[-0.5,-0.3,-0.1,0.2,-0.3,-0.2,-0.5,-0.4,-0.3,-0.6,-0.1,0.2,-0.3,0.2,-0.8,-0.4],"W2":[[-0.2,0.1,0.2,-0.1],[-0.3,-0.3,-0.3,-0.2],[0.2,-0.1,0.3,0.3],[0.1,-0.6,-0.2,0.5],[0,0,-0.3,0],[0.1,-0.1,0.1,-0.3],[0,0,0,-0.1],[0.1,-0.3,0.1,0.9],[0.1,0.6,-0.2,-0.2],[0,-0.1,0.3,-0.1],[0.1,-0.2,0,-0.1],[-0.1,-0.2,0.1,0.7],[0.2,0.1,-0.4,-0.5],[0.3,-0.2,0.1,0.6],[0,0,0,0],[-0.2,0.3,0.1,-0.1]],"b2":[0.1,0,0,-0.2]},"ln2":{"g":[0.8,0.7,0.3,0.6],"b":[0,0.2,0.1,-0.1]}}],"dec":[{"self":{"Wq":[[-0.5,0.7,-0.3,0.6],[-0.4,-0.4,-1.1,-0.6],[0.2,-0.3,1.3,-0.2],[-0.3,0.8,0,-0.2]],"Wk":[[0.6,-0.5,-0.8,0],[0.8,0.1,-1.1,0.6],[0,-0.3,0.5,-0.8],[0.3,0.4,0,0.3]],"Wv":[[0.7,1.1,-0.6,-0.4],[0,0.2,0.6,0.3],[0.3,0.2,-0.1,0.2],[-0.2,-0.6,0.2,0]],"Wo":[[-0.6,-0.4,0.5,-0.4],[-0.1,0.2,1,-0.4],[0.5,-0.4,0.2,-0.4],[0.5,0,0.1,-0.1]]},"ln1":{"g":[0.5,0.7,1,0.7],"b":[0.4,-0.1,-0.1,-0.3]},"cross":{"Wq":[[0.8,-0.6,0.1,0.2],[0.3,-0.1,-0.1,-1.3],[-0.5,0.3,-0.2,-0.2],[-0.7,0.4,0.6,-0.4]],"Wk":[[-1,0.5,0,0.5],[-0.7,0.5,-0.6,-0.7],[0.7,-0.9,0.3,-0.6],[0.6,-0.5,-0.2,-0.1]],"Wv":[[-0.6,-0.9,0.2,-0.1],[0.1,-0.4,-0.3,0],[0.2,0.1,-0.1,0],[0.2,-0.5,0.2,-0.2]],"Wo":[[-0.1,-0.6,0.4,0.5],[-0.2,-0.4,0,0.2],[0.2,0,-0.5,0],[-0.1,0,0.1,0.1]]},"ln2":{"g":[0.5,0.3,1,0.7],"b":[0.2,0.1,-0.1,-0.2]},"ffn":{"W1":[[-0.1,-0.9,-0.2,0.2,0.1,-0.4,-0.5,0.3,-0.1,-0.9,-0.1,-0.1,-0.3,-0.2,-0.5,0],[-0.2,0.4,0,1,0.2,0.5,-0.1,-0.4,-0.2,0,-0.3,1.2,0.1,-0.3,-0.1,0.6],[0.4,0.7,0.1,-0.5,-0.6,-0.8,0.7,0,0,0.1,0,-0.4,-0.4,-0.1,0.2,0.6],[-0.1,0.3,0.4,0.4,0.4,-0.1,0.4,0.3,0.2,0.4,0,-0.2,0.1,0.1,0.4,-0.7]],"b1":[-0.4,-0.2,-0.4,-0.3,-0.1,0,-0.1,0.2,-0.3,-0.3,-0.2,-0.1,-0.1,-0.3,-0.6,0],"W2":[[0.1,-0.4,0,-0.1],[0.6,0.3,-0.1,-0.6],[0,-0.1,-0.2,0.1],[0.1,-0.5,0.2,0.4],[0,-0.5,-0.1,0.2],[0.3,-0.5,0.4,0.2],[0.2,0.4,-0.2,-0.6],[0.4,0.4,-0.1,0],[0,0.2,0.2,0.1],[0,0.2,-0.3,0.4],[-0.2,-0.3,0,-0.3],[-0.1,-0.8,0.4,-0.2],[-0.1,0,0.2,0.6],[0,0.1,0.1,0],[0,0.2,-0.2,-0.4],[-0.6,0.8,0.2,-0.6]],"b2":[0.1,0.3,-0.2,-0.1]},"ln3":{"g":[0.4,0.5,0.5,0.8],"b":[0.1,-0.1,0,0.3]}},{"self":{"Wq":[[0,0.1,0.2,-0.3],[0.3,-0.1,-0.3,-0.2],[-0.1,0.5,-0.2,0.1],[0.2,-0.1,-0.4,0.1]],"Wk":[[-0.1,0.2,0.6,-0.6],[0.2,-0.2,0.2,0.2],[0.1,0.4,0,-0.1],[0.1,-0.1,0.1,0.1]],"Wv":[[-0.2,0.2,-0.2,0.2],[-0.4,-0.4,0.3,-0.8],[-0.5,-0.5,0,0.1],[0.1,0.9,-0.4,0.3]],"Wo":[[0.5,0.1,0.1,-0.3],[0.9,0.3,-0.1,-0.9],[-0.1,0,0,0.6],[0.1,0.3,-0.2,-0.7]]},"ln1":{"g":[1,0.9,0.8,1.2],"b":[0,0.1,0.1,-0.2]},"cross":{"Wq":[[0.1,-1,-0.6,1],[-0.1,0.8,-0.3,-0.2],[-0.4,0.5,1.1,-1.1],[1.1,0.5,0.1,0.6]],"Wk":[[-0.9,-0.5,0.3,-0.4],[0.8,-1,-1,1],[0.7,0.4,-0.5,0.5],[0.3,0.6,0.4,-0.9]],"Wv":[[-0.6,0.7,0.3,-0.2],[0.3,-0.1,-0.4,-0.2],[-0.2,0,-0.4,-0.1],[-0.4,-0.5,0.6,0]],"Wo":[[0,-0.2,0.7,0.2],[0.2,-0.1,-0.6,0.9],[0,0.8,-0.7,0.4],[0.2,0.1,0,-0.1]]},"ln2":{"g":[1,1.1,1,0.9],"b":[-0.5,0.3,0.3,-0.3]},"ffn":{"W1":[[-1.5,-0.3,-0.2,-0.4,-0.4,0,0,-1.5,0.5,-1,1.1,-0.5,-0.2,0.7,0.1,-1],[1.3,-0.2,0.9,-0.4,-0.1,-0.3,0,0.5,0.1,1.3,-0.1,0.4,1.3,0,0.1,-0.1],[0.1,0.2,-0.3,-0.5,-0.1,0.7,-1.2,0.5,0.6,0.7,-0.1,-0.7,-1.3,-0.2,0.5,1.1],[0,0.5,0.1,1,-0.2,-0.1,1.3,0.4,-1.2,-0.7,-0.5,0.7,-0.4,-0.1,-1.1,-0.6]],"b1":[-0.3,-0.5,-0.4,-0.1,-0.7,-0.3,-0.4,-0.4,-0.7,0.5,0,-0.9,-0.1,-0.1,-0.3,-0.2],"W2":[[1.4,0.4,-1,-0.2],[0.5,-0.5,-0.1,-0.1],[-1,-0.2,0.6,0.4],[-0.4,0.7,-0.5,-0.7],[-0.4,0.2,0.3,0],[0.1,-0.6,0.2,0.1],[1.3,1,-1.3,-0.1],[-1.5,1.3,0.3,0.4],[0.8,0.1,-1.1,0.2],[-0.9,-0.3,-0.7,1.2],[-0.5,0.2,0.9,-0.6],[0,-0.9,1.5,0.5],[0.7,-1.3,0.9,0.6],[-0.4,0.5,-0.1,-0.1],[0.9,0.5,-1,0.6],[-0.5,-1.4,0.8,1.4]],"b2":[-0.4,0.2,0.2,-0.2]},"ln3":{"g":[1.5,1.5,1.5,0.9],"b":[-0.5,0.3,0.1,-0.6]}}]},"init_weights":{"E":[[-0.1,0.3,-0.5,0.1],[0.5,-0.2,1.1,-1.1],[0,-0.2,0.2,-0.2],[0.6,0.1,0.4,0.3],[0.2,0.7,-0.4,-1.2],[0.7,0.4,-0.1,0],[0.4,1.6,1.3,-0.8],[0.7,0.3,1.7,-0.1],[-0.3,-0.2,-0.2,0.2],[0.5,-1.6,0.9,-0.2],[0.4,1.3,-1.1,0.4],[-0.6,-0.4,0.9,1],[0.4,0.8,-0.1,0.4]],"enc":[{"att":{"Wq":[[-0.8,0.7,-0.5,0.6],[0.4,0.5,0.9,-0.7],[-0.3,-0.4,-0.4,-0.9],[0.2,0.3,0.3,-0.1]],"Wk":[[1,0.2,-0.7,-0.1],[0.2,0.1,-0.3,0],[0.6,0,-0.3,-0.2],[0.3,-0.4,0.3,0.7]],"Wv":[[0.2,0.5,-0.1,0],[0.3,0.3,0.2,0.4],[-0.6,0.6,-0.6,-0.4],[0.6,0.3,0.4,0.2]],"Wo":[[1.1,-0.2,-0.4,-1.3],[-0.6,-0.1,0.1,-0.4],[0,1.2,-0.4,0.1],[0.4,0,0,0]]},"ln1":{"g":[1,1,1,1],"b":[0,0,0,0]},"ffn":{"W1":[[0.8,-0.5,-0.3,-0.4,-0.4,-0.8,-0.1,0.5,0.1,0,0,-0.6,0.7,0.4,-0.1,0.1],[0.6,-1.4,-0.2,-0.6,0.5,-1.5,-0.8,0,-0.6,-0.2,-0.2,1.3,0.4,-0.5,-0.9,-0.2],[0.2,0,-0.8,-0.1,0,0.3,0.3,0,0,-0.1,-0.3,-0.5,0.6,-0.4,-0.5,0.7],[1.1,-0.6,1.2,0.7,0.1,-0.6,-0.3,0.1,0.3,0,-0.2,1,0.6,-0.2,-0.7,-0.9]],"b1":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"W2":[[0.4,-0.2,0.2,0.6],[0.1,0.2,0.3,0.4],[-0.1,0.4,-0.2,0.7],[-0.2,0.6,0.5,0.7],[0.4,0.5,-0.2,0.1],[0.1,-0.3,-0.3,-0.3],[0.9,0.1,-0.1,-0.2],[-0.4,0,0.4,-0.5],[0.7,-0.1,-0.3,0.4],[-0.6,0.4,0.5,-1.1],[0.1,-0.1,-0.2,-0.6],[-0.4,-0.8,0.2,0.4],[0.3,0.6,-0.5,0.6],[0.3,0.3,0.2,0.2],[-0.4,0.3,0,0.3],[-0.1,-0.2,-0.9,0.6]],"b2":[0,0,0,0]},"ln2":{"g":[1,1,1,1],"b":[0,0,0,0]}},{"att":{"Wq":[[-0.3,0,-0.5,-0.7],[0.3,-0.1,0,0.5],[-0.1,-0.3,-0.6,0.8],[0.4,0,0.5,0.4]],"Wk":[[-0.1,0.1,-0.6,0.4],[0.3,0.1,-0.5,-0.2],[-0.3,0,0.2,-0.3],[-0.2,-0.7,0.3,-0.2]],"Wv":[[-0.1,-0.1,-1,-0.2],[-0.1,-0.8,-0.5,0.6],[0.2,0.6,0.6,0.3],[-0.1,0.7,0.6,0.8]],"Wo":[[-0.4,0.2,-0.5,0.3],[0.7,-0.6,0.2,0.4],[0.1,-0.2,-0.3,-0.8],[-0.3,0.2,0.2,0.4]]},"ln1":{"g":[1,1,1,1],"b":[0,0,0,0]},"ffn":{"W1":[[-0.2,-0.4,-0.5,-0.3,-0.1,0.1,0.5,0.3,1,-0.1,-0.3,-0.7,0.6,0,-0.2,-0.6],[0.2,-0.2,-0.6,-0.1,0,0.1,0.3,-0.6,0.2,-0.2,0.1,0.4,0.6,0.4,-0.3,-0.1],[0.2,0.2,0.1,-0.1,-0.1,0.5,0.2,-0.5,-0.4,0.5,-0.2,0.1,0.2,-0.1,0.4,-0.5],[-0.2,0.7,0.4,1,-0.2,0.2,-0.6,-0.2,0.7,0.2,0,0.6,0.2,0.4,-1.9,0.4]],"b1":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"W2":[[-0.2,-0.1,0.6,-0.3],[-0.5,-0.3,-0.7,-0.4],[0.2,0.2,0.6,0.3],[-0.1,-0.3,-0.4,0],[-0.7,0.3,-0.2,-0.1],[0.1,0.2,-0.5,-0.3],[0.3,-0.3,0.3,-0.2],[-0.1,0.1,0.2,1],[0.1,0.7,0.1,0.6],[0.1,-0.1,0,0],[0.3,-0.5,0.2,-0.4],[0.4,0.1,-0.4,0.4],[0.2,0,-0.5,-0.2],[0.2,0.2,0.3,0.3],[-0.1,0.3,-0.3,0.1],[0,0.6,-0.4,-0.2]],"b2":[0,0,0,0]},"ln2":{"g":[1,1,1,1],"b":[0,0,0,0]}}],"dec":[{"self":{"Wq":[[0.1,0.3,-0.6,0.3],[-0.2,-0.4,-0.3,-0.1],[-0.2,-0.5,0.8,0.2],[0.6,0.4,-0.2,-0.6]],"Wk":[[0.3,-0.1,0,0.6],[0.3,-0.2,-0.6,0.1],[0.7,-0.4,-0.1,-0.5],[0.6,0.1,-0.3,-0.1]],"Wv":[[0,0.6,0,0.6],[-0.2,0,0.2,-0.1],[-0.8,0.2,-0.9,0.1],[0.1,-0.8,-0.1,-0.6]],"Wo":[[0.1,-0.7,-0.4,-0.6],[0.2,0.2,1.1,0.1],[0.7,-0.5,0.3,-0.2],[0.4,0.2,0.6,0]]},"ln1":{"g":[1,1,1,1],"b":[0,0,0,0]},"cross":{"Wq":[[0.8,-0.4,0.7,-1],[-0.1,0.1,0.3,0.3],[-0.4,0.1,-0.9,0],[-0.2,0.1,0.1,-0.1]],"Wk":[[-0.2,0,-0.2,0.9],[-0.5,0.4,-0.5,-0.9],[0,-1.6,0.1,-0.7],[0.2,-0.5,-0.2,-0.9]],"Wv":[[0,-0.6,0.2,0.3],[-0.2,-1.2,-0.2,-0.5],[0.1,0.1,-0.1,0.2],[0.3,-1.1,-0.1,-0.6]],"Wo":[[-0.3,-0.4,0.6,0.4],[-0.4,-0.4,-0.1,0],[0.1,-0.2,-1.1,0.4],[-0.2,0,0.1,0.2]]},"ln2":{"g":[1,1,1,1],"b":[0,0,0,0]},"ffn":{"W1":[[-0.4,-1.2,-0.1,0.7,0.4,-0.7,0,0.3,0.4,-1,-0.2,0.2,-0.2,-0.2,-0.7,0.4],[-0.7,0.8,-0.2,0.4,-0.6,0,0.6,-0.2,-0.4,-0.4,-0.5,1.4,-0.3,-0.9,0.2,0.6],[0.6,0.3,0.4,-0.3,-0.7,-0.9,0.8,0,-0.5,0.4,-0.2,-0.2,-0.4,0.1,1,-0.1],[0.2,0.8,0.6,0.3,0.7,-0.7,-0.5,0,0.3,0.9,-0.1,-0.8,-0.3,0.1,-0.3,-0.3]],"b1":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"W2":[[-0.1,-0.7,0,0],[0.5,0.5,0.4,-0.4],[-0.2,-0.2,0.2,-0.2],[0.1,-0.1,0.1,0.3],[-0.3,-0.4,-0.3,0.1],[0.7,0.2,0.3,-0.2],[0,0,-0.4,0.2],[0.4,0.2,0.4,0.1],[-0.3,0.5,0.3,0.2],[0.1,0.4,-0.2,0.1],[-0.6,-0.5,0.1,-0.5],[0,-0.6,-0.4,-0.3],[-0.2,0.2,0.4,0.7],[-0.1,0.1,0.3,0],[-0.3,0,-0.3,0.1],[0.1,0.1,-0.2,-0.2]],"b2":[0,0,0,0]},"ln3":{"g":[1,1,1,1],"b":[0,0,0,0]}},{"self":{"Wq":[[-0.4,0.3,-0.2,-0.1],[1.1,-0.7,-0.5,0.1],[0.1,0.6,-1.2,0.1],[0,-0.1,-0.6,0.3]],"Wk":[[0.4,0.3,0.7,-1],[-0.2,-0.4,0.6,-0.1],[0,0.5,-0.1,-0.3],[0.6,-0.2,0.2,0.3]],"Wv":[[-0.6,0.5,-0.1,0.2],[-0.1,0.7,0,-0.7],[-0.5,-0.4,-0.1,0.6],[-0.6,0,-0.5,0.3]],"Wo":[[-0.3,0.7,0.5,-0.4],[0.1,0.4,0,-0.6],[0.4,0.3,-0.2,0.5],[-0.1,0,-0.8,-0.5]]},"ln1":{"g":[1,1,1,1],"b":[0,0,0,0]},"cross":{"Wq":[[0.4,0.3,0.3,0.4],[0.4,-0.3,-0.6,0.4],[-0.4,-0.1,0.8,0.4],[0.1,1.1,-0.2,0]],"Wk":[[-0.1,-0.1,-0.6,0.2],[0.4,-0.5,-0.7,-0.1],[-0.2,0.4,-0.2,0.3],[0.7,-0.1,0.7,-0.7]],"Wv":[[-0.7,0.5,0.7,-0.5],[0.6,-0.2,-0.8,0.2],[-0.6,0.3,-0.7,-0.3],[-0.3,-0.7,0.1,0.1]],"Wo":[[0.3,0.2,0.6,0],[-0.2,0.2,-0.4,1.1],[0.8,1,-0.4,-0.5],[0.1,-0.2,-0.2,0.4]]},"ln2":{"g":[1,1,1,1],"b":[0,0,0,0]},"ffn":{"W1":[[-1.1,1,0,-0.1,0,0.3,0.2,-0.5,-0.5,-0.6,0.6,0,0.2,0.7,-0.7,0],[0.7,-0.5,0.6,-0.3,-0.7,0,-0.6,-0.7,0.2,0.5,-0.2,-0.2,0.1,0,0,-0.9],[0,0,0.2,0,-0.4,-0.1,-0.2,0.1,0.2,-0.5,0.9,0.1,-0.6,1.1,0.5,-0.1],[0.1,0,0.1,0.2,-0.2,-0.1,0.7,-0.6,-0.7,-0.8,0.4,-0.3,-0.1,-0.3,-0.6,-0.7]],"b1":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"W2":[[0.5,0.4,-0.1,0.6],[0.5,-0.3,-0.1,-0.6],[-0.4,-0.6,-0.4,0.6],[-0.1,-0.5,-0.5,0],[0,0.4,0,0.3],[0.2,-0.4,0,0.1],[0.3,-0.2,-0.3,0.6],[-0.3,0.4,0,0.4],[0.1,-0.1,0.2,-0.3],[-0.2,-0.1,-0.4,0.1],[0.4,-0.2,-0.3,-0.1],[-0.3,0.5,-0.4,-0.1],[0.1,-0.7,0.5,0],[-0.2,0.3,-0.7,0.5],[0.7,0.7,-0.5,0.1],[-0.5,0.2,-0.7,-0.5]],"b2":[0,0,0,0]},"ln3":{"g":[1,1,1,1],"b":[0,0,0,0]}}]},"init_loss":3.8023,"curve":[3.8023,2.1001,1.8452,1.7842,1.6852,1.662,1.5475,1.3376,1.2255,1.0675,1.04,1.2405,0.9885,0.8882,0.8039,0.7392,1.4867,1.0713,0.9573,0.7899,0.7974,1.099,0.7653,0.7643,0.7795,0.7122,0.6819,0.6578,1.4897,1.05,0.9717,0.8838,0.7936,0.731,0.6895,0.6643,0.9777,0.8383,0.7271,0.6746,0.6432,0.628,0.6213,0.6166,0.6133,0.6111,0.6096,0.6084,0.6073,0.6064,0.6056,0.6049,0.9179,0.6913,0.6374,0.617,0.612,0.6076,0.6055,0.6042,0.6033,0.6026,0.6019,0.6014,0.601,0.6005,0.6001,0.5998,0.5994,0.5991,0.5988,0.5985,0.5983,0.598,0.5978,0.5975,0.5973,0.5971,0.5969,0.5967,0.5965,0.5963,0.5961,0.5965,0.6725,0.6191,0.6066,0.6017,0.599,0.5975,0.5965,0.596,0.5957,0.5954,0.5952,0.595,0.5948,0.5946,0.5944,0.5943,0.5941],"curve_plain":[3.8334,1.9974,1.6897,1.5833,1.4491,1.4286,1.2857,1.0397,0.8862,0.6627,0.6229,0.8803,0.6027,0.4792,0.3492,0.2598,1.1131,0.6969,0.5803,0.3502,0.3252,0.6742,0.3313,0.3105,0.3254,0.246,0.1997,0.1787,1.1153,0.697,0.6305,0.4893,0.3494,0.2629,0.2016,0.1688,0.5256,0.4125,0.2814,0.2067,0.1457,0.1286,0.1284,0.1306,0.1298,0.1284,0.128,0.1277,0.1271,0.1267,0.1262,0.126,0.487,0.2359,0.1598,0.1274,0.1245,0.1253,0.1265,0.1262,0.1255,0.1248,0.1245,0.1243,0.1244,0.1242,0.1241,0.124,0.1239,0.1239,0.1237,0.1235,0.1235,0.1234,0.1233,0.1232,0.1232,0.123,0.123,0.123,0.1229,0.1229,0.1228,0.124,0.2302,0.146,0.1182,0.1203,0.1259,0.1232,0.1226,0.1226,0.1223,0.1225,0.1225,0.1223,0.1221,0.1221,0.122,0.1219,0.1218],"curve_every":10,"steps":6000,"final_loss":0.564,"final_plain_ce":0.1036,"seed":3,"weight_decay":0.01};
+  const VOCAB = M.vocab, ID = Object.fromEntries(M.vocab.map((w, i) => [w, i]));
+  const C = M.config, D = C.d_model, H = C.h, DK = C.d_k, DFF = C.d_ff, EPS = C.eps;
+  const PAD = 0, BOS = 1, EOS = 2;
+  // ---- linear algebra on plain arrays ----
+  const mm = (A, B) => A.map(r => B[0].map((_, j) => r.reduce((s, a, k) => s + a * B[k][j], 0)));
+  const T = A => A[0].map((_, j) => A.map(r => r[j]));
+  const add = (A, B) => A.map((r, i) => r.map((v, j) => v + B[i][j]));
+  const sc = (A, s) => A.map(r => r.map(v => v * s));
+  const cols = (A, a, b) => A.map(r => r.slice(a, b));
+  const zeros = (r, c) => Array.from({ length: r }, () => Array(c).fill(0));
+  const lerpM = (A, B, t) => A.map((r, i) => r.map((v, j) => v + (B[i][j] - v) * t));
+  const softmax = z => { const f = z.filter(Number.isFinite); if (!f.length) return z.map(() => 0);
+    const m = Math.max(...f), e = z.map(v => Number.isFinite(v) ? Math.exp(v - m) : 0), s = e.reduce((a, b) => a + b, 0); return e.map(v => v / s); };
+  const mean = v => v.reduce((a, b) => a + b, 0) / v.length;
+  const ids = s => s.trim().split(/\s+/).map(w => ID[w]);
+  const words = a => a.map(i => VOCAB[i]);
+  // ---- the pieces ----
+  function pe(L, d = D) {                // sinusoidal positional encoding (Vaswani et al. 2017, § 3.5)
+    return Array.from({ length: L }, (_, pos) => Array.from({ length: d }, (_, j) => {
+      const i = j - (j % 2), ang = pos / Math.pow(10000, i / d); return j % 2 ? Math.cos(ang) : Math.sin(ang); }));
+  }
+  function embedTok(a, W = M.weights) { return a.map(t => W.E[t].map(v => v * Math.sqrt(D))); }   // E[id] · √d_model
+  function embed(a, o = {}) { const W = o.W || M.weights, e = embedTok(a, W), p = pe(a.length), al = o.pos ?? 1;
+    return e.map((r, i) => r.map((v, j) => v + al * p[i][j])); }
+  function layernorm(x, q) {               // per row (per token): over the d_model features
+    const mu = x.map(mean), va = x.map((r, i) => mean(r.map(v => (v - mu[i]) ** 2)));
+    const hat = x.map((r, i) => r.map(v => (v - mu[i]) / Math.sqrt(va[i] + EPS)));
+    return { mu, va, hat, out: hat.map(r => r.map((v, j) => q.g[j] * v + q.b[j])) };
+  }
+  // keep[i][j] = true where query i may attend to key j
+  function mha(xq, xkv, q, keep, o = {}) {
+    const h = o.h || H, dk = D / h, s = o.scale ?? 1 / Math.sqrt(dk);
+    const Q = mm(xq, q.Wq), K = mm(xkv, q.Wk), V = mm(xkv, q.Wv), heads = [];
+    for (let k = 0; k < h; k++) {
+      const Qh = cols(Q, k * dk, (k + 1) * dk), Kh = cols(K, k * dk, (k + 1) * dk), Vh = cols(V, k * dk, (k + 1) * dk);
+      const raw = mm(Qh, T(Kh)), scaled = sc(raw, s);
+      const masked = scaled.map((r, i) => r.map((v, j) => keep && !keep[i][j] ? -Infinity : v));
+      const A = masked.map(softmax), out = mm(A, Vh);
+      heads.push({ Q: Qh, K: Kh, V: Vh, raw, scaled, masked, A, out });
+    }
+    const cat = heads[0].out.map((_, i) => heads.flatMap(hd => hd.out[i])), out = mm(cat, q.Wo);
+    return { Q, K, V, heads, cat, out };
+  }
+  function ffn(x, q) { const pre = add(mm(x, q.W1), x.map(() => q.b1)), hid = pre.map(r => r.map(v => Math.max(0, v)));
+    return { pre, hid, out: add(mm(hid, q.W2), x.map(() => q.b2)) }; }
+  const padKeep = (Lq, src) => Array.from({ length: Lq }, () => src.map(t => t !== PAD));
+  const causalKeep = L => Array.from({ length: L }, (_, i) => Array.from({ length: L }, (_, j) => j <= i));
+  // ---- encoder (post-LayerNorm, as in the 2017 paper) ----
+  function encode(src, o = {}) {
+    const W = o.W || M.weights, x0 = embed(src, o), layers = []; let x = x0;
+    const keep = o.keep || (o.noPadMask ? null : padKeep(src.length, src));
+    (W.enc.slice(0, o.layers ?? W.enc.length)).forEach(l => {
+      const t = { in: x }; t.att = mha(x, x, l.att, keep, o);
+      t.res1 = o.noRes ? t.att.out : add(x, t.att.out); t.ln1 = layernorm(t.res1, l.ln1); x = t.ln1.out;
+      t.ffn = ffn(x, l.ffn); t.res2 = o.noRes ? t.ffn.out : add(x, t.ffn.out); t.ln2 = layernorm(t.res2, l.ln2); x = t.ln2.out;
+      layers.push(t);
+    });
+    return { x0, layers, out: x };
+  }
+  // ---- decoder: masked self-attention, cross-attention, FFN; logits through the tied embedding ----
+  function decode(din, mem, src, o = {}) {
+    const W = o.W || M.weights, y0 = embed(din, o), layers = []; let y = y0;
+    const self = o.selfKeep || (o.noCausal ? null : causalKeep(din.length)), cross = padKeep(din.length, src);
+    W.dec.forEach(l => {
+      const t = { in: y }; t.self = mha(y, y, l.self, self, o); t.res1 = add(y, t.self.out); t.ln1 = layernorm(t.res1, l.ln1); y = t.ln1.out;
+      t.cross = mha(y, mem, l.cross, cross, o); t.res2 = add(y, t.cross.out); t.ln2 = layernorm(t.res2, l.ln2); y = t.ln2.out;
+      t.ffn = ffn(y, l.ffn); t.res3 = add(y, t.ffn.out); t.ln3 = layernorm(t.res3, l.ln3); y = t.ln3.out;
+      layers.push(t);
+    });
+    const logits = mm(y, T(W.E));
+    return { y0, layers, out: y, logits, probs: logits.map(softmax) };
+  }
+  // ---- generation: greedy (argmax) or sampling with temperature (seeded, so it replays exactly) ----
+  function rng(seed) { let a = seed >>> 0; return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+  function generate(src, o = {}) {
+    const mem = encode(src, o).out, din = [BOS], steps = [], R = o.temp ? rng(o.seed ?? 1) : null;
+    for (let s = 0; s < (o.max ?? 6); s++) {
+      const d = decode(din, mem, src, o), lg = d.logits[d.logits.length - 1];
+      const p = o.temp ? softmax(lg.map(v => v / o.temp)) : softmax(lg);
+      let nx; if (R) { let u = R(), c = 0; nx = p.findIndex(v => (c += v) >= u); if (nx < 0) nx = p.length - 1; }
+      else nx = lg.indexOf(Math.max(...lg));
+      steps.push({ din: [...din], logits: lg, probs: p, next: nx }); din.push(nx); if (nx === EOS) break;
+    }
+    return { steps, out: din.slice(1), text: words(din.slice(1).filter(t => t !== EOS)).join(' ') };
+  }
+  const xent = (p, target) => -Math.log(p[target]);
+  return { M, W: M.weights, W0: M.init_weights, VOCAB, ID, D, H, DK, DFF, EPS, PAD, BOS, EOS, PAIRS: M.pairs,
+    mm, T, add, sc, cols, zeros, lerpM, softmax, mean, ids, words, pe, embedTok, embed, layernorm, mha, ffn,
+    padKeep, causalKeep, encode, decode, generate, rng, xent };
+})();
+// number formatting: a real minus sign, fixed decimals (toFixed rounds like the lab's check() helper)
+const fmt = (v, d = 2) => (v < 0 && Math.abs(v).toFixed(d) !== (0).toFixed(d) ? '−' : '') + Math.abs(v).toFixed(d);
+const fmtS = (v, d = 2) => (v < 0 ? '−' : '+') + Math.abs(v).toFixed(d);
+const vec = (r, d = 2) => '(' + r.map(v => fmt(v, d)).join(', ') + ')';
+const texNum = (v, d = 2) => (v < 0 && Math.abs(v).toFixed(d) !== (0).toFixed(d) ? '-' : '') + Math.abs(v).toFixed(d);
+// a matrix as KaTeX: texMat(A, 2, '#58C4DD') or with a per-cell colour function (i, j) => '#hex' | null
+function texMat(A, d = 2, color = null) {
+  const cell = (v, i, j) => { const s = Number.isFinite(v) ? texNum(v, d) : (v < 0 ? '-\\infty' : '\\infty');
+    const c = typeof color === 'function' ? color(i, j) : color; return c ? `\\textcolor{${c}}{${s}}` : s; };
+  return '\\begin{bmatrix}' + A.map((r, i) => r.map((v, j) => cell(v, i, j)).join(' & ')).join(' \\\\ ') + '\\end{bmatrix}';
+}
+/* @end:tf:model */
+
+/* ---------- state and helpers ---------- */
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const WORDS = TF.VOCAB.slice(3);
+let SRC = TF.ids('the cat sleeps');
+const tip = $('tip');
+document.addEventListener('mousemove', e => { const t = e.target.closest('[data-tip]'); if (!t) { tip.style.display = 'none'; return; }
+  tip.innerHTML = t.dataset.tip; tip.style.display = 'block'; tip.style.left = Math.min(innerWidth - 330, e.clientX + 14) + 'px'; tip.style.top = (e.clientY + 14) + 'px'; });
+try { const th = localStorage.getItem('tf-lab-theme'); if (th) document.documentElement.dataset.theme = th; } catch {}
+$('theme').onclick = () => { const r = document.documentElement, t = r.dataset.theme === 'light' ? 'dark' : 'light'; r.dataset.theme = t; try { localStorage.setItem('tf-lab-theme', t); } catch {} };
+const hex = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16));
+function shade(v, vmax, color, neg = '#FC6255') { const a = Math.min(1, Math.abs(v) / vmax), [r, g, b] = hex(v < 0 ? neg : color); return `rgba(${r},${g},${b},${0.12 + 0.88 * a})`; }
+// a heatmap table: M rows × cols, ±Infinity drawn as −∞
+function heat(M, rows, cols, o = {}) {
+  const d = o.d ?? 2, vmax = o.vmax ?? Math.max(1e-9, ...M.flat().filter(Number.isFinite).map(Math.abs)), color = o.color || '#F4D345';
+  let h = `<table class="hm"><tr><th></th>${cols.map(c => `<th>${esc(c)}</th>`).join('')}${o.extra ? `<th>${o.extra.head}</th>` : ''}</tr>`;
+  M.forEach((r, i) => { h += `<tr><th class="l">${esc(rows[i])}</th>` + r.map((v, j) => Number.isFinite(v)
+      ? `<td class="c" style="background:${shade(v, vmax, color)}" data-tip="${o.tip ? esc(o.tip(i, j, v)) : esc(fmt(v, 3))}">${fmt(v, d)}</td>`
+      : `<td class="c ninf" data-tip="${o.tip ? esc(o.tip(i, j, v)) : 'blocked: −∞'}">−∞</td>`).join('') + (o.extra ? `<td class="mono dim">${o.extra.f(i)}</td>` : '') + '</tr>'; });
+  return h + '</table>';
+}
+const vecTxt = r => '(' + r.map(v => fmt(v, 2)).join(', ') + ')';
+function greedyText(src, o = {}) { return TF.generate(src, o).text; }
+
+/* ---------- the source sentence ---------- */
+const PRESETS = [...TF.PAIRS.map(p => p[0]), 'the fish sleeps cat', 'cat the sleeps', 'the the the'];
+$('preset').innerHTML = '<option value="">presets…</option>' + PRESETS.map(p => `<option>${p}</option>`).join('');
+$('preset').onchange = e => { if (e.target.value) { SRC = TF.ids(e.target.value); e.target.value = ''; refresh(); } };
+$('wordChips').innerHTML = WORDS.map(w => `<button class="chip" data-w="${w}">${w}</button>`).join('');
+$('wordChips').onclick = e => { const w = e.target.dataset.w; if (w && SRC.length < 6) { SRC = [...SRC, TF.ID[w]]; refresh(); } };
+$('clr').onclick = () => { SRC = []; refresh(); };
+$('srcView').onclick = e => { const i = e.target.dataset.i; if (i !== undefined) { SRC = SRC.filter((_, k) => k !== +i); refresh(); } };
+
+/* ---------- tabs ---------- */
+const TABS = [['A', 'Tokens'], ['B', 'Attention'], ['C', 'Masks'], ['D', 'Heads'], ['E', 'Shapes'], ['F', 'Positions'], ['G', 'Generation'], ['H', 'KV cache']];
+let TAB = 'A'; try { TAB = localStorage.getItem('tf-lab-tab') || 'A'; } catch {}
+$('tabs').innerHTML = TABS.map(([k, n]) => `<button class="tab" data-k="${k}"><b>${k}</b>${n}</button>`).join('');
+$('tabs').onclick = e => { const b = e.target.closest('.tab'); if (b) { TAB = b.dataset.k; try { localStorage.setItem('tf-lab-tab', TAB); } catch {} showTab(); } };
+function showTab() { document.querySelectorAll('.tab').forEach(t => t.classList.toggle('on', t.dataset.k === TAB)); document.querySelectorAll('section').forEach(s => s.classList.toggle('on', s.id === TAB)); render(); }
+
+/* ---------- the model run for the current sentence ---------- */
+let RUN = null;
+function run() {
+  if (!SRC.length) { RUN = null; return; }
+  const enc = TF.encode(SRC), gen = TF.generate(SRC), din = [TF.BOS, ...gen.out.filter(t => t !== TF.EOS)];
+  const dec = TF.decode(din.length ? din : [TF.BOS], enc.out, SRC);
+  RUN = { enc, gen, din, dec };
+}
+function refresh() {
+  $('srcView').innerHTML = SRC.length ? SRC.map((t, i) => `<span class="chip x" data-i="${i}" title="remove">${esc(TF.VOCAB[t])} ×</span>`).join(' ') : '<span class="dim">pick words →</span>';
+  run(); render();
+}
+
+/* ---------- A: tokens ---------- */
+function renderA() {
+  if (!RUN) { $('tokTable').innerHTML = '<p class="dim">Pick at least one word.</p>'; $('tokNote').textContent = ''; return; }
+  const P = TF.pe(SRC.length), E = TF.embedTok(SRC), X = RUN.enc.x0;
+  const cell = (r, c) => r.map(v => `<td class="n" style="color:${c}">${fmt(v, 2)}</td>`).join('');
+  $('tokTable').innerHTML = `<table><tr><th class="l">pos</th><th class="l">token</th><th>id</th><th colspan="4" style="color:var(--tok)">E[id]·√d</th><th></th><th colspan="4" style="color:var(--pos)">PE(pos)</th><th></th><th colspan="4">X = sum</th></tr>` +
+    SRC.map((t, i) => `<tr><td class="n">${i}</td><td class="l mono">${esc(TF.VOCAB[t])}</td><td class="n">${t}</td>${cell(E[i], 'var(--tok)')}<td class="dim">+</td>${cell(P[i], 'var(--pos)')}<td class="dim">=</td>${cell(X[i], 'var(--fg)')}</tr>`).join('') + '</table>';
+  $('tokNote').innerHTML = `X has shape (B, L, d<sub>model</sub>) = (1, ${SRC.length}, ${TF.D}). PE(pos)<sub>2i</sub> = sin(pos/10000<sup>2i/d</sup>), PE(pos)<sub>2i+1</sub> = cos(…). Translation: “${esc(RUN.gen.text)}”.`;
+}
+
+/* ---------- B: attention ---------- */
+function attOf(kind, layer) {
+  if (kind === 'enc') return { a: RUN.enc.layers[layer].att, rows: TF.words(SRC), cols: TF.words(SRC) };
+  const L = RUN.dec.layers[layer]; return kind === 'self' ? { a: L.self, rows: TF.words(RUN.din), cols: TF.words(RUN.din) } : { a: L.cross, rows: TF.words(RUN.din), cols: TF.words(SRC) };
+}
+function renderB() {
+  if (!RUN) { $('bHeat').innerHTML = '<p class="dim">Pick at least one word.</p>'; $('bQKV').innerHTML = ''; return; }
+  const kind = $('bKind').value, layer = +$('bLayer').value, h = +$('bHead').value, st = $('bStage').value, o = attOf(kind, layer), hd = o.a.heads[h];
+  const M = hd[st];
+  $('bTitle').textContent = `${$('bKind').selectedOptions[0].text} · layer ${layer} · head ${h} · ${$('bStage').selectedOptions[0].text}  (${M.length}×${M[0].length})`;
+  $('bHeat').innerHTML = heat(M, o.rows, o.cols, { d: st === 'A' ? 3 : 2, vmax: st === 'A' ? 1 : undefined, color: st === 'A' ? '#F4D345' : '#F4D345',
+    tip: (i, j) => `<b>${esc(o.rows[i])} → ${esc(o.cols[j])}</b><br>q·k = ${fmt(hd.raw[i][j], 3)}<br>÷√2 = ${fmt(hd.scaled[i][j], 3)}<br>masked: ${Number.isFinite(hd.masked[i][j]) ? fmt(hd.masked[i][j], 3) : '−∞'}<br>weight = <b>${fmt(hd.A[i][j], 3)}</b>` });
+  $('bNote').innerHTML = st === 'A' ? 'Each row sums to 1.' : st === 'masked' ? (kind === 'self' ? 'The causal mask blocks every key to the right of the query.' : 'Padding keys (if any) are blocked.') : 'Before the softmax: any real number.';
+  $('bQKV').innerHTML = `<p class="dim" style="margin:0 0 6px">rows = tokens, columns = the head's d<sub>k</sub> = 2 features</p>` +
+    [['Q', hd.Q, '#E07A5F', o.rows], ['K', hd.K, '#5CD0B3', o.cols], ['V', hd.V, '#c792ea', o.cols]].map(([n, A, c, r]) => `<div style="display:inline-block;margin:0 14px 8px 0;vertical-align:top"><div class="mono" style="color:${c}">${n}</div>${heat(A, r, ['0', '1'], { color: c, vmax: 3 })}</div>`).join('');
+}
+
+/* ---------- C: masks ---------- */
+function renderC() {
+  if (!RUN) { $('cPadOut').innerHTML = $('cCauOut').innerHTML = '<p class="dim">Pick at least one word.</p>'; return; }
+  const padOn = $('cPad').checked, cauOn = $('cCausal').checked;
+  const sp = [...SRC, TF.PAD], encP = TF.encode(sp, { noPadMask: !padOn }), base = TF.encode(SRC);
+  const leak = encP.layers.map(l => Math.max(...l.att.heads.flatMap(hd => hd.A.slice(0, SRC.length).map(r => r[SRC.length]))));
+  const diff = Math.max(...base.out.flatMap((r, i) => r.map((v, j) => Math.abs(v - encP.out[i][j]))));
+  const genP = (() => { const mem = encP.out, din = [TF.BOS]; for (let s = 0; s < 6; s++) { const d = TF.decode(din, mem, sp); const lg = d.logits.at(-1); const n = lg.indexOf(Math.max(...lg)); din.push(n); if (n === TF.EOS) break; } return TF.words(din.slice(1).filter(t => t !== TF.EOS)).join(' '); })();
+  $('cPadOut').innerHTML = `<p>source: <span class="mono">${esc(TF.words(sp).join(' '))}</span></p>
+    <table><tr><th class="l">largest weight a real token puts on &lt;pad&gt;</th><td class="n ${leak[0] < 1e-9 ? 'ok' : 'bad'}">layer 0: ${fmt(leak[0], 3)}</td><td class="n ${leak[1] < 1e-9 ? 'ok' : 'bad'}">layer 1: ${fmt(leak[1], 3)}</td></tr>
+    <tr><th class="l">max |change| in the real tokens' encoder output</th><td class="n ${diff < 1e-9 ? 'ok' : 'bad'}" colspan="2">${fmt(diff, 3)}</td></tr>
+    <tr><th class="l">translation</th><td class="l mono" colspan="2">${esc(genP)}</td></tr></table>
+    <div class="note">${padOn ? 'With the mask, adding a pad changes nothing: exactly 0.' : 'Without the mask, the pad gets real weight and the outputs move.'}</div>`;
+  const din = RUN.din.length > 1 ? RUN.din : [TF.BOS, TF.ID.le];
+  const alt = [...din.slice(0, -1), TF.ID[$('cSwap').value] ?? din.at(-1)];
+  const keep = cauOn ? null : { noCausal: true };
+  const A = TF.decode(din, RUN.enc.out, SRC, keep || {}).out, B = TF.decode(alt, RUN.enc.out, SRC, keep || {}).out;
+  const ch = A.map((r, i) => Math.max(...r.map((v, j) => Math.abs(v - B[i][j]))));
+  $('cCauOut').innerHTML = `<p><span class="mono">${esc(TF.words(din).join(' '))}</span> → <span class="mono">${esc(TF.words(alt).join(' '))}</span></p>
+    <table><tr><th class="l">row</th><th>max |change| of the decoder output</th></tr>${ch.map((c, i) => `<tr><td class="l mono">${esc(TF.VOCAB[din[i]])}</td><td class="n ${c < 1e-9 ? 'ok' : 'bad'}">${fmt(c, 3)}</td></tr>`).join('')}</table>
+    <div class="note">${cauOn ? `Only the swapped (last) row changes: ${ch.filter(c => c < 1e-9).length} of ${ch.length} rows are untouched. Earlier positions cannot see later ones.` : `Without the causal mask, ${ch.filter(c => c > 1e-9).length} of ${ch.length} rows change: earlier positions read the future.`}</div>`;
+}
+$('cSwap').innerHTML = ['dort', 'mange', 'chat', 'poisson', 'le'].map(w => `<option>${w}</option>`).join(''); $('cSwap').value = 'mange';
+
+/* ---------- D: heads ---------- */
+const entropy = r => -r.reduce((s, p) => s + (p > 0 ? p * Math.log(p) : 0), 0);
+function renderD() {
+  if (!RUN) { $('dH0').innerHTML = $('dH1').innerHTML = '<p class="dim">Pick at least one word.</p>'; return; }
+  const o = attOf($('dKind').value, +$('dLayer').value);
+  [0, 1].forEach(h => { const A = o.a.heads[h].A;
+    $(`dH${h}`).innerHTML = heat(A, o.rows, o.cols, { d: 2, vmax: 1, extra: { head: 'entropy', f: i => fmt(entropy(A[i]), 2) },
+      tip: (i, j, v) => `head ${h}: ${esc(o.rows[i])} → ${esc(o.cols[j])} = <b>${fmt(v, 3)}</b>` }) +
+      `<div class="note">uniform would be ln ${o.cols.length} = ${fmt(Math.log(o.cols.length), 2)}</div>`; });
+}
+
+/* ---------- E: shapes ---------- */
+function renderE() {
+  const Ls = SRC.length || 0, Lt = RUN ? RUN.din.length : 1, D = TF.D, H = TF.H, DK = TF.DK, V = TF.VOCAB.length, F = TF.DFF;
+  const rows = [
+    ['src ids', `(B, L_src)`, `(1, ${Ls})`, 'integers'], ['X = E[ids]·√d + PE', '(B, L_src, d_model)', `(1, ${Ls}, ${D})`, 'encoder input'],
+    ['Q, K, V (all heads)', '(B, L, d_model)', `(1, ${Ls}, ${D})`, 'X W_Q, X W_K, X W_V'], ['split into heads', '(B, h, L, d_k)', `(1, ${H}, ${Ls}, ${DK})`, 'view + transpose(1, 2)'],
+    ['scores Q Kᵀ / √d_k', '(B, h, L_q, L_k)', `(1, ${H}, ${Ls}, ${Ls})`, 'one matrix per head'], ['weights A', '(B, h, L_q, L_k)', `(1, ${H}, ${Ls}, ${Ls})`, 'rows sum to 1'],
+    ['A V, concat heads', '(B, L, d_model)', `(1, ${Ls}, ${D})`, 'then · W_O'], ['FFN hidden', '(B, L, d_ff)', `(1, ${Ls}, ${F})`, 'ReLU(x W_1 + b_1)'],
+    ['memory (encoder output)', '(B, L_src, d_model)', `(1, ${Ls}, ${D})`, 'after 2 layers'], ['decoder input ids', '(B, L_tgt)', `(1, ${Lt})`, '<bos> + target'],
+    ['decoder self scores', '(B, h, L_tgt, L_tgt)', `(1, ${H}, ${Lt}, ${Lt})`, 'causal mask'], ['cross scores', '(B, h, L_tgt, L_src)', `(1, ${H}, ${Lt}, ${Ls})`, 'Q from decoder, K/V from memory'],
+    ['logits = y Eᵀ', '(B, L_tgt, V)', `(1, ${Lt}, ${V})`, 'tied embedding'], ['KV cache (decoder self, per layer)', '(B, h, t, d_k) × 2', `(1, ${H}, ${Lt}, ${DK}) × 2`, 'grows by one row per step'],
+  ];
+  $('eTable').innerHTML = `<table><tr><th class="l">tensor</th><th class="l">shape</th><th class="l">here</th><th class="l"></th></tr>${rows.map(r => `<tr><td class="l">${esc(r[0])}</td><td class="l mono">${esc(r[1])}</td><td class="l mono" style="color:var(--att)">${esc(r[2])}</td><td class="l dim">${esc(r[3])}</td></tr>`).join('')}</table>
+    <div class="note">d_model = ${D}, h = ${H}, d_k = d_model / h = ${DK}, d_ff = ${F}, V = ${V} words.</div>`;
+}
+
+/* ---------- F: positions ---------- */
+function renderF() {
+  const a = +$('fA').value; $('fAv').textContent = a.toFixed(1);
+  const ok = TF.PAIRS.map(([s, t]) => { const g = TF.generate(TF.ids(s), { pos: a }).text; return [s, t, g, g === t]; });
+  $('fPairs').innerHTML = `<table><tr><th class="l">source</th><th class="l">output</th><th></th></tr>${ok.map(([s, t, g, k]) => `<tr><td class="l mono">${s}</td><td class="l mono">${esc(g)}</td><td class="${k ? 'ok' : 'bad'}">${k ? '✓' : '✗'}</td></tr>`).join('')}</table><p><b class="${ok.filter(x => x[3]).length === 7 ? 'ok' : 'warn'}">${ok.filter(x => x[3]).length} of 7 right</b> at α = ${a.toFixed(1)}</p>`;
+  const s1 = TF.ids('the cat eats fish'), s2 = TF.ids('the fish eats cat'), e1 = TF.encode(s1, { pos: a }).out, e2 = TF.encode(s2, { pos: a }).out;
+  const perm = [0, 3, 2, 1], d = Math.max(...e1.flatMap((r, i) => r.map((v, j) => Math.abs(v - e2[perm[i]][j]))));
+  $('fOrder').innerHTML = `<p>“the cat eats fish” vs “the fish eats cat”: compare each word's encoder row with the same word's row in the other sentence.</p>
+    <p class="big ${d < 1e-9 ? 'bad' : 'ok'}">max |difference| = ${fmt(d, 3)}</p>
+    <p class="dim">${d < 1e-9 ? 'Identical: without positions the encoder cannot tell who eats whom.' : 'Different: positions let the same word mean different things in different places.'}</p>
+    <p>outputs: “${esc(TF.generate(s1, { pos: a }).text)}” · “${esc(TF.generate(s2, { pos: a }).text)}”</p>`;
+}
+$('fA').oninput = renderF;
+
+/* ---------- G: generation ---------- */
+let GS = null;
+function gReset() { GS = SRC.length ? { mem: TF.encode(SRC).out, din: [TF.BOS], steps: [], R: TF.rng(+$('gSeed').value || 1), done: false } : null; renderG(); }
+function gStep() {
+  if (!GS || GS.done) return;
+  const T = +$('gT').value, d = TF.decode(GS.din, GS.mem, SRC), lg = d.logits.at(-1), samp = $('gMode').value === 'sample';
+  const p = TF.softmax(lg.map(v => v / (samp ? T : 1)));
+  let nx; if (samp) { let u = GS.R(), c = 0; nx = p.findIndex(v => (c += v) >= u); if (nx < 0) nx = p.length - 1; } else nx = lg.indexOf(Math.max(...lg));
+  GS.steps.push({ read: GS.din.at(-1), p, next: nx }); GS.din.push(nx); if (nx === TF.EOS || GS.steps.length >= 8) GS.done = true; renderG();
+}
+function renderG() {
+  $('gTv').textContent = (+$('gT').value).toFixed(1);
+  if (!GS) { $('gSteps').innerHTML = '<p class="dim">Pick at least one word.</p>'; $('gProbs').innerHTML = ''; return; }
+  $('gSteps').innerHTML = `<p class="mono">${esc(TF.words(GS.din).join(' '))}${GS.done ? ' <span class="ok">■ done</span>' : ''}</p>` +
+    `<table><tr><th class="l">step</th><th class="l">reads</th><th class="l">top 3</th><th class="l">picked</th></tr>${GS.steps.map((s, i) => { const top = s.p.map((v, k) => [v, k]).sort((a, b) => b[0] - a[0]).slice(0, 3);
+      return `<tr><td class="l">${i + 1}</td><td class="l mono">${esc(TF.VOCAB[s.read])}</td><td class="l mono">${top.map(([v, k]) => `${esc(TF.VOCAB[k])} ${fmt(v, 3)}`).join(' · ')}</td><td class="l mono" style="color:var(--att)">${esc(TF.VOCAB[s.next])} ${fmt(s.p[s.next], 3)}</td></tr>`; }).join('')}</table>`;
+  const last = GS.steps.at(-1);
+  $('gProbs').innerHTML = last ? heat([last.p], ['P'], TF.VOCAB, { d: 2, vmax: 1 }) : '<p class="dim">Press step.</p>';
+  $('gNote').innerHTML = last ? `entropy ${fmt(entropy(last.p), 2)} (uniform: ln 13 = ${fmt(Math.log(13), 2)}). ${$('gMode').value === 'sample' ? 'Sampling draws from softmax(logits / T) with a seeded generator, so a seed replays exactly.' : 'Greedy ignores the temperature: argmax is the same at any T.'}` : '';
+}
+$('gStep').onclick = gStep; $('gReset').onclick = gReset; $('gRun').onclick = () => { while (GS && !GS.done) gStep(); };
+['gMode', 'gSeed'].forEach(id => $(id).onchange = gReset); $('gT').oninput = () => { gReset(); };
+
+/* ---------- H: KV cache ---------- */
+function cachedRun(seq, mem, src) {
+  const W = TF.W, cache = W.dec.map(() => ({ K: [], V: [] })), out = [];
+  seq.forEach((tok, pos) => {
+    let y = [TF.embedTok([tok])[0].map((v, j) => v + TF.pe(pos + 1)[pos][j])];
+    W.dec.forEach((l, li) => {
+      const q = TF.mm(y, l.self.Wq); cache[li].K.push(TF.mm(y, l.self.Wk)[0]); cache[li].V.push(TF.mm(y, l.self.Wv)[0]);
+      const hs = [0, 1].map(h => { const Kh = TF.cols(cache[li].K, 2 * h, 2 * h + 2), Vh = TF.cols(cache[li].V, 2 * h, 2 * h + 2);
+        const a = TF.softmax(TF.mm(TF.cols(q, 2 * h, 2 * h + 2), TF.T(Kh))[0].map(s => s / Math.sqrt(TF.DK))); return TF.mm([a], Vh)[0]; });
+      y = TF.layernorm(TF.add(y, TF.mm([hs.flat()], l.self.Wo)), l.ln1).out;
+      y = TF.layernorm(TF.add(y, TF.mha(y, mem, l.cross, TF.padKeep(1, src)).out), l.ln2).out;
+      y = TF.layernorm(TF.add(y, TF.ffn(y, l.ffn).out), l.ln3).out;
+    });
+    out.push(TF.mm(y, TF.T(W.E))[0]);
+  });
+  return { logits: out, cache };
+}
+const winKeep = (L, w) => Array.from({ length: L }, (_, i) => Array.from({ length: L }, (_, j) => j <= i && j > i - w));
+function genWin(src, w) { const mem = TF.encode(src).out, din = [TF.BOS];
+  for (let s = 0; s < 6; s++) { const lg = TF.decode(din, mem, src, { selfKeep: winKeep(din.length, w) }).logits.at(-1); const n = lg.indexOf(Math.max(...lg)); din.push(n); if (n === TF.EOS) break; }
+  return TF.words(din.slice(1).filter(t => t !== TF.EOS)).join(' '); }
+function renderH() {
+  const w = +$('hW').value; $('hWv').textContent = w >= 6 ? '6 (no limit here)' : w;
+  if (!RUN) { $('hCmp').innerHTML = $('hWin').innerHTML = '<p class="dim">Pick at least one word.</p>'; return; }
+  const seq = [TF.BOS, ...RUN.gen.out.slice(0, -1)], n = seq.length, cr = cachedRun(seq, RUN.enc.out, SRC);
+  const full = seq.map((_, k) => TF.decode(seq.slice(0, k + 1), RUN.enc.out, SRC).logits[k]);
+  const md = Math.max(...cr.logits.flatMap((r, k) => r.map((v, j) => Math.abs(v - full[k][j]))));
+  const perTok = 2 * TF.W.dec.length * TF.D;
+  $('hCmp').innerHTML = `<table>
+    <tr><th class="l">decoder steps</th><td class="n">${n}</td></tr>
+    <tr><th class="l">K/V rows computed per layer, recomputing</th><td class="n bad">${n * (n + 1) / 2}</td></tr>
+    <tr><th class="l">K/V rows computed per layer, with the cache</th><td class="n ok">${n}</td></tr>
+    <tr><th class="l">cross-attention K/V rows per layer: recompute / cache</th><td class="n">${n * SRC.length} / ${SRC.length}</td></tr>
+    <tr><th class="l">max |logits(cache) − logits(recompute)|</th><td class="n ok">${md.toExponential(1)}</td></tr>
+    <tr><th class="l">cache size (decoder self-attention)</th><td class="n">${perTok} numbers/token × ${n} = ${perTok * n}</td></tr></table>
+    <div class="note">Same output (“${esc(RUN.gen.text)}”) for less work: the causal mask means past K and V rows never change.</div>`;
+  const res = TF.PAIRS.map(([s, t]) => genWin(TF.ids(s), w) === t).filter(Boolean).length;
+  $('hWin').innerHTML = `<p>each query sees its last <b>${w}</b> keys (itself included); the cache holds at most ${w} rows per layer</p>
+    <p class="big ${res === 7 ? 'ok' : res ? 'warn' : 'bad'}">${res} of 7 sentences right</p><p>your sentence → “${esc(genWin(SRC, w))}”</p>
+    <div class="note">Real sliding-window models (Mistral 7B: w = 4,096) are trained with the window. Here it is imposed afterwards, so small windows break the model.</div>`;
+}
+$('hW').oninput = renderH;
+
+/* ---------- wiring ---------- */
+['bKind', 'bLayer', 'bHead', 'bStage'].forEach(id => $(id).onchange = renderB);
+['cPad', 'cCausal', 'cSwap'].forEach(id => $(id).onchange = renderC);
+['dKind', 'dLayer'].forEach(id => $(id).onchange = renderD);
+const R = { A: renderA, B: renderB, C: renderC, D: renderD, E: renderE, F: renderF, G: () => { if (!GS || GS.src !== SRC.join()) { gReset(); if (GS) GS.src = SRC.join(); } else renderG(); }, H: renderH };
+function render() { R[TAB](); }
+window.__lab = { TF, get RUN() { return RUN; }, setSrc: s => { SRC = TF.ids(s); refresh(); }, tab: k => { TAB = k; showTab(); } };
+refresh(); showTab();
+</script>
+</body>
+</html>
