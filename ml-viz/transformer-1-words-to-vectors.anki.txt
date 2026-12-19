@@ -12,3 +12,5 @@ Sinusoidal positional encoding formula?	\(PE_{pos,2i}=\sin(pos/10000^{2i/d})\), 
 Does the embedding of "cat" depend on the rest of the sentence?	No. The embedding row depends only on the token. Context comes later, from attention.
 Shape of nn.Embedding's output for input (B, L)?	(B, L, d): one d-vector per token ID.
 Three ways to give a Transformer positions?	Fixed sinusoids added to X (2017), learned absolute vectors added to X (BERT, GPT-2), or rotating q and k by position (RoPE, many LLMs). ALiBi instead biases the scores.
+Distance between the one-hot vectors of any two different tokens, and why?	Their difference has one +1 and one −1, so the distance is \(\sqrt{1^2+(-1)^2}=\sqrt2\approx1.41\) for every pair: one-hot encodes identity, no similarity.
+"cat" moves from slot 1 to slot 3. Which vector changes: its embedding or its position vector?	Only the position vector it receives (PE[1] → PE[3]). The embedding row is looked up by token; the position vector belongs to the slot.

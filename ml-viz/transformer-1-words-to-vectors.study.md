@@ -8,7 +8,7 @@ A Transformer only does arithmetic, so text has to become a block of numbers fir
 
 ## Before you start
 
-You need matrix–vector products and the idea of a learned parameter. No bridge beats were needed. The one new piece of maths, sine and cosine waves at different frequencies, is explained in the player's position chapter.
+The player assumes almost nothing. It builds what it needs as it goes: a **vector** (an ordered list of numbers, drawn as the one-hot column) and its **components and dimensions** (drawn as bars on a zero line) are two short bridge beats placed right before they are used. Vector distance is computed on screen, slot by slot. Sine and cosine are shown as waves before the formula appears. You'll get more from the matrix view of the lookup (one-hot · E) if a matrix–vector product is familiar; if not, the player shows it as "each row times its slot, then add the rows".
 
 ## The central equation
 
@@ -45,9 +45,12 @@ ids (B, L) → E[ids] (B, L, d_model) → + PE (L, d_model), broadcast over the 
 
 ## Worked numbers
 
-- Tokens: "The cat sleeps" → lowercase, split → the, cat, sleeps → IDs 3, 4, 6.
+- Tokens: "The cat sleeps" → lowercase, drop the full stop, split → the, cat, sleeps → IDs 3, 4, 6.
+- IDs are list positions: reorder the vocabulary in the player and cat becomes 9, fish 3. The words don't change.
 - One-hot distance between any two tokens: √2 = 1.41.
-- E[cat] = (0.1, 0.1, 0.0, −0.5); times √4 = 2 gives (0.2, 0.2, 0.0, −1.0).
+- E[cat] = (0.1, 0.1, 0.0, −0.5) after training; at initialisation it was (0.2, 0.7, −0.4, −1.2). Times √4 = 2 gives (0.2, 0.2, 0.0, −1.0).
+- Same row in two sentences, different encoder outputs (the contextual preview): cat is (−1.24, 1.07, 0.12, 0.05) in "the cat sleeps" and (−0.42, 1.35, 0.06, −0.70) in "the cat eats".
+- PE at slots 0, 2, 3: (0.00, 1.00, 0.00, 1.00), (0.91, −0.42, 0.02, 1.00), (0.14, −0.99, 0.03, 1.00). The slow pair's divisor is 10000^(2/4) = 100.
 - PE at slot 1: (sin 1, cos 1, sin 0.01, cos 0.01) = (0.84, 0.54, 0.01, 1.00).
 - X[cat] = (0.2 + 0.84, 0.2 + 0.54, 0.0 + 0.01, −1.0 + 1.00) = (1.04, 0.74, 0.01, 0.00).
 - No positions: "cat" leaves the trained encoder as (−1.26, 0.95, 0.28, −0.15) in both "the cat eats fish" and "the fish eats cat".
@@ -64,6 +67,9 @@ A token's ID is a locker number; the embedding row is what's inside the locker, 
 - **"An embedding is computed by a neural network from the word."** It's a row lookup in a trained table. Context comes later, from attention.
 - **"The embedding of cat depends on the sentence."** Not at this stage. Swap "sleeps" for "eats" and E[cat] doesn't change by a digit.
 - **"Attention knows word order."** Without position information the encoder is permutation-equivariant (the no-position test above).
+- **"The position vector belongs to the word."** It belongs to the slot. Move cat from slot 1 to slot 3 and its embedding row stays the same while the position vector it receives changes.
+- **"Adding the position overwrites the token information."** Addition sums the two numbers in each dimension; both contributions are inside the total (dimension 4 of cat: −1.00 + 1.00 = 0.00 is a coincidence of this example, not an erasure).
+- **"Each column of E means something (animal, verb…)."** Nobody assigns meanings to columns; they're learned parameters, and only their combined effect is constrained by training.
 - **"Positional encodings are learned in every Transformer."** The 2017 model used fixed sinusoids; BERT and GPT-2 learn them; many LLMs use RoPE (episode 8).
 
 ## Transfer and limits
@@ -76,7 +82,18 @@ A token's ID is a locker number; the embedding row is what's inside the locker, 
 
 - **Actual model:** every number is from the trained 1,108-parameter model.
 - **Simplified:** a whitespace tokenizer and 13 words. Real tokenizers (BPE, WordPiece) learn subword pieces.
-- **Visual scaling:** pillar heights are values; position waves for slots 0–39 are drawn for shape, not to scale with the embedding pillars.
+- **Visual encoding:** numbers are cells (blue positive, red negative, stronger colour for larger magnitude) and component bars on a zero line; the waves are drawn for slots 0–12 at true values. The GPT-2 width bar is explicitly not to scale.
+- **Illustrative, not real:** the "sleepwalking" → sleep | walk | ing split is an illustration of subword tokenization, not the output of any particular tokenizer.
+- **√d_model scaling:** the paper states it without a reason. The player gives the common reading (keeps token values from being small next to the ±1 position values) and labels it as such.
+- **Contextual preview:** the encoder in chapter 6 is a box on purpose; episodes 2–4 open it.
+
+## Deferred to later episodes
+
+- How BPE/WordPiece choose their pieces (only the idea of subword tokens is shown here).
+- What the reserved tokens &lt;pad&gt;, &lt;bos&gt;, &lt;eos&gt; do (padding masks in episode 3, start/end in episode 5).
+- Attention, the mechanism that makes representations contextual (episode 2).
+- How training updates E (gradient descent, episode 6).
+- Learned position vectors, RoPE and ALiBi (episode 8). They were removed from the player because they can't be shown properly in this episode.
 
 ## In real systems
 
@@ -86,7 +103,7 @@ A token's ID is a locker number; the embedding row is what's inside the locker, 
 
 ## Code
 
-`python3 transformer-1-words-to-vectors.lab.py`. **Part 1** (NumPy) reproduces the IDs, one-hot distance, lookup, scaling, PE, X and the permutation test. **Part 2** checks `nn.Embedding` and `one_hot @ E` against the table. **Part 3** sweeps α over 0, 0.05, …, 1 and finds the thresholds.
+`python3 transformer-1-words-to-vectors.lab.py`. **Part 1** (NumPy) reproduces the IDs, one-hot distance, lookup, the initial vs trained row, the contextual preview, scaling, PE for slots 0–3, X and the permutation test. **Part 2** checks `nn.Embedding` and `one_hot @ E` against the table. **Part 3** sweeps α over 0, 0.05, …, 1 and finds the thresholds.
 
 ## Active recall
 
