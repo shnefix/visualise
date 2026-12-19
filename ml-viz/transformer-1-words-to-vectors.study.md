@@ -8,7 +8,7 @@ A Transformer only does arithmetic, so text has to become a block of numbers fir
 
 ## Before you start
 
-The player assumes almost nothing. It builds what it needs as it goes: a **vector** (an ordered list of numbers, drawn as the one-hot column) and its **components and dimensions** (drawn as bars on a zero line) are two short bridge beats placed right before they are used. Vector distance is computed on screen, slot by slot. Sine and cosine are shown as waves before the formula appears. You'll get more from the matrix view of the lookup (one-hot · E) if a matrix–vector product is familiar; if not, the player shows it as "each row times its slot, then add the rows".
+The player assumes almost nothing. It builds what it needs as it goes: a **vector** (an ordered list of numbers, drawn as the one-hot column) and its **components and dimensions** (drawn as bars on a zero line) are two short bridge beats placed right before they are used. Vector distance is computed on screen, slot by slot. Sine and cosine first appear as a clock hand (height = sin, sideways = cos), then as waves, before the formula appears. You'll get more from the matrix view of the lookup (one-hot · E) if a matrix–vector product is familiar; if not, the player shows it as "each row times its slot, then add the rows".
 
 ## The central equation
 
@@ -24,7 +24,7 @@ $$X = E[\text{ids}]\cdot\sqrt{d_{\text{model}}} + PE,\qquad PE_{pos,2i}=\sin\fra
 2. Multiply by a learned matrix E (V × d): e_t E = E[t], the t-th row. *Why:* every other row of E is multiplied by 0. So the "linear layer on a one-hot" is a lookup, and `nn.Embedding` implements it as one.
 3. **The hard step: order.** Self-attention compares rows with each other and never reads the row index. Permute the input rows with a permutation matrix Π and attention, add & norm and the FFN all give Π·output (each is row-wise or permutation-equivariant). So without extra information, "the cat eats fish" and "the fish eats cat" produce the same rows for each word, just reordered. The lab asserts this exactly.
 4. Break the symmetry by adding a vector that depends on the position: x_pos = E[t]·√d + PE(pos). Now the same word at a different slot is a different input.
-5. Why sines: each pair of dimensions is one wave of frequency 1/10000^{2i/d}, so slots are distinguished at many scales, and PE(pos + k) is a fixed rotation of PE(pos) in each pair. The paper hoped that would make relative offsets easy to learn.
+5. Why sines: think of each pair of dimensions as a clock hand turning a fixed angle per slot; its tip's (sin, cos) stays in [−1, 1], unlike the raw slot number. One hand repeats (slot 44 ≈ slot 0 on the fast hand), so slower hands are added. Formally, each pair of dimensions is one wave of frequency 1/10000^{2i/d}, so slots are distinguished at many scales, and PE(pos + k) is a fixed rotation of PE(pos) in each pair. The paper hoped that would make relative offsets easy to learn.
 
 **Reconstruct it from:** "IDs are labels → one-hot is honest → one-hot times E is a lookup → attention ignores order → add a position vector."
 
@@ -82,7 +82,7 @@ A token's ID is a locker number; the embedding row is what's inside the locker, 
 
 - **Actual model:** every number is from the trained 1,108-parameter model.
 - **Simplified:** a whitespace tokenizer and 13 words. Real tokenizers (BPE, WordPiece) learn subword pieces.
-- **Visual encoding:** numbers are cells (blue positive, red negative, stronger colour for larger magnitude) and component bars on a zero line; the waves are drawn for slots 0–12 at true values. The GPT-2 width bar is explicitly not to scale.
+- **Visual encoding:** numbers are cells (blue positive, red negative, stronger colour for larger magnitude) and component bars on a zero line; the clock hands turn by their true angles (1 and 1/100 radian per slot); the waves are drawn for slots 0–12 at true values. The GPT-2 width bar is explicitly not to scale.
 - **Illustrative, not real:** the "sleepwalking" → sleep | walk | ing split is an illustration of subword tokenization, not the output of any particular tokenizer.
 - **√d_model scaling:** the paper states it without a reason. The player gives the common reading (keeps token values from being small next to the ±1 position values) and labels it as such.
 - **Contextual preview:** the encoder in chapter 6 is a box on purpose; episodes 2–4 open it.

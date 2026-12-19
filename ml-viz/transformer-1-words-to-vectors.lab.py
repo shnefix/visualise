@@ -102,7 +102,7 @@ for j in range(4):
     check(f"nopos_cat_{j}", h1[1, j])             # (-1.26, 0.95, 0.28, -0.15) in both sentences
 g1, g2 = tf.encode(s1), tf.encode(s2)
 for j in range(4):
-    check(f"pos_cat1_{j}", g1[1, j], 1); check(f"pos_cat2_{j}", g2[3, j], 1)
+    check(f"x_pos_cat1_{j}", g1[1, j], 1); check(f"x_pos_cat2_{j}", g2[3, j], 1)
 t1, t2 = greedy(s1)[0], greedy(s2)[0]
 assert t1 == 'le chat mange poisson' and t2 == 'le poisson mange chat'
 check("x_cat_split", np.abs(g1[1] - g2[3]).max())
@@ -121,7 +121,7 @@ for j in range(4):
 P4 = tf.pe(4)
 for s_ in (0, 2, 3):
     for j in range(4):
-        check(f"pe{s_}_{j}", P4[s_, j])
+        check(f"{'x_' if s_ > 1 else ''}pe{s_}_{j}", P4[s_, j])
 check("x_divisor_slow", 10000 ** (2 / tf.D), 0)  # 100: the slow pair's slow-down
 
 # ---------------------------------------------------------------- Part 2: PyTorch
