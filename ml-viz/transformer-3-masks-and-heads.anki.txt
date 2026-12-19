@@ -1,0 +1,16 @@
+#separator:Tab
+#html:true
+#notetype:Basic
+#deck:ML explainers::Transformer::3 Masks and heads
+#tags:ml-explainer transformer attention masks
+#columns:Front	Back
+Where does an attention mask act, and with what value?	On the scores, before the softmax: blocked scores become \(-\infty\), so \(e^{-\infty}=0\) and each row still sums to 1 over the allowed keys.
+Why not zero the attention weights after the softmax?	The rows would then sum to less than 1, shrinking the output.
+How is the padding mask built?	From the token IDs: allowed where id is not the pad ID. Same for every query row; shape (B, 1, 1, L) to broadcast over heads.
+What is the causal mask?	Lower-triangular: query i may attend to keys \(j \le i\). Blocked above the diagonal.
+Why does the causal mask let one pass train every position?	Output row i depends only on inputs 0…i, so the parallel pass over the shifted target equals generating one token at a time.
+Which mask does cross-attention use?	Only the source padding mask. No causal mask: the whole source is known.
+Write multi-head attention.	\(\mathrm{Concat}(\text{head}_0,\dots,\text{head}_{h-1})W_O\), each head attention on its own \(d_{model}\times d_k\) slices of \(W_Q, W_K, W_V\), with \(d_k=d_{model}/h\).
+Do more heads add parameters to \(W_Q, W_K, W_V\)?	No. h slices of width \(d_{model}/h\) form the same \(d_{model}\times d_{model}\) matrices.
+PyTorch bool-mask conventions?	<code>nn.MultiheadAttention</code>: True = blocked. <code>F.scaled_dot_product_attention</code>: True = allowed. Float masks are added to the scores.
+What goes wrong if a whole row is masked?	The softmax computes 0/0 and the row becomes NaN.

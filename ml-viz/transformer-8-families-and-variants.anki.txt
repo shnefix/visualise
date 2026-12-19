@@ -1,0 +1,16 @@
+#separator:Tab
+#html:true
+#notetype:Basic
+#deck:ML explainers::Transformer::8 Families and variants
+#tags:ml-explainer transformer bert gpt rope rmsnorm moe
+#columns:Front	Back
+Encoder–decoder vs decoder-only vs encoder-only, in masks?	Enc–dec: source bidirectional, target causal plus cross-attention. Decoder-only: one causal mask over prompt + output. Encoder-only: no mask.
+Training objective of each family?	Enc–dec: predict the target. Decoder-only: next token at every position. Encoder-only (BERT): predict masked tokens.
+Why does RoPE give relative positions?	\((R_m q)^\top(R_n k) = q^\top R_{n-m} k\): rotations compose, so only the offset \(n-m\) enters the score.
+What does ALiBi do?	Adds \(-m\,(i-j)\) to each attention score (a per-head slope); no position vectors.
+RMSNorm formula?	\(g\odot x/\sqrt{\tfrac1d\sum_k x_k^2+\epsilon}\): no mean subtraction, no bias.
+Pre-norm vs post-norm?	Pre: \(x+f(\mathrm{LN}(x))\), clean residual path, stable when deep (GPT-2, Llama). Post: \(\mathrm{LN}(x+f(x))\) (2017).
+SwiGLU FFN?	\((\mathrm{SiLU}(xW_1)\odot xW_3)W_2\), with \(d_{ff}\approx 8d/3\) to keep the parameter count.
+GELU and SiLU?	GELU: \(x\Phi(x)\). SiLU: \(x\sigma(x)\). Smooth ReLU-like curves that dip slightly below 0.
+Mixture of experts: parameters vs compute?	E expert FFNs plus a router; each token uses its top-k. Parameters scale with E, per-token compute with k.
+Parts of a Llama-style decoder block?	Pre-RMSNorm, RoPE inside attention, grouped-query K/V, SwiGLU FFN, causal mask.

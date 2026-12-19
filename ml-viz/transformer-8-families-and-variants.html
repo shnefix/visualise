@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Families and Modern Variants</title>
+<link rel="prev" href="transformer-7-kv-cache.html" title="The KV Cache">
 <meta name="series" content="The Transformer, piece by piece">
 <meta name="episode" content="8">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -1106,7 +1107,7 @@ function hl(src) {
   }).join('\n');
 }
 
-// series: <link rel="next" href="02-....html" title="..."> in <head> shows a "Next episode" button on the last beat
+// series: in <head> shows a "Next episode" button on the last beat
 const nextLink = document.querySelector('link[rel=next]');
 if (nextLink) { $('nextep').href = nextLink.getAttribute('href'); $('nextep').textContent = `Next: ${nextLink.title || 'next episode'} ▸`; }
 

@@ -1,0 +1,15 @@
+#separator:Tab
+#html:true
+#notetype:Basic
+#deck:ML explainers::Transformer::5 Decoder
+#tags:ml-explainer transformer decoder cross-attention
+#columns:Front	Back
+Three sub-layers of a Transformer decoder layer?	Masked self-attention, cross-attention, position-wise FFN, each wrapped in add &amp; norm.
+In cross-attention, where do Q, K and V come from?	Q from the decoder rows; K and V from the encoder memory. The weight matrix is \(L_{tgt}\times L_{src}\).
+Which mask does cross-attention use?	Source padding only. No causal mask: the whole source is known before decoding.
+Decoder input and output for target "le chat dort"?	Input (shifted right): &lt;bos&gt; le chat dort. Output (targets): le chat dort &lt;eos&gt;. Position i predicts token i+1.
+What is weight tying?	The output projection reuses the embedding table: \(\text{logits}=yE^\top\), so \(\text{logit}_w = y\cdot E[w]\).
+Shape of the decoder's logits?	(B, L_tgt, V): one score per position per vocabulary word.
+What does the decoder produce if cross-attention is switched off?	The same output for every source: it becomes an unconditional language model.
+Why does a word get a high logit?	Its embedding row points the same way as the decoder's final vector (large dot product).
+How do decoder-only models (GPT) get context without cross-attention?	The prompt is part of the same sequence; causal self-attention reads it directly.

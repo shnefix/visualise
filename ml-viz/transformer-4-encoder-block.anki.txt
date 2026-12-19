@@ -1,0 +1,16 @@
+#separator:Tab
+#html:true
+#notetype:Basic
+#deck:ML explainers::Transformer::4 Encoder block
+#tags:ml-explainer transformer layernorm residual ffn
+#columns:Front	Back
+Write one post-norm Transformer encoder layer.	\(h=\mathrm{LN}(x+\mathrm{MHA}(x))\), \(\text{out}=\mathrm{LN}(h+\mathrm{FFN}(h))\).
+Why the residual connection \(x+f(x)\)?	It keeps the token's identity and gives the gradient a direct path: \(\frac{d}{dx}(x+f(x))=I+f'(x)\).
+LayerNorm formula?	\(\gamma\odot\frac{x-\mu}{\sqrt{\sigma^2+\epsilon}}+\beta\), with \(\mu,\sigma^2\) over one token's features; \(\gamma,\beta\) learned per feature.
+LayerNorm vs BatchNorm?	LayerNorm: statistics over each token's features, independent of the batch. BatchNorm: each feature over the batch, so outputs depend on batch-mates.
+Write the position-wise FFN and its shapes.	\(\max(0,xW_1+b_1)W_2+b_2\); \(W_1\): \(d_{model}\times d_{ff}\) (usually 4× wider), \(W_2\): \(d_{ff}\times d_{model}\).
+Does the FFN mix tokens?	No. Same weights applied to each row separately; only attention mixes tokens.
+Where are most of a layer's parameters?	In the FFN: \(2\,d\,d_{ff}\) vs \(4d^2\) for attention, about two thirds with \(d_{ff}=4d\).
+Why is LayerNorm insensitive to the input's scale?	Scaling x scales \(x-\mu\) and \(\sigma\) equally, so they cancel (until \(\sigma^2\) is comparable to \(\epsilon\)).
+Post-norm vs pre-norm?	Post: \(\mathrm{LN}(x+f(x))\) (2017). Pre: \(x+f(\mathrm{LN}(x))\), a clean residual path, more stable for deep models; used by most LLMs.
+What did removing the skips from the trained encoder do?	Every token came out with the same vector: without the residual, token identity was lost (an ablation, not a retrained model).

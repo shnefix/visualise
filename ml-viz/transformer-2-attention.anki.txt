@@ -1,0 +1,16 @@
+#separator:Tab
+#html:true
+#notetype:Basic
+#deck:ML explainers::Transformer::2 Attention
+#tags:ml-explainer transformer attention
+#columns:Front	Back
+Write scaled dot-product attention and define every term.	\(\mathrm{softmax}(QK^\top/\sqrt{d_k})\,V\) with \(Q=XW_Q,\ K=XW_K,\ V=XW_V\).<br>Rows of Q ask, rows of K are matched against, rows of V are handed over.
+Shapes through one head for input (B, L, d_model)?	Q, K, V: (B, L, d_k). Scores and A: (B, L, L). Output AV: (B, L, d_k).
+Why divide the scores by \(\sqrt{d_k}\)?	With independent unit-variance entries, \(q\cdot k\) sums \(d_k\) unit-variance products, so its std is \(\sqrt{d_k}\). Dividing restores unit spread and keeps softmax from saturating.
+Over which axis does attention's softmax run?	The last axis (the keys). Each query's row sums to 1; columns need not.
+Why separate \(W_Q\) and \(W_K\)?	So scores are learnable and asymmetric: how much i takes from j need not equal how much j takes from i.
+Are a word's query, key and value the same vector?	No. Same input row, three different learned matrices, three different vectors and roles.
+What happens to softmax if every score is multiplied by c greater than 1?	Gaps grow and become ratios, so the row sharpens towards one-hot; the Jacobian \(\mathrm{diag}(a)-aa^\top\) shrinks and gradients vanish.
+Why is attention expensive for long contexts?	Every query meets every key: \(L^2\) scores per head per layer (about 16.8 million at 4,096 tokens).
+Do attention heads attend to linguistic categories like nouns?	Not by design. They learn whatever lowers the loss; the same head can switch target when the sentence changes.
+PyTorch one-liner for attention?	<code>F.scaled_dot_product_attention(Q, K, V)</code>; inputs (B, L, d_k) or (B, h, L, d_k).

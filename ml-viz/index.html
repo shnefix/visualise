@@ -13,19 +13,33 @@ h2{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--dim)
 .extra{margin-top:10px!important;font-size:13px!important} .extra a{color:var(--grad)} .extra a:hover{text-decoration:underline}
 .ep{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--grad)}
 </style></head><body><main>
-<h1>Explainers</h1><p class="sub">8 animated explainers. Open one in a browser with WebGL for the 3D ones.</p>
+<h1>Explainers</h1><p class="sub">15 animated explainers. Open one in a browser with WebGL for the 3D ones.</p>
 <section><h2>PFE: RAG over statistical yearbooks</h2><div class="grid"><div class="card"><a class="main" href="pfe-rag-pipeline.html"><span class="ep">Episode 1</span>
   <h3>From yearbooks to answers</h3><p>How one figure travels through a RAG over five years of official statistics</p></a></div>
 <div class="card"><a class="main" href="pfe-search-labels-finetune.html"><span class="ep">Episode 2</span>
   <h3>Find, match, teach</h3><p>Hybrid search, harmonised labels and fine-tuning, on the same five yearbooks</p></a></div></div></section>
-<section><h2>Standalone</h2><div class="grid"><div class="card"><a class="main" href="v2/gradient-descent.html"><span class="ep">3D</span>
-  <h3>Gradient descent</h3><p>How a model finds the bottom of a loss surface it can never see</p></a><p class="extra"><a href="v2/gradient-descent.study.md">Study notes</a> · <a href="v2/gradient-descent.lab.py">Lab</a> · <a href="v2/gradient-descent.anki.txt">Anki cards</a></p></div>
-<div class="card"><a class="main" href="attention.html"><span class="ep">3D</span>
+<section><h2>The Transformer, piece by piece</h2><div class="grid"><div class="card"><a class="main" href="transformer-1-words-to-vectors.html"><span class="ep">Episode 1</span>
+  <h3>Words to vectors</h3><p>How “The cat sleeps” becomes the numbers a Transformer reads</p></a><p class="extra"><a href="transformer-1-words-to-vectors.study.md">Study notes</a> · <a href="transformer-1-words-to-vectors.lab.py">Lab</a> · <a href="transformer-1-words-to-vectors.anki.txt">Anki cards</a></p></div>
+<div class="card"><a class="main" href="transformer-2-attention.html"><span class="ep">Episode 2</span>
+  <h3>Attention</h3><p>How each token decides which other tokens to listen to</p></a><p class="extra"><a href="transformer-2-attention.study.md">Study notes</a> · <a href="transformer-2-attention.lab.py">Lab</a> · <a href="transformer-2-attention.anki.txt">Anki cards</a></p></div>
+<div class="card"><a class="main" href="transformer-3-masks-and-heads.html"><span class="ep">Episode 3</span>
+  <h3>Masks and Heads</h3><p>Which keys a query may look at, and why there are two of everything</p></a><p class="extra"><a href="transformer-3-masks-and-heads.study.md">Study notes</a> · <a href="transformer-3-masks-and-heads.lab.py">Lab</a> · <a href="transformer-3-masks-and-heads.anki.txt">Anki cards</a></p></div>
+<div class="card"><a class="main" href="transformer-4-encoder-block.html"><span class="ep">Episode 4</span>
+  <h3>The Encoder Block</h3><p>Add &amp;amp; norm, a small network per token, and a stack of identical layers</p></a><p class="extra"><a href="transformer-4-encoder-block.study.md">Study notes</a> · <a href="transformer-4-encoder-block.lab.py">Lab</a> · <a href="transformer-4-encoder-block.anki.txt">Anki cards</a></p></div>
+<div class="card"><a class="main" href="transformer-5-decoder.html"><span class="ep">Episode 5</span>
+  <h3>The Decoder</h3><p>Cross-attention, logits and probabilities: from memory to “le chat dort”</p></a><p class="extra"><a href="transformer-5-decoder.study.md">Study notes</a> · <a href="transformer-5-decoder.lab.py">Lab</a> · <a href="transformer-5-decoder.anki.txt">Anki cards</a></p></div>
+<div class="card"><a class="main" href="transformer-6-generating-and-training.html"><span class="ep">Episode 6</span>
+  <h3>Generating and Training</h3><p>One token at a time out, one loss per position in</p></a><p class="extra"><a href="transformer-6-generating-and-training.study.md">Study notes</a> · <a href="transformer-6-generating-and-training.lab.py">Lab</a> · <a href="transformer-6-generating-and-training.anki.txt">Anki cards</a></p></div>
+<div class="card"><a class="main" href="transformer-7-kv-cache.html"><span class="ep">Episode 7</span>
+  <h3>The KV Cache</h3><p>Why generation can reuse the past, and what that memory costs</p></a><p class="extra"><a href="transformer-7-kv-cache.study.md">Study notes</a> · <a href="transformer-7-kv-cache.lab.py">Lab</a> · <a href="transformer-7-kv-cache.anki.txt">Anki cards</a></p></div>
+<div class="card"><a class="main" href="transformer-8-families-and-variants.html"><span class="ep">Episode 8</span>
+  <h3>Families and Modern Variants</h3><p>Same blocks, different masks, and the parts that changed since 2017</p></a><p class="extra"><a href="transformer-8-families-and-variants.study.md">Study notes</a> · <a href="transformer-8-families-and-variants.lab.py">Lab</a> · <a href="transformer-8-families-and-variants.anki.txt">Anki cards</a></p></div></div></section>
+<section><h2>Standalone</h2><div class="grid"><div class="card"><a class="main" href="attention.html"><span class="ep">3D</span>
   <h3>Attention</h3><p>How a word borrows meaning from the words around it</p></a></div>
 <div class="card"><a class="main" href="backprop.html"><span class="ep">3D</span>
   <h3>Backpropagation</h3><p>How one backward pass finds the slope of every weight at once</p></a><p class="extra"><a href="backprop.study.md">Study notes</a> · <a href="backprop.lab.py">Lab</a> · <a href="backprop.anki.txt">Anki cards</a></p></div>
 <div class="card"><a class="main" href="bias-variance.html"><span class="ep">2D</span>
-  <h3>Bias and variance</h3><p>Why a curve that fits every point can predict badly</p></a><p class="extra"><a href="bias-variance.study.md">Study notes</a> · <a href="bias-variance.lab.py">Lab</a> · <a href="bias-variance.anki.txt">Anki cards</a></p></div>
+  <h3>Bias and Variance</h3><p>Why a curve that fits every point can predict badly</p></a><p class="extra"><a href="bias-variance.study.md">Study notes</a> · <a href="bias-variance.lab.py">Lab</a> · <a href="bias-variance.anki.txt">Anki cards</a></p></div>
 <div class="card"><a class="main" href="cnn.html"><span class="ep">2D</span>
   <h3>Convolution</h3><p>How one 3×3 grid of weights finds a pattern anywhere in an image</p></a></div>
 <div class="card"><a class="main" href="rag.html"><span class="ep">3D</span>

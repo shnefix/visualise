@@ -1,0 +1,16 @@
+#separator:Tab
+#html:true
+#notetype:Basic
+#deck:ML explainers::Transformer::6 Generating and training
+#tags:ml-explainer transformer decoding cross-entropy
+#columns:Front	Back
+How does a Transformer generate a sentence?	Autoregressively: start from &lt;bos&gt;, run the decoder, take a token from the last row, append it, repeat until &lt;eos&gt; or a maximum length.
+Gradient of cross-entropy with respect to the logits?	\(\partial\mathcal{L}/\partial z = p - y\) (softmax probabilities minus the one-hot target).
+Derive \(\partial(-\log p_y)/\partial z_j\).	\(-\log p_y = -z_y + \log\sum_k e^{z_k}\), so the derivative is \(p_j - [j=y]\).
+What is teacher forcing?	Training with the true shifted target as decoder input, so every position is predicted in one parallel pass.
+What does temperature T do?	Samples from \(\mathrm{softmax}(z/T)\): T &gt; 1 flatter, T &lt; 1 sharper, T → 0 greedy.
+Greedy vs sampling?	Greedy takes the argmax each step (deterministic); sampling draws from the distribution (diverse, can derail).
+What is exposure bias?	Training sees only correct prefixes; generation sees its own (possibly wrong) outputs, so errors compound.
+How does the model know when to stop?	Every training target ends with &lt;eos&gt;, so it learns to emit &lt;eos&gt;; a maximum length is a safety net.
+Why is naive generation wasteful?	Step k re-runs the decoder over all k positions though only the last row is new: \(1+2+\dots+n\) position-passes. The KV cache fixes it.
+What does label smoothing 0.1 train towards?	\(0.9 + 0.1/V\) on the true word and \(0.1/V\) on every other word, so the loss cannot reach 0.

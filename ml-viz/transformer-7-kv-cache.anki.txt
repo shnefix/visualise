@@ -1,0 +1,16 @@
+#separator:Tab
+#html:true
+#notetype:Basic
+#deck:ML explainers::Transformer::7 KV cache
+#tags:ml-explainer transformer kv-cache inference
+#columns:Front	Back
+What does the KV cache store, and why not Q?	Each layer's keys and values for every past token. The newest row needs only the newest query; old queries fed old rows, already done.
+One cached attention step, with shapes?	\(q_t\) (1, d_k) against \(K_{1:t}\) (t, d_k): scores (1, t), softmax, times \(V_{1:t}\) → (1, d_k). No mask needed.
+Why is the KV cache exact only with the causal mask?	From layer 1 on, a token's K/V depend on attention outputs; with the mask those only see earlier tokens, so they never change.
+Work for generating n tokens, with and without a cache?	n K/V rows per layer with it; \(n(n+1)/2\) without.
+KV-cache bytes per token?	\(2\cdot\text{layers}\cdot h_{kv}\cdot d_{head}\cdot\text{bytes}\). Llama 2 7B: 512 KiB in fp16.
+MQA vs GQA vs MHA?	MHA: one K/V head per query head. MQA: one shared K/V head. GQA: groups of query heads share a K/V head. Fewer K/V heads, smaller cache.
+Why is cross-attention's K/V computed once during generation?	It comes from the encoder memory, which is fixed.
+How does a sliding window bound the cache?	Each query sees only its last w keys, so only the last w K/V rows per layer must be kept.
+What does FlashAttention change?	Not the maths or the \(O(L^2)\) compute: it tiles keys, keeps a running max, sum and output, and never stores the \(L\times L\) matrix (memory \(O(L)\)).
+SDPA trap with a cached single query?	<code>is_causal=True</code> aligns top-left, so 1 query vs t keys sees only key 0. Use no mask (or <code>causal_lower_right</code>).

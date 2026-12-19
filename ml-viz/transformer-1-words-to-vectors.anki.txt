@@ -1,0 +1,14 @@
+#separator:Tab
+#html:true
+#notetype:Basic
+#deck:ML explainers::Transformer::1 Words to vectors
+#tags:ml-explainer transformer embeddings
+#columns:Front	Back
+Write the encoder input X of the 2017 Transformer and name every term.	\(X = E[\text{ids}]\sqrt{d_{\text{model}}} + PE\)<br>E: learned V × d table (row lookup). PE: fixed sinusoidal position vectors. Shape (B, L, d_model).
+Why is an embedding lookup the same as a linear layer on a one-hot vector?	\(e_t E = \sum_j (e_t)_j E_j = E_t\): every row is multiplied by 0 except row t.
+Why are raw token IDs a bad input feature?	They impose an order and distance that mean nothing: reorder the vocabulary and every "distance" changes.
+Why does a Transformer need positional information?	Attention, add &amp; norm and the FFN are permutation-equivariant: permuting the input rows only permutes the output rows, so word order is invisible.
+Sinusoidal positional encoding formula?	\(PE_{pos,2i}=\sin(pos/10000^{2i/d})\), \(PE_{pos,2i+1}=\cos(pos/10000^{2i/d})\): one wave per pair of dimensions, frequencies from fast to very slow.
+Does the embedding of "cat" depend on the rest of the sentence?	No. The embedding row depends only on the token. Context comes later, from attention.
+Shape of nn.Embedding's output for input (B, L)?	(B, L, d): one d-vector per token ID.
+Three ways to give a Transformer positions?	Fixed sinusoids added to X (2017), learned absolute vectors added to X (BERT, GPT-2), or rotating q and k by position (RoPE, many LLMs). ALiBi instead biases the scores.
