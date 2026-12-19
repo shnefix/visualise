@@ -83,6 +83,15 @@ body.nocap #caption{opacity:0}
 #voicestart.show{display:block}   /* transcript hidden: the chapter map still names the chapter */
 
 /* control bar + chapter map */
+#bar{transition:transform .3s,opacity .3s}
+body.nobar #bar{transform:translateY(100%);opacity:0;pointer-events:none}
+body.nobar #caption{bottom:20px}
+body.nobar #nextep{bottom:24px}
+body.nobar #code{bottom:24px}
+body.nobar #hint{opacity:0}
+#barshow{position:absolute;right:12px;bottom:12px;z-index:6;display:none;opacity:.35;transition:opacity .2s}
+#barshow:hover,#barshow:focus-visible{opacity:1}
+body.nobar #barshow{display:flex}
 #bar{position:absolute;left:0;right:0;bottom:0;height:66px;display:flex;align-items:center;gap:10px;padding:0 16px;
   background:linear-gradient(transparent,rgba(0,0,0,.75))}
 .ib{width:36px;height:36px;border-radius:50%;border:1px solid var(--line);background:rgba(255,255,255,.06);
@@ -233,7 +242,9 @@ b.cw,b.cb,b.cl,b.cg,b.cs,b.ct,b.cp,b.cq,b.ck,b.cv{font-weight:600}
     <button class="ib on" id="capbtn" title="Hide transcript (T)" aria-label="Transcript" aria-pressed="true"><svg viewBox="0 0 16 16"><path d="M2 3h12a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H2a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zm.5 1.5v7h11v-7zM7 6.6l-.9.6A1.2 1.2 0 0 0 5 6.6a1.4 1.4 0 0 0 0 2.8 1.2 1.2 0 0 0 1.1-.6l.9.6A2.3 2.3 0 0 1 5 10.5a2.5 2.5 0 0 1 0-5 2.3 2.3 0 0 1 2 1.1zm5 0l-.9.6a1.2 1.2 0 0 0-1.1-.6 1.4 1.4 0 0 0 0 2.8 1.2 1.2 0 0 0 1.1-.6l.9.6a2.3 2.3 0 0 1-2 1.1 2.5 2.5 0 0 1 0-5 2.3 2.3 0 0 1 2 1.1z"/></svg></button>
     <button class="ib" id="codebtn" title="Show code (C)" aria-label="Show code"><svg viewBox="0 0 16 16"><path d="M5.5 3.5L1 8l4.5 4.5 1.1-1.1L2.2 8l3.4-3.4zM10.5 3.5L9.4 4.6 12.8 8l-3.4 3.4 1.1 1.1L15 8z"/></svg></button>
     <button class="ib" id="viewbtn" title="Reset view to the script (R)" aria-label="Reset view"><svg viewBox="0 0 16 16"><path d="M8 2a6 6 0 1 0 6 6h-2a4 4 0 1 1-1.2-2.8L8.5 7.5H14V2l-1.8 1.8A6 6 0 0 0 8 2z"/></svg></button>
+    <button class="ib" id="barbtn" title="Hide controls (H)" aria-label="Hide controls"><svg viewBox="0 0 16 16"><path d="M8 3C4.4 3 1.7 5.4.6 8c1.1 2.6 3.8 5 7.4 5s6.3-2.4 7.4-5C14.3 5.4 11.6 3 8 3zm0 8.2A3.2 3.2 0 1 1 8 4.8a3.2 3.2 0 0 1 0 6.4zM8 6.4a1.6 1.6 0 1 0 0 3.2 1.6 1.6 0 0 0 0-3.2z"/></svg></button>
   </div>
+  <button class="ib" id="barshow" title="Show controls (H)" aria-label="Show controls"><svg viewBox="0 0 16 16"><path d="M8 3C4.4 3 1.7 5.4.6 8c1.1 2.6 3.8 5 7.4 5s6.3-2.4 7.4-5C14.3 5.4 11.6 3 8 3zm0 8.2A3.2 3.2 0 1 1 8 4.8a3.2 3.2 0 0 1 0 6.4zM8 6.4a1.6 1.6 0 1 0 0 3.2 1.6 1.6 0 0 0 0-3.2z"/></svg></button>
   <div id="tooltip"></div>
 <!-- @end:chrome -->
 </div>
@@ -1084,7 +1095,17 @@ addEventListener('keydown', e => {
   else if (e.key === 'r' || e.key === 'R') resetView();
   else if (e.key === 't' || e.key === 'T') $('capbtn').click();
   else if (e.key === 'v' || e.key === 'V') $('voicebtn').click();
+  else if (e.key === 'h' || e.key === 'H') toggleBar();
 });
+// hide / show the control bar (H): the caption drops into the freed space; remembered per viewer
+function toggleBar(hide = !document.body.classList.contains('nobar')) {
+  document.body.classList.toggle('nobar', hide);
+  try { localStorage.setItem('mlx-nobar', hide ? '1' : '0'); } catch (_) {}
+  (hide ? $('barshow') : $('barbtn')).focus({ preventScroll: true });
+}
+$('barbtn').onclick = () => toggleBar(true);
+$('barshow').onclick = () => toggleBar(false);
+try { if (localStorage.getItem('mlx-nobar') === '1') document.body.classList.add('nobar'); } catch (_) {}
 if ($('tnext')) $('tnext').onclick = () => { gotoBeat(beatAt(t) + 1); setPlaying(true); };
 
 // pause-and-predict: the beat with `predict` asks; the next beat answers
@@ -1122,7 +1143,7 @@ function hl(src) {
   }).join('\n');
 }
 
-// series: in <head> shows a "Next episode" button on the last beat
+// series: <link rel="next" href="02-....html" title="..."> in <head> shows a "Next episode" button on the last beat
 const nextLink = document.querySelector('link[rel=next]');
 if (nextLink) { $('nextep').href = nextLink.getAttribute('href'); $('nextep').textContent = `Next: ${nextLink.title || 'next episode'} ▸`; }
 

@@ -79,6 +79,15 @@ body.nocap #caption{opacity:0}
 #voicestart.show{display:block}   /* transcript hidden: the chapter map still names the chapter */
 
 /* control bar + chapter map */
+#bar{transition:transform .3s,opacity .3s}
+body.nobar #bar{transform:translateY(100%);opacity:0;pointer-events:none}
+body.nobar #caption{bottom:20px}
+body.nobar #nextep{bottom:24px}
+body.nobar #code{bottom:24px}
+body.nobar #hint{opacity:0}
+#barshow{position:absolute;right:12px;bottom:12px;z-index:6;display:none;opacity:.35;transition:opacity .2s}
+#barshow:hover,#barshow:focus-visible{opacity:1}
+body.nobar #barshow{display:flex}
 #bar{position:absolute;left:0;right:0;bottom:0;height:66px;display:flex;align-items:center;gap:10px;padding:0 16px;
   background:linear-gradient(transparent,rgba(0,0,0,.75))}
 .ib{width:36px;height:36px;border-radius:50%;border:1px solid var(--line);background:rgba(255,255,255,.06);
@@ -259,7 +268,9 @@ b.cl,b.cg,b.cs,b.cq,b.ck{font-weight:600}
     <button class="ib on" id="capbtn" title="Hide transcript (T)" aria-label="Transcript" aria-pressed="true"><svg viewBox="0 0 16 16"><path d="M2 3h12a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H2a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zm.5 1.5v7h11v-7zM7 6.6l-.9.6A1.2 1.2 0 0 0 5 6.6a1.4 1.4 0 0 0 0 2.8 1.2 1.2 0 0 0 1.1-.6l.9.6A2.3 2.3 0 0 1 5 10.5a2.5 2.5 0 0 1 0-5 2.3 2.3 0 0 1 2 1.1zm5 0l-.9.6a1.2 1.2 0 0 0-1.1-.6 1.4 1.4 0 0 0 0 2.8 1.2 1.2 0 0 0 1.1-.6l.9.6a2.3 2.3 0 0 1-2 1.1 2.5 2.5 0 0 1 0-5 2.3 2.3 0 0 1 2 1.1z"/></svg></button>
     <button class="ib" id="codebtn" title="Show code (C)" aria-label="Show code"><svg viewBox="0 0 16 16"><path d="M5.5 3.5L1 8l4.5 4.5 1.1-1.1L2.2 8l3.4-3.4zM10.5 3.5L9.4 4.6 12.8 8l-3.4 3.4 1.1 1.1L15 8z"/></svg></button>
     <button class="ib" id="viewbtn" title="Reset view to the script (R)" aria-label="Reset view"><svg viewBox="0 0 16 16"><path d="M8 2a6 6 0 1 0 6 6h-2a4 4 0 1 1-1.2-2.8L8.5 7.5H14V2l-1.8 1.8A6 6 0 0 0 8 2z"/></svg></button>
+    <button class="ib" id="barbtn" title="Hide controls (H)" aria-label="Hide controls"><svg viewBox="0 0 16 16"><path d="M8 3C4.4 3 1.7 5.4.6 8c1.1 2.6 3.8 5 7.4 5s6.3-2.4 7.4-5C14.3 5.4 11.6 3 8 3zm0 8.2A3.2 3.2 0 1 1 8 4.8a3.2 3.2 0 0 1 0 6.4zM8 6.4a1.6 1.6 0 1 0 0 3.2 1.6 1.6 0 0 0 0-3.2z"/></svg></button>
   </div>
+  <button class="ib" id="barshow" title="Show controls (H)" aria-label="Show controls"><svg viewBox="0 0 16 16"><path d="M8 3C4.4 3 1.7 5.4.6 8c1.1 2.6 3.8 5 7.4 5s6.3-2.4 7.4-5C14.3 5.4 11.6 3 8 3zm0 8.2A3.2 3.2 0 1 1 8 4.8a3.2 3.2 0 0 1 0 6.4zM8 6.4a1.6 1.6 0 1 0 0 3.2 1.6 1.6 0 0 0 0-3.2z"/></svg></button>
   <div id="tooltip"></div>
 <!-- @end:chrome -->
 </div>
@@ -967,7 +978,7 @@ $('track').addEventListener('pointermove', e => { if (scrubbing) seek(timeFromX(
 $('track').addEventListener('pointerup', () => scrubbing = false);
 $('track').addEventListener('keydown', e => { if (e.key === 'Home') seek(0); else if (e.key === 'End') seek(TOTAL); });
 
-function seek(nt) { t = clamp(nt, 0, TOTAL - 0.01); holdVoice = false; }
+function seek(nt) { t = clamp(nt, 0, TOTAL - 0.01); holdVoice = false; if (typeof audio !== 'undefined') { audio.pause(); audioBeat = -1; } }   // the voice restarts from the new spot
 function setPlaying(p) {
   playing = p; if (p) { holdVoice = false; const vs = $('voicestart'); if (vs) vs.classList.remove('show'); }
   $('playicon').innerHTML = p ? '<path d="M3 2h4v12H3zM9 2h4v12H9z"/>' : '<path d="M4 2l10 6-10 6z"/>';
@@ -1012,13 +1023,18 @@ if (VOICE && voiceOn && !REDUCED) {
   probe.play().then(() => { probe.pause(); voiceTried = true; }).catch(e => {
     if (e.name !== 'NotAllowedError') return; voiceTried = true; seek(0); setPlaying(false); $('voicestart').classList.add('show'); });
 }
+// the narration's position on the timeline, when a clip of beat i is audibly playing (else null)
+function voiceClock(i) {
+  if (!voiceOn || voiceStarting || audioBeat !== i || !(audio.currentTime > 0) || (audio.paused && !audio.ended)) return null;
+  return starts[i] + audio.currentTime;
+}
 function voiceTick(S) {
   const clip = VOICE && VOICE.clips[S.beat];
   if (!voiceOn || !clip) { if (!audio.paused) audio.pause(); return; }
   if (audioBeat !== S.beat) { audio.pause(); audio.src = clip.src; audioBeat = S.beat; voiceStarting = false; }
   if (playing) {
     audio.playbackRate = speed;
-    if (S.local >= clip.dur - 0.05) return;
+    if (S.local >= clip.dur - 0.05 || audio.ended) return;   // a finished clip is never replayed
     if (audio.paused) {
       if (voiceStarting) return; voiceStarting = true;
       const go = () => { try { audio.currentTime = S_now ? S_now.local : S.local; } catch {}
@@ -1040,7 +1056,17 @@ addEventListener('keydown', e => {
   else if (e.key === 'r' || e.key === 'R') resetView();
   else if (e.key === 't' || e.key === 'T') $('capbtn').click();
   else if (e.key === 'v' || e.key === 'V') $('voicebtn').click();
+  else if (e.key === 'h' || e.key === 'H') toggleBar();
 });
+// hide / show the control bar (H): the caption drops into the freed space; remembered per viewer
+function toggleBar(hide = !document.body.classList.contains('nobar')) {
+  document.body.classList.toggle('nobar', hide);
+  try { localStorage.setItem('mlx-nobar', hide ? '1' : '0'); } catch (_) {}
+  (hide ? $('barshow') : $('barbtn')).focus({ preventScroll: true });
+}
+$('barbtn').onclick = () => toggleBar(true);
+$('barshow').onclick = () => toggleBar(false);
+try { if (localStorage.getItem('mlx-nobar') === '1') document.body.classList.add('nobar'); } catch (_) {}
 if ($('tnext')) $('tnext').onclick = () => { gotoBeat(beatAt(t) + 1); setPlaying(true); };
 
 // pause-and-predict: the beat with `predict` asks; the next beat answers
@@ -1211,7 +1237,9 @@ function frame(now) {
   const dt = Math.min(0.1, (now - prevNow) / 1000); prevNow = now;
   if (playing) {
     const i = beatAt(t), b = BEATS[i], pauseAt = starts[i] + b.T;
-    const nt = t + dt * speed;
+    // while a narration clip is playing it is the clock: slow frames then drop pictures instead of stalling the voice
+    const vc = typeof voiceClock === 'function' ? voiceClock(i) : null;
+    const nt = vc !== null && vc > t && vc - t < 5 ? vc : t + dt * speed;
     // the video waits at pause-and-predict and tweak beats
     if (((b.predict && !answered.has(i)) || b.tweak) && t < pauseAt && nt >= pauseAt) { t = pauseAt; setPlaying(false); holdVoice = true; }
     else t = nt;
