@@ -110,6 +110,10 @@ body.nobar #barshow{display:flex}
   background:rgba(10,12,16,.95);border:1px solid var(--line);border-radius:12px;padding:16px;
   transform:translateX(calc(100% + 24px));transition:transform .35s ease;overflow:auto}
 #code.open{transform:none}
+@media (min-width:900px){ #code{width:min(460px,calc(40vw - 32px))}
+  body.codeopen #stage{width:calc(100% - min(492px,40vw)) !important}
+  body.codeopen #caption{left:calc((100% - min(492px,40vw)) / 2);width:min(880px,calc(100% - min(492px,40vw) - 32px))}
+  body.codeopen .card:not(#predict){max-width:min(420px,calc(100vw - min(492px,40vw) - 32px))} }
 #code h4{margin:0 0 4px;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--dim)}
 #code p{color:var(--dim);font-size:13px;margin:0 0 10px}
 #code pre{margin:0;font:13px/1.6 "JetBrains Mono",monospace;white-space:pre;color:#d7dae0}
@@ -197,10 +201,10 @@ b.cl,b.cg,b.cs{font-weight:600}
 #eq{left:50%;top:auto;bottom:172px;transform:translateX(-50%);max-width:calc(100vw - 32px)}
 #eq .katex-display{margin:.15em 0}
 #eq .katex{font-size:1.35em}
-#arith{left:auto;right:16px;top:16px}
+#arith{left:16px;top:16px}
 #arith .katex{font-size:1.02em}
 #arith .row{margin:6px 0}
-#tweak{width:360px;left:auto;right:16px}
+#tweak{width:360px}
 #tweak input[type=range]{accent-color:var(--step)}
 #tweak .res{min-height:4.6em}
 #hint{position:absolute;bottom:56px;right:16px;font-size:12px;color:var(--faint);pointer-events:none}
@@ -284,7 +288,7 @@ b.cl,b.cg,b.cs{font-weight:600}
    ===================================================================== */
 const TOKDATA = {"merges": [["i", "n", 2], ["Ġ", "t", 3], ["e", "r", 5], ["o", "n", 7], ["Ġ", "a", 8], ["r", "e", 9], ["a", "t", 10], ["s", "t", 11], ["e", "n", 12], ["o", "r", 13], ["Ġt", "h", 14], ["Ġ", "c", 16], ["l", "e", 17], ["Ġ", "s", 18], ["i", "t", 19], ["a", "n", 20], ["a", "r", 21], ["a", "l", 22], ["Ġth", "e", 23], ["Ġ", "p", 25], ["o", "u", 27], ["i", "s", 29], ["in", "g", 31], ["e", "s", 32], ["Ġ", "w", 33], ["i", "on", 34], ["i", "c", 36], ["Ġ", "d", 38], ["Ġ", "m", 40], ["Ġ", "o", 41], ["e", "l", 45], ["n", "d", 47], ["Ġ", "in", 48], ["Ġ", "h", 49], ["Ġ", "n", 52], ["Ġt", "o", 55], ["Ġ", "re", 56], ["Ġo", "f", 59], ["o", "m", 60], ["i", "l", 65], ["Ġa", "nd", 67], ["u", "r", 68], ["s", "e", 69], ["Ġ", "l", 70], ["Ġ", "S", 72], ["u", "t", 76], ["t", "h", 83], ["i", "v", 88], ["at", "e", 93], ["a", "g", 95], ["a", "y", 96], ["o", "t", 98], ["Ġ", "I", 102], ["u", "l", 104], ["o", "w", 107], ["at", "ion", 111], ["a", "b", 114], ["Ġ", "is", 118], ["â", "Ģ", 122], ["Ġ", "y", 123], ["h", "e", 127], ["l", "o", 129], ["Ġ", "on", 133], ["in", "t", 140], ["l", "y", 142], ["a", "v", 146], ["i", "r", 148], ["n", "t", 150], ["ou", "t", 155], ["re", "s", 160], ["v", "er", 167], ["h", "t", 170], ["Ġ", "r", 179], ["an", "d", 181], ["Ġa", "n", 202], ["o", "re", 204], ["r", "i", 205], ["t", "er", 209], ["ar", "t", 215], ["Ġ", "or", 220], ["e", "st", 221], ["in", "d", 228], ["er", "e", 229], ["p", "l", 244], ["l", "d", 251], ["Ġs", "e", 255], ["av", "e", 267], ["Ġin", "t", 270], ["Ġn", "ot", 281], ["al", "l", 285], ["f", "f", 286], ["Ġp", "r", 292], ["Ġs", "h", 301], ["v", "e", 330], ["Ġ", "i", 344], ["on", "e", 347], ["a", "il", 348], ["Ġh", "ave", 358], ["ou", "ld", 360], ["om", "e", 379], ["on", "g", 388], ["p", "r", 393], ["l", "l", 398], ["t", "e", 409], ["Ġa", "b", 412], ["e", "ar", 426], ["p", "le", 438], ["er", "y", 466], ["l", "i", 486], ["b", "o", 493], ["Ġm", "e", 496], ["e", "c", 501], ["u", "g", 512], ["Ġl", "o", 519], ["e", "g", 535], ["n", "e", 555], ["i", "o", 559], ["Ġs", "a", 566], ["Ġm", "y", 591], ["Ġp", "re", 599], ["g", "h", 610], ["r", "y", 628], ["Ġl", "i", 642], ["Ġn", "o", 646], ["Ġab", "out", 655], ["s", "h", 671], ["Ġa", "g", 677], ["Ġin", "ter", 690], ["Ġp", "art", 693], ["at", "er", 706], ["n", "g", 712], ["el", "y", 718], ["Ġs", "p", 722], ["t", "o", 727], ["Ġof", "f", 751], ["Ġw", "ould", 779], ["Ġy", "ear", 786], ["o", "f", 799], ["is", "e", 808], ["m", "in", 809], ["ĠI", "t", 828], ["at", "ing", 839], ["w", "o", 870], ["e", "y", 939], ["Ġre", "g", 961], ["Ġh", "ow", 990], ["ul", "ar", 1020], ["t", "ing", 1024], ["r", "c", 1031], ["Ġl", "ong", 1037], ["Ġm", "in", 1052], ["Ġp", "ar", 1090], ["Ġd", "r", 1097], ["ou", "gh", 1128], ["or", "ld", 1129], ["it", "t", 1186], ["Ġse", "e", 1234], ["ar", "s", 1305], ["re", "g", 1324], ["th", "ing", 1340], ["Ġm", "on", 1359], ["Ġw", "ay", 1360], ["Ġyear", "s", 1379], ["m", "on", 1389], ["ur", "s", 1467], ["p", "re", 1470], ["m", "a", 1472], ["p", "ar", 1476], ["th", "e", 1526], ["o", "ff", 1591], ["Ġw", "orld", 1623], ["n", "ot", 1665], ["e", "ver", 1798], ["ĠS", "o", 1799], ["g", "ht", 1820], ["e", "e", 1871], ["I", "t", 1876], ["a", "i", 1887], ["n", "o", 1896], ["s", "p", 1898], ["ĠI", "s", 1904], ["int", "er", 1989], ["iv", "ing", 1993], ["âĢ", "Ķ", 2037], ["l", "ation", 2046], ["av", "ing", 2061], ["itt", "le", 2121], ["r", "l", 2125], ["m", "y", 2152], ["ir", "c", 2181], ["ou", "ght", 2194], ["one", "y", 2278], ["Ġpart", "ic", 2280], ["Ġl", "ittle", 2376], ["m", "e", 2404], ["Ġinter", "est", 2478], ["re", "c", 2502], ["ul", "ation", 2658], ["Ġw", "ater", 2759], ["w", "ay", 2861], ["y", "ear", 2901], ["Ġm", "oney", 2964], ["c", "ul", 3058], ["r", "t", 3086], ["g", "o", 3090], ["Ġth", "ought", 3125], ["ne", "y", 3181], ["Ġth", "ough", 3242], ["d", "r", 3356], ["ug", "ht", 3607], ["I", "s", 3616], ["re", "st", 3671], ["Ġpartic", "ular", 3697], ["Ġm", "ind", 3715], ["Ġp", "ur", 3743], ["se", "e", 3804], ["Ġw", "or", 3843], ["Ġag", "o", 3878], ["h", "a", 3967], ["Ġc", "irc", 3969], ["l", "a", 4004], ["Ġno", "thing", 4046], ["ĠS", "ome", 4073], ["v", "ing", 4149], ["S", "o", 4160], ["p", "art", 4224], ["th", "ough", 4279], ["Ġm", "o", 4288], ["l", "ong", 4569], ["e", "v", 4864], ["h", "ow", 4902], ["r", "s", 5172], ["l", "at", 5268], ["t", "t", 5310], ["p", "u", 5328], ["ul", "a", 5351], ["Ġpre", "c", 5577], ["c", "i", 5599], ["a", "el", 5635], ["a", "e", 5662], ["h", "i", 5767], ["h", "o", 5905], ["av", "i", 5934], ["at", "io", 6010], ["ag", "o", 6048], ["m", "o", 6099], ["Ġh", "a", 6130], ["p", "a", 6339], ["Ġp", "a", 6850], ["C", "all", 6964], ["ug", "h", 7187], ["ear", "s", 7188], ["m", "i", 7899], ["S", "ome", 8117], ["le", "e", 8245], ["g", "u", 8461], ["o", "th", 8511], ["C", "al", 8595], ["y", "e", 8755], ["s", "a", 8825], ["ab", "out", 8840], ["at", "i", 9051], ["Ġm", "i", 9241], ["s", "el", 9251], ["v", "in", 9347], ["Ġp", "urs", 9580], ["Ġdr", "iving", 9586], ["v", "i", 9715], ["w", "a", 9735], ["t", "i", 9995], ["Ġw", "a", 10194], ["pre", "c", 10389], ["ou", "l", 10709], ["t", "le", 10983], ["Ġh", "o", 11130], ["t", "l", 11288], ["Ġc", "i", 11569], ["l", "on", 11956], ["Ġs", "pl", 12247], ["e", "a", 12252], ["inter", "est", 12468], ["er", "es", 12661], ["w", "ater", 12731], ["Ġl", "it", 12764], ["l", "ar", 13540], ["Ġreg", "ul", 13833], ["w", "orld", 14359], ["at", "in", 14512], ["e", "en", 14655], ["ul", "ating", 15230], ["ĠS", "om", 17308], ["ter", "y", 17359], ["Ġl", "on", 17550], ["h", "ou", 17910], ["Ġp", "u", 18000], ["h", "ave", 18760], ["Ġy", "e", 19222], ["h", "or", 19274], ["c", "u", 19943], ["Ġprec", "is", 19978], ["c", "ular", 21110], ["C", "a", 22315], ["nt", "e", 23190], ["Ġprec", "ise", 23304], ["ic", "ular", 23376], ["Ġprecis", "ely", 23382], ["Ġw", "o", 23482], ["p", "ur", 24742], ["t", "ion", 27135], ["t", "ic", 27794], ["m", "oney", 28003], ["Ġint", "e", 28031], ["sh", "ore", 28170], ["Ġw", "at", 28769], ["ur", "se", 29029], ["Ġs", "ail", 29147], ["Ġc", "ir", 29214], ["Ġh", "av", 29725], ["Ġsh", "ore", 29928], ["l", "it", 31379], ["iv", "i", 32564], ["Ġth", "ou", 32867], ["h", "m", 34045], ["av", "in", 34360], ["Ġcirc", "ulation", 34499], ["ne", "ver", 36237], ["ul", "d", 36312], ["m", "ind", 37468], ["Ġdr", "iv", 38999], ["Ġth", "o", 39069], ["le", "en", 39406], ["w", "ould", 40094], ["h", "ma", 40097], ["no", "thing", 40956], ["h", "in", 41301], ["year", "s", 41464], ["c", "irc", 43042], ["int", "e", 45073], ["ab", "o", 47165], ["ou", "g", 48048], ["Ġd", "ri", 49155], ["Ġinter", "es", 49160], ["w", "or", 49454], ["S", "om", 49626], ["Ġpur", "se", 51745], ["Ġpartic", "ul", 52652], ["ter", "e", 54348], ["l", "ittle", 55136], ["t", "in", 55715], ["ĠI", "sh", 56348], ["c", "ir", 56776], ["Ġregul", "ating", 57143], ["w", "at", 57791], ["Ġl", "itt", 59286], ["lat", "in", 59829], ["th", "ought", 60309], ["pre", "ci", 62197], ["tt", "l", 62602], ["th", "in", 63415], ["is", "el", 65038], ["art", "i", 67285], ["h", "aving", 68310], ["s", "pl", 68839], ["Ġsh", "o", 71263], ["Ġsa", "i", 71376], ["b", "out", 72645], ["ec", "i", 75476], ["r", "iv", 76111], ["c", "is", 77799], ["Ġpart", "i", 78632], ["art", "ic", 80631], ["e", "ve", 81792], ["Ġs", "ple", 86094], ["sh", "m", 91881], ["ne", "v", 97137]], "bytes": {",": 11, ".": 13, "1": 16, "5": 20, "8": 23, "C": 34, "I": 40, "S": 50, "a": 64, "b": 65, "c": 66, "d": 67, "e": 68, "f": 69, "g": 70, "h": 71, "i": 72, "l": 75, "m": 76, "n": 77, "o": 78, "p": 79, "r": 81, "s": 82, "t": 83, "u": 84, "v": 85, "w": 86, "y": 88, "â": 158, "Ġ": 220, "Ģ": 222, "Ķ": 242}, "nmerges": 151387, "nvocab": 151665, "ref": {"Call me Ishmael. Some years ago—never mind how long precisely—having little or no money in my purse, and nothing particular to interest me on shore, I thought I would sail about a little and see the watery part of the world. It is a way I have of driving off the spleen and regulating the circulation.": [7220, 752, 56604, 1728, 301, 13, 4329, 1635, 4134, 2293, 36493, 3971, 1246, 1293, 23638, 2293, 68566, 2632, 476, 902, 3220, 304, 847, 52001, 11, 323, 4302, 3953, 311, 2734, 752, 389, 30184, 11, 358, 3381, 358, 1035, 29403, 911, 264, 2632, 323, 1490, 279, 29025, 722, 949, 315, 279, 1879, 13, 1084, 374, 264, 1616, 358, 614, 315, 9842, 1007, 279, 86350, 268, 323, 57399, 279, 34755, 13], "Call me Ishmael.": [7220, 752, 56604, 1728, 301, 13], "Some": [8373], "in 1851.": [258, 220, 16, 23, 20, 16, 13], "Ishmael": [40, 927, 1728, 301]}};
 const PARA = 'Call me Ishmael. Some years ago—never mind how long precisely—having little or no money in my purse, and nothing particular to interest me on shore, I thought I would sail about a little and see the watery part of the world. It is a way I have of driving off the spleen and regulating the circulation.';
-const NEXT_LINES = ['Whenever I find myself growing grim about the', 'mouth; whenever it is a damp, drizzly November in', 'my soul; …'];
+const NEXT_LINES = ['Whenever I find myself growing grim about', 'the mouth; whenever it is a damp, drizzly', 'November in my soul; …'];
 const SENT = 'Call me Ishmael.';
 const RANK = new Map(TOKDATA.merges.map(([a, b, r]) => [a + ' ' + b, r]));
 const NMERGES = TOKDATA.nmerges, NVOCAB = TOKDATA.nvocab;
@@ -358,7 +362,7 @@ const BEATS = [
     cap: `The first page of <i>Moby-Dick</i>. A language model is about to read it, but a model can't read letters. It reads numbers, one number per piece of text.` },
   { ch: 0, T: 3, set: { hiT: 1, cursorOp: 1, cam: CAM.line },
     cap: `Take the famous first line: ${tk('Call me Ishmael.')} Sixteen characters. Which pieces, and which numbers, does the model actually get?` },
-  { ch: 0, T: 2.5, set: { cursorOp: 0, benchOp: 1, cam: CAM.bench },
+  { ch: 0, T: 2.5, set: { cursorOp: 0, benchOp: 1, pageOp: 0, cam: CAM.bench },
     cap: `Lift it onto the workbench. Underneath, text is bytes: one tile per byte, 16 of them. The space is a byte too, drawn as ␣. A tile's colour will show how many bytes it holds.` },
 
   { ch: 1, T: 2, set: { wordT: 1, unkT: 0 }, code: 'naive',
@@ -380,7 +384,7 @@ const BEATS = [
 
   { ch: 3, T: 2, set: { listOp: 1, cam: CAM.list }, code: 'bpe',
     cap: () => `The tokenizer carries a ranked list of ${int(NMERGES)} merges, learned from a huge pile of text. Pairs that were frequent got merged early, so they have a low rank.` },
-  { ch: 3, T: 2, set: { rankOp: 1, cam: CAM.ish },
+  { ch: 3, T: 2, set: { rankOp: 1, listOp: 0, cam: CAM.ish },
     cap: `The rule: look at every pair of neighbouring tiles, and merge the pair with the lowest rank. The labels show each pair's rank in the list.`,
     predict: { q: 'Which pair in " Ishmael" merges first?', options: ['␣ + I, the start of the word', 'e + l, near the end', 's + h'], correct: 1,
       explain: `e + l has rank ${ISH_R[0]}: it's the most common pair here, so it merges first, even though it sits at the end of the word.` } },
@@ -405,14 +409,14 @@ const BEATS = [
     cap: () => `Each token has a fixed row in the vocabulary: its <b class="cg">token ID</b>. ${tk('Call')} is ${SENT_IDS[0]}, ${tk('Ġme')} is ${SENT_IDS[1]}, ${tk('ĠIsh')} is ${int(SENT_IDS[2])}.` },
   { ch: 4, T: 2, set: { arithOp: 1 },
     cap: () => `And the ID isn't arbitrary. The first 256 IDs are the single bytes. After those, a merged token's ID is 256 plus its merge rank: ${tk('ĠIsh')} = 256 + ${int(ISH_R[4])}.` },
-  { ch: 4, T: 3, set: { arithOp: 0, vocT: 1, cam: CAM.wide },
+  { ch: 4, T: 3, set: { arithOp: 0, vocT: 1, pageOp: 1, cam: CAM.wide },
     cap: () => `On the full vocabulary of ${int(NVOCAB)} rows, our tokens sit near the start: common pieces were learned early. Only ${tk('ĠIsh')} sits further out.` },
   { ch: 4, T: 2.5, set: { seqT: 1, vocT: 0.4, cam: CAM.ids },
     cap: `This row of six numbers is everything the model receives. Not letters, not words: six IDs, each of which picks one row out of a table of vectors.` },
   { ch: 4, T: 2.5, set: { pageTokOp: 1, vocT: 0, cam: CAM.wide },
     cap: `Back on the page, the line is now coloured by token: each colour is one of those six IDs. The model reads the book as runs of these pieces.` },
 
-  { ch: 5, T: 2.5, set: { pageTokOp: 0, seqT: 0, listOp: 0, altKey: 'some', altOp: 1, cam: CAM.ids }, code: 'some',
+  { ch: 5, T: 2.5, set: { pageTokOp: 0, seqT: 0, listOp: 0, pageOp: 0, altKey: 'some', altOp: 1, cam: CAM.ids }, code: 'some',
     cap: `The next sentence starts with ${tk('ĠSome')}. Now imagine the same word at the start of a line, with no space in front.`,
     predict: { q: '"Some" at the start of a text, and " Some" after a space: same token ID?',
       options: ['Yes, it is the same word', 'No, they are different tokens'], correct: 1,
@@ -426,7 +430,7 @@ const BEATS = [
   { ch: 5, T: 2, set: { altOp: 0, cam: CAM.bench }, code: 'budget', tweak: true,
     cap: () => `Your turn: give the tokenizer fewer merges. With none it falls back to bytes. The sentence needs the first ${int(K_SENT)} merges to reach 6 tokens.` },
 
-  { ch: 6, T: 4, set: { pageTokOp: 1, pageTokT: 1, countOp: 1, cam: CAM.page }, code: 'page',
+  { ch: 6, T: 4, set: { pageTokOp: 1, pageTokT: 1, countOp: 1, pageOp: 1, cam: CAM.page }, code: 'page',
     cap: () => `The whole paragraph: ${NCHARS} characters become ${PARA_TOK.length} tokens, about ${PER_TOK.toFixed(1)} characters each. That ratio is why context windows and API prices are counted in tokens.` },
   { ch: 6, T: 2, set: { cam: CAM.wide },
     cap: () => `Every model ships with its own tokenizer: GPT, Llama and Qwen all cut text differently. Each ID then picks out one row of the embedding table, a vector. That's the next episode.` },
@@ -692,7 +696,7 @@ pageLines.forEach((ln, li) => {
   const t = svgEl('text', { x: PG.tx, y: PG.ty + li * PG.lh, fill: INK, 'font-size': PG.fs, 'xml:space': 'preserve' }, pageText);
   ln.forEach(tkn => { const s = svgEl('tspan', {}, t); s.textContent = li > 0 && tkn === ln[0] ? tkn.txt.replace(/^ /, '') : tkn.txt; pageSpans.push({ s, li, k: pageSpans.length }); });
 });
-NEXT_LINES.forEach((l, i) => { svgEl('text', { x: PG.tx + (i === 0 ? 28 : 0), y: PG.ty + (pageLines.length + 0.6 + i) * PG.lh, fill: INK, 'font-size': PG.fs, opacity: 0.55 }, pageText).textContent = l; });
+NEXT_LINES.forEach((l, i) => { svgEl('text', { x: PG.tx + (i === 0 ? 24 : 0), y: PG.ty + (pageLines.length + 0.6 + i) * PG.lh, fill: INK, 'font-size': PG.fs, opacity: 0.55 }, pageText).textContent = l; });
 const pageRects = pageSpans.map(p => tipOn(svgEl('rect', { rx: 4, height: PG.lh - 8, fill: tokCol(p.k) }, gPageTok),
   () => { const tkn = PARA_TOK[p.k]; return `token ${p.k + 1} of ${PARA_TOK.length}<br><span class="tk">${show(tkn.t)}</span> → ID <b class="cg">${int(tkn.id)}</b>`; }));
 const hlRect = svgEl('rect', { rx: 4, fill: '#F4D345', opacity: 0.55 }, gHl);
@@ -876,7 +880,9 @@ $('play').onclick = () => { if (t >= TOTAL - 0.05) seek(0); setPlaying(!playing)
 $('next').onclick = () => gotoBeat(beatAt(t) + 1);
 $('prev').onclick = () => { const i = beatAt(t); gotoBeat(t - starts[i] > 1.5 ? i : i - 1); };
 $('speed').onchange = e => speed = +e.target.value;
-$('codebtn').onclick = () => { $('code').classList.toggle('open'); $('codebtn').classList.toggle('on'); };
+// the code panel never covers the scene: on wide screens the stage narrows to the space beside it (phones: it overlays)
+$('codebtn').onclick = () => { const o = $('code').classList.toggle('open'); $('codebtn').classList.toggle('on', o);
+  document.body.classList.toggle('codeopen', o); stageResize(); };
 $('viewbtn').onclick = () => resetView();
 // transcript on/off: remembered per viewer (storage can be blocked: then it just resets on reload)
 const store = { get(k) { try { return localStorage.getItem('mlx.' + k); } catch { return null; } }, set(k, v) { try { localStorage.setItem('mlx.' + k, v); } catch {} } };
@@ -1045,7 +1051,7 @@ function apply(S) {
   pageCount.textContent = `${NCHARS} characters → ${shownTok} tokens`; setOp(pageCount, S.countOp * S.pageOp);
 
   // workbench tiles
-  setOp(gBench, S.benchOp);
+  setOp(gBench, S.benchOp); setOp(benchTitle, S.cam.z > 1.8 ? 0 : 1);
   const n0 = Math.floor(S.mergeN), f = tw ? 0 : S.mergeN - n0;
   const A = tw ? layout(partsK(user.K), 1) : layout(partsAt(n0), S.cutT), Bn = tw ? A : layout(partsAt(n0 + 1), S.cutT);
   const mergingTo = !tw && f > 0 && n0 < MS.length ? MS[n0] : null;
@@ -1111,14 +1117,14 @@ function apply(S) {
   // alternative inputs
   { const spec = ALT[S.altKey]; let used = 0;
     if (spec) spec.rows.forEach((row, ri) => { let x = BX; row.forEach((tkn, q) => { const T = altTiles[used++]; if (!T) return;
-      const w = Math.max(60, [...tkn.t].length * 30 + 20), y = 420 + ri * 105;
-      attr(T.r, { x, y, width: w, fill: S.altKey === 'num' && /\d/.test(tkn.txt) ? '#FF9F43' : tokCol(q + ri * 3), 'fill-opacity': 0.8 });
+      const w = Math.max(60, [...tkn.t].length * 30 + 20), y = 468 + ri * 105;
+      attr(T.r, { x, y, width: w, fill: S.altKey === 'num' && /\d/.test(tkn.txt) ? '#FF9F43' : SENT_IDS.includes(tkn.id) ? tokCol(SENT_IDS.indexOf(tkn.id)) : tokCol(q + ri * 3), 'fill-opacity': 0.8 });
       attr(T.t, { x: x + w / 2, y: y + 40 }); T.t.textContent = show(tkn.t);
       attr(T.i, { x: x + w / 2, y: y + 86 }); T.i.textContent = int(tkn.id); setOp(T.g, 1); x += w + 10; });
       if (spec.notes[ri]) { const T = altTiles[used - 1]; }
     });
     altTiles.slice(used).forEach(T => setOp(T.g, 0));
-    attr(altNote, { x: BX, y: 396 });
+    attr(altNote, { x: BX, y: 446 });
     altNote.textContent = S.altKey === 'some' ? 'top: “ Some” mid-sentence · bottom: “Some” at the start' : S.altKey === 'num' ? '“in 1851.” : each digit is its own token'
       : S.altKey === 'count' ? 'how many e’s in Ishmael?  the model only sees these three IDs' : '';
     setOp(gAlt, S.altOp); }
