@@ -1,0 +1,16 @@
+#separator:Tab
+#html:true
+#columns:Front	Back
+#deck:ML explainers::Tokenization
+What does a language model actually receive as input?	A list of integers (token IDs). Each picks one row of the embedding table. "Call me Ishmael." → [7220, 752, 56604, 1728, 301, 13].
+Why can byte-level BPE never produce an unknown token?	All 256 bytes are in the vocabulary, and merges only combine pieces; the worst case is single bytes.
+The BPE encoding rule, in one line?	Repeatedly merge the neighbouring pair with the <b>lowest rank</b> in the merge list, until no neighbouring pair is in the list.
+Why merge by lowest rank instead of left to right?	Rank = the order merges were learned in training; replaying that order reproduces training's pieces deterministically.
+How is the merge list learned?	Count neighbouring pairs in a big corpus, merge the most frequent pair everywhere, record it, repeat. Earlier = more frequent = lower rank.
+In a byte-level BPE vocabulary like Qwen's, what is a merged token's ID?	\(256 + \text{rank}\). IDs 0–255 are the single bytes. E.g. ␣Ish: 256 + 56348 = 56604.
+What does the cutting rule (pre-tokenizer) do, and where does the space go?	Splits text into chunks before merging: words with their leading space, punctuation, single digits. The space stays at the <b>front</b> of the next word (␣me).
+"Some" vs " Some": same token?	No: 8373 vs 4329. The leading space is part of the token.
+How does the Qwen tokenizer handle "1851"?	One token per digit (1 | 8 | 5 | 1), by its cutting rule. Other tokenizers (GPT-2) may keep multi-digit chunks.
+Why is "how many e's in Ishmael?" hard for a model?	It sees three token IDs (␣Ish, ma, el), never letters; spelling must be inferred.
+What happens to sequence length as the number of merges shrinks?	It grows toward the byte count: "Call me Ishmael." goes 6 → 9 → 13 → 16 tokens as merges drop to 1000, 100, 0.
+Roughly how many characters per token for English prose (Moby-Dick's first paragraph, Qwen2.5)?	301 characters → 69 tokens: about 4.4.
