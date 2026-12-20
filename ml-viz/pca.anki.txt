@@ -1,0 +1,18 @@
+#separator:Tab
+#html:true
+#notetype:Basic
+#deck:ML explainers::PCA
+#tags:ml-explainer pca
+#columns:Front	Back
+In PCA, what is the variance of the data's projections onto a unit direction \(u\), in terms of the covariance matrix?	\(u^\top\Sigma u\), with \(\Sigma=\frac1n X^\top X\) for centred \(X\). Derivation: \(\frac1n\sum_i (x_i^\top u)^2 = u^\top(\frac1n\sum_i x_i x_i^\top)u\).
+Why is the direction of maximum variance an eigenvector of \(\Sigma\)?	Maximise \(u^\top\Sigma u\) subject to \(u^\top u=1\). The Lagrangian gradient \(2\Sigma u-2\lambda u=0\) gives \(\Sigma u=\lambda u\).
+For a unit eigenvector \(v\) of \(\Sigma\), what does its eigenvalue \(\lambda\) mean in PCA?	The variance of the data along \(v\): \(v^\top\Sigma v=\lambda v^\top v=\lambda\).
+Why must the data be centred before PCA?	Otherwise \(\frac1n X^\top X\) measures spread around the origin, not around the mean, and PC1 tends to point at the mean instead of along the cloud.
+Why can PC1 have more variance than any single original feature?	Correlated features add up: the variance along a mix includes twice their covariance. Example: Maths alone 291.7, but the Maths+Physics direction 465.2.
+What fraction of the variance is kept when you keep the top \(k\) components?	\(\sum_{i\le k}\lambda_i / \sum_i \lambda_i\). The mean squared reconstruction error equals the sum of the dropped eigenvalues.
+Why is PCA sensitive to feature units, and what's the usual fix?	It ranks directions by raw variance, and rescaling a feature by \(s\) scales its variance by \(s^2\). Standardise each feature (divide by its std) when units differ.
+How do you apply a fitted PCA to a new point?	Subtract the <b>training</b> mean, then dot with the kept components: \(z = W^\top(x-\mu)\). Rebuild with \(\mu + Wz\).
+Why is PC2 orthogonal to PC1?	It maximises variance subject to \(u\perp\) PC1, and the answer is the next eigenvector. A symmetric \(\Sigma\) has orthogonal eigenvectors.
+How do libraries like scikit-learn compute PCA without forming \(\Sigma\)?	By the SVD of centred \(X=USV^\top\): the rows of \(V^\top\) are the PCs, and the eigenvalues are \(S^2/n\) (or \(S^2/(n-1)\)).
+If all features were uncorrelated with equal variance, what would PCA find?	Nothing special: \(\Sigma=cI\), every unit direction has the same variance and is an eigenvector, so the components are arbitrary.
+Name a limit of PCA.	It finds only linear directions of maximal variance. Curved structure (a circle, a spiral) needs non-linear methods, and high variance need not mean relevance to a label.
