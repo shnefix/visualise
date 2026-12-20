@@ -14,3 +14,6 @@ How does the Qwen tokenizer handle "1851"?	One token per digit (1 | 8 | 5 | 1), 
 Why is "how many e's in Ishmael?" hard for a model?	It sees three token IDs (␣Ish, ma, el), never letters; spelling must be inferred.
 What happens to sequence length as the number of merges shrinks?	It grows toward the byte count: "Call me Ishmael." goes 6 → 9 → 13 → 16 tokens as merges drop to 1000, 100, 0.
 Roughly how many characters per token for English prose (Moby-Dick's first paragraph, Qwen2.5)?	301 characters → 69 tokens: about 4.4.
+Training vs inference in BPE: what happens in each?	Training (once): count neighbouring pairs in a corpus, add the most frequent to the merge list, merge it, repeat. Inference (every text): merge the lowest-ranked neighbouring pair until none is in the list; nothing is counted.
+Token ID vs embedding: what is the difference?	The ID is an address (an integer row index). The embedding row it selects is a learned vector (896 numbers in Qwen2.5-0.5B); that vector carries the meaning.
+Without the ␣I + sh merge, what does " Ishmael" become in Qwen2.5?	␣I | sh | ma | el: the earlier merges still fire, then no candidate is in the list. Never [UNK].

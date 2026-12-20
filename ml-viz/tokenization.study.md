@@ -51,10 +51,17 @@ All from `tokenization.lab.py`:
 4. **IDs.** [7220, 752, 56604, 1728, 301, 13]. Check: ␣Ish = 256 + 56348 = 56604; `.` is byte 13.
 5. **The paragraph.** 301 characters (305 bytes) → 69 tokens, 4.4 characters per token.
 6. **The budget.** With the first 0 / 100 / 1000 merges the sentence is 16 / 13 / 9 tokens; it reaches 6 with the first 56349.
+7. **Characters vs bytes.** "—" is 1 character but 3 UTF-8 bytes (226 128 148), which is why the paragraph has 301 characters and 305 bytes.
+8. **Every candidate, round 1 of " Ishmael".** ␣+I 102, I+s 3616, s+h 671, h+m 34045, m+a 1472, a+e 5662, e+l 45. argmin → (e, l). After it, a + el (5635) appears as a new candidate.
+9. **Training (toy, this paragraph only).** Round 1's most frequent pair is ␣ + a, 7 times (tied with i + n; the first seen wins). The first toy merges are ␣+a, i+n, t+h, ␣+m: a different list from Qwen's, because the corpus is different.
+10. **Transfer.** " Queequeg" → ␣Que | e | que | g, 4 tokens [9418, 68, 591, 70]. **Check.** Without the ␣I + sh merge, " Ishmael" → ␣I | sh | ma | el, 4 tokens [358, 927, 1728, 301].
+11. **IDs vs embeddings.** Each ID selects one row of Qwen2.5-0.5B's embedding table, 896 learned numbers. "Some" and " Some" are different rows, yet their cosine similarity is 0.90.
 
 ## Mental model
 
 A tokenizer is a **compression dictionary replayed in order**. Bytes are the alphabet, merges are learned abbreviations ranked by how common they were, and the token ID is just where the abbreviation sits in the dictionary. Frequent text compresses into few tokens; rare text falls back toward bytes, but never fails.
+
+Where the analogy breaks: a compression dictionary is decoded back to text, but the model never decodes token IDs. Each ID only selects a learned vector, and everything the model knows about a token lives in that vector, not in the ID. Keep two phases apart: **training** builds the list once by counting pairs; **inference** only looks up ranks, never counts.
 
 ## Misconceptions
 
@@ -63,6 +70,9 @@ A tokenizer is a **compression dictionary replayed in order**. Bytes are the alp
 - **"BPE merges left to right."** It merges by rank; e + l fused first in " Ishmael".
 - **"Some and  Some are the same token."** 8373 vs 4329: the leading space is part of the token.
 - **"Token IDs are arbitrary labels."** In this kind of vocabulary they encode learning order: 256 + rank.
+- **"The tokenizer counts pairs when it reads my text."** Counting happens once, at training time. At inference it only looks up ranks in the frozen list.
+- **"The token ID is what the model understands."** The ID is an address. Meaning lives in the embedding row it selects, which is learned with the model.
+- **"A byte is a character."** Only for ASCII. "—" is 3 bytes, so byte-level pieces can split a character.
 
 ## Transfer and limits
 
@@ -109,6 +119,12 @@ A tokenizer is a **compression dictionary replayed in order**. Bytes are the alp
    <details><summary>Answer</summary>It receives token IDs (e.g. 56604, 1728, 301), not letters; spelling must be learned indirectly.</details>
 9. Connect: why are API prices quoted per token rather than per word?
    <details><summary>Answer</summary>Compute and context are spent per token; words vary from one to many tokens.</details>
+10. Reconstruct: write the BPE training loop and the inference loop side by side. What does each one compute?
+   <details><summary>Answer</summary>Training: count all neighbouring pairs in the corpus, append the most frequent to the list, merge it everywhere, repeat. Inference: for one chunk, find the neighbouring pair with the lowest rank in the list, merge it, repeat until no pair is in the list.</details>
+11. Run it by hand: if the list lost the ␣I + sh merge, what would " Ishmael" become, and why not [UNK]?
+   <details><summary>Answer</summary>␣I | sh | ma | el. The earlier merges (el, ␣I, sh, ma) still fire; then no candidate is in the list. Bytes always exist, so nothing becomes unknown.</details>
+12. Distinguish: what does token ID 4329 tell the model, and where does its meaning come from?
+   <details><summary>Answer</summary>Only which row to select. The meaning is the learned 896-number row of the embedding table (" Some" and "Some" have different rows but similar vectors, cosine 0.90).</details>
 
 ## Revision schedule
 
