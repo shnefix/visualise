@@ -1,0 +1,367 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Formula Room Transitions</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+<script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+<!-- a copy of the real Math Formula room CSS (assets/engine/formula-css.css), so the room looks exactly as in the player -->
+<style>
+/* ml-explainer engine CSS: the Math Formula lab (formula.js). Edit here, then run scripts/sync-engine.mjs. */
+#mlab{position:absolute;inset:0;--in:0;--chalk:#f1ede4;--rule:rgba(241,237,228,.07);color:var(--chalk);pointer-events:none;
+  background:linear-gradient(var(--rule) 1px,transparent 1px) 0 0/36px 36px,linear-gradient(90deg,var(--rule) 1px,transparent 1px) 0 0/36px 36px,
+    radial-gradient(ellipse at 50% 30%,#181a24 0%,#0e0f15 60%,#090a0d 100%);
+  box-shadow:inset 0 0 0 1px rgba(241,237,228,.10)}
+#mlab>header{position:absolute;top:18px;left:0;right:0;display:flex;justify-content:center;align-items:baseline;gap:14px;opacity:var(--in)}
+#mlab .badge{font-size:12px;font-weight:700;letter-spacing:.22em;text-transform:uppercase;padding:5px 12px;border:1px solid rgba(241,237,228,.45);border-radius:4px}
+#mlabsub{font-size:13px;color:#a7adbd;letter-spacing:.02em}
+#mlabeq{position:absolute;left:50%;top:15%;transform:translate(-50%,calc((1 - var(--in)) * 18px)) scale(calc(.94 + .06 * var(--in)));
+  font-size:clamp(22px,3.3vw,46px);white-space:nowrap;max-width:calc(100vw - 24px);opacity:var(--in)}
+#mlabeq .katex-display{margin:0}
+#mlab .ft{color:var(--tc);transition:none}
+#mlab.focusing #mlabeq .ft{opacity:.22}
+#mlab.focusing #mlabeq .ft.on{opacity:1;text-shadow:0 0 18px var(--tc),0 0 2px var(--tc)}
+#mlab.focusing #mlabeq .ft.on .ft{opacity:1}
+#mlabnote{position:absolute;left:50%;top:calc(15% + clamp(90px,11vw,165px));transform:translateX(-50%);display:flex;gap:10px;
+  max-width:min(900px,calc(100vw - 32px));justify-content:center}
+#mlabnote>div{border-left:3px solid var(--tc);background:rgba(241,237,228,.05);padding:7px 12px;border-radius:0 8px 8px 0;font-size:14px;max-width:420px}
+#mlabnote b{color:var(--tc);margin-right:8px}
+#mlabnote b .katex-display,#mlabnote b .katex-inline{display:inline;margin:0}
+#mlabnote i{display:block;font-style:normal;color:#a7adbd;font-size:13px;margin-top:2px}
+#mlabnote u{text-decoration:none;font:500 12px "JetBrains Mono",monospace;color:#a7adbd;border:1px solid rgba(241,237,228,.2);border-radius:4px;padding:0 5px;margin-left:4px}
+#mlabnote em{font-style:normal;color:var(--step)}
+#mlabwrong{position:absolute;left:50%;top:calc(15% + clamp(90px,11vw,165px));transform:translateX(-50%);width:min(720px,calc(100vw - 32px));box-sizing:border-box;
+  border:1px solid rgba(252,98,85,.55);background:rgba(30,14,14,.92);border-radius:10px;padding:10px 16px;z-index:2}
+#mlabwrong h4{margin:0 0 4px;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--loss);font-weight:700}
+#mlabwrong .katex-display{margin:2px 0;text-align:left} #mlabwrong .katex-display>.katex{text-align:left}
+#mlabwrong .bad{color:var(--loss);position:relative;display:inline-block;font-size:clamp(15px,1.7vw,22px)}
+#mlabwrong .bad::after{content:"";position:absolute;left:-4px;right:-4px;top:52%;border-top:2px solid var(--loss);transform:rotate(-2deg)}
+#mlabwrong p{margin:4px 0;font-size:14px;color:var(--chalk)}
+#mlabwrong .good{color:#83C167;font-size:clamp(15px,1.7vw,22px)}
+#mlabbody{position:absolute;left:4%;right:4%;top:max(40%,calc(15% + clamp(90px,11vw,165px) + 100px));bottom:170px;display:flex;gap:3%;opacity:var(--in)}
+#mlabpad{flex:1 1 58%;min-width:0;height:100%}
+#mlabpad text:not([fill]){fill:var(--chalk)} #mlabpad text:not([font-size]){font-size:15px}
+#mlabboard{flex:1 1 40%;min-width:0;overflow:hidden}
+#mlabboard h4{margin:0 0 8px;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#a7adbd;font-weight:600}
+#mlabboard.empty h4{opacity:0}
+#mlabsteps{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}
+#mlabsteps li{display:grid;grid-template-columns:24px 1fr;column-gap:10px;align-items:center;padding:4px 8px;border-radius:8px}
+#mlabsteps li .n{grid-row:span 2;font:600 12px "JetBrains Mono",monospace;color:#a7adbd}
+#mlabsteps li .ex{font-size:clamp(15px,1.6vw,21px);overflow:hidden}
+#mlabsteps li .ex .katex-display{margin:0;text-align:left}
+#mlabsteps li .ex .katex-display>.katex{text-align:left}
+#mlabsteps li .op,#mlabsteps li .why{display:none;font-size:13px;color:#a7adbd}
+#mlabsteps li.cur{background:rgba(241,237,228,.05);outline:1px solid rgba(241,237,228,.14)}
+#mlabsteps li.cur .why{display:block;grid-column:2}
+#mlabsteps li.cur .fev{color:var(--grad);text-shadow:0 0 12px rgba(244,211,69,.55)}
+#mlabsteps li.cur .fres{color:var(--step);text-shadow:0 0 12px rgba(255,159,67,.55)}
+@media (max-width:760px){
+  #mlabeq{top:9%;font-size:clamp(17px,5.4vw,26px)} #mlabnote{top:calc(9% + 84px);flex-direction:column;align-items:stretch;width:calc(100vw - 32px)}
+  #mlabnote>div{max-width:none;font-size:13px;padding:5px 10px} #mlabwrong{top:calc(9% + 84px)}
+  #mlabbody{flex-direction:column;top:max(33%,calc(9% + 84px + 130px));bottom:200px;gap:8px} #mlabpad{flex:0 0 38%} #mlabboard{flex:1 1 auto}
+  #mlabsteps li .ex{font-size:13px;overflow-x:auto} #mlabpad text{font-size:20px}
+}
+</style>
+<style>
+:root{--bg:#07080b;--fg:#e8e6e1;--dim:#8b90a0;--line:rgba(255,255,255,.1);--grad:#F4D345;--step:#FF9F43;--loss:#FC6255;
+  --lb:#7cc4ff;--db:#2f6fe0}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.45 Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+.hidden{visibility:hidden}
+main{max-width:1280px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:22px;margin:0 0 4px;letter-spacing:-.01em} .lede{color:var(--dim);margin:0 0 16px}
+.variants{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:12px}
+.variants button{all:unset;cursor:pointer;border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:rgba(255,255,255,.03)}
+.variants button b{display:block;font-size:14px} .variants button span{display:block;color:var(--dim);font-size:12.5px;margin-top:2px}
+.variants button[aria-pressed=true]{border-color:var(--lb);background:rgba(124,196,255,.08);box-shadow:0 0 0 1px var(--lb) inset}
+.variants button:focus-visible,.ctl button:focus-visible{outline:2px solid var(--lb);outline-offset:2px}
+.ctl{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:12px}
+.ctl button{all:unset;cursor:pointer;padding:7px 14px;border-radius:8px;border:1px solid var(--line);background:rgba(255,255,255,.05);font-weight:600;font-size:14px}
+.ctl button.primary{background:var(--db);border-color:var(--db)}
+.ctl label{color:var(--dim);font-size:13px;display:flex;align-items:center;gap:8px}
+.ctl input[type=range]{width:220px;accent-color:var(--lb)}
+.ctl output{font:500 12px "JetBrains Mono",monospace;color:var(--fg);min-width:44px}
+#frame{position:relative;width:100%;aspect-ratio:16/9;max-height:74vh;margin:0 auto;border-radius:12px;overflow:hidden;background:#0b0d10;border:1px solid var(--line)}
+#stage{position:absolute;inset:0;width:100%;height:100%}
+#fx{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:5}
+#mlab{z-index:3}
+#cap{position:absolute;left:50%;bottom:22px;transform:translateX(-50%);z-index:8;max-width:min(760px,calc(100% - 32px));
+  background:rgba(8,9,12,.78);border:1px solid var(--line);border-radius:10px;padding:9px 16px;font-size:15px;text-align:center}
+#note{color:var(--dim);font-size:13px;margin-top:10px}
+@media (max-width:760px){ .variants{grid-template-columns:1fr 1fr} .ctl input[type=range]{width:140px} #cap{font-size:13px;bottom:10px} }
+</style>
+</head>
+<body>
+<main>
+  <h1>Entering the Math Formula room</h1>
+  <p class="lede">Pick a transition, press Enter. Scrub with the slider to check any frame: like the player, each one is a pure function of <code>fl</code> (0 → 1), so it also plays backwards on the way out.</p>
+
+  <div class="variants" role="group" aria-label="Transition">
+    <button data-v="rain" aria-pressed="true"><b>A · Symbol rain</b><span>Light and dark blue symbols pour down, cover the stage, then fall away to the room</span></button>
+    <button data-v="vortex" aria-pressed="false"><b>B · Symbol vortex</b><span>Symbols spiral into the centre, collapse to a flash, the room irises open</span></button>
+    <button data-v="grid" aria-pressed="false"><b>C · Graph paper unfold</b><span>My pick: blue grid lines draw out, a dark blue ripple fills the cells into the board</span></button>
+    <button data-v="door" aria-pressed="false"><b>Current · Door wipe</b><span>What the engine does today, for comparison</span></button>
+  </div>
+
+  <div class="ctl">
+    <button class="primary" id="enter">▶ Enter</button>
+    <button id="exit">◀ Exit</button>
+    <button id="loop">↻ Loop</button>
+    <label>fl <input id="scrub" type="range" min="0" max="1" step="0.001" value="0"><output id="fv">0.000</output></label>
+    <label><input id="slow" type="checkbox"> slow motion ×3</label>
+  </div>
+
+  <div id="frame">
+    <svg id="stage" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" aria-label="Stage">
+      <defs><radialGradient id="sbg" cx="50%" cy="45%" r="70%"><stop offset="0" stop-color="#141821"/><stop offset="1" stop-color="#0b0d10"/></radialGradient></defs>
+      <rect width="1600" height="900" fill="url(#sbg)"/>
+      <g stroke="rgba(255,255,255,.06)">
+        <path d="M200 760H1400M200 140V760"/>
+      </g>
+      <path id="curve" fill="none" stroke="#FC6255" stroke-width="5" stroke-linecap="round"/>
+      <line id="tan" stroke="#F4D345" stroke-width="3" stroke-dasharray="10 8"/>
+      <circle id="ball" r="17" fill="#F4D345"/>
+      <text x="215" y="170" fill="#8b90a0" font-size="30" font-style="italic">J(θ)</text>
+      <text x="1380" y="800" fill="#8b90a0" font-size="30" font-style="italic" text-anchor="end">θ</text>
+      <text x="800" y="110" fill="#e8e6e1" font-size="40" font-weight="700" text-anchor="middle">Rolling down the loss</text>
+    </svg>
+
+    <section id="mlab" class="hidden" aria-label="Math Formula" style="opacity:0">
+      <header><span class="badge">Math Formula</span><span id="mlabsub"></span></header>
+      <div id="mlabeq"></div>
+      <div id="mlabnote" class="hidden" style="opacity:0"></div>
+      <div id="mlabwrong" class="hidden" style="opacity:0"></div>
+      <div id="mlabbody"><svg id="mlabpad" viewBox="0 0 640 360" aria-label="Intuition pad"></svg><div id="mlabboard"><h4>Worked example</h4><ol id="mlabsteps"></ol></div></div>
+    </section>
+
+    <canvas id="fx" aria-hidden="true"></canvas>
+    <div id="cap">We've watched the ball roll. Now let's open up the rule that moves it.</div>
+  </div>
+  <p id="note"></p>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const ease = t => t < .5 ? 4*t*t*t : 1 - Math.pow(-2*t + 2, 3) / 2;      // the engine's easing
+const sm = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t*t*(3 - 2*t); };
+const outC = t => 1 - Math.pow(1 - t, 3);
+const rng = seed => () => { seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+
+/* ---------- mock stage + mock room content ---------- */
+(() => {
+  const X = x => 200 + (x + 3) / 6 * 1200, Y = y => 760 - y / 9 * 560;
+  let d = ''; for (let x = -3; x <= 3.001; x += 0.05) d += (d ? 'L' : 'M') + X(x).toFixed(1) + ' ' + Y(x*x).toFixed(1);
+  $('curve').setAttribute('d', d);
+  const th = 1.9, g = 2*th;
+  $('ball').setAttribute('cx', X(th)); $('ball').setAttribute('cy', Y(th*th) - 17);
+  $('tan').setAttribute('x1', X(th - 0.8)); $('tan').setAttribute('y1', Y(th*th - 0.8*g));
+  $('tan').setAttribute('x2', X(th + 0.8)); $('tan').setAttribute('y2', Y(th*th + 0.8*g));
+})();
+const K = s => katex.renderToString(s, { throwOnError: false, trust: true, strict: 'ignore', displayMode: true });
+const T = (id, s) => `\\htmlClass{ft ft-${id}}{${s}}`;
+$('mlabsub').textContent = 'the gradient descent update';
+$('mlabeq').innerHTML = K(`${T('th','\\theta')} \\leftarrow ${T('th','\\theta')} - ${T('eta','\\eta')}\\,${T('g','\\nabla J(\\theta)')}`);
+const COL = { th: '#58C4DD', eta: '#83C167', g: '#F4D345' };
+for (const id in COL) document.querySelectorAll('.ft-' + id).forEach(e => e.style.setProperty('--tc', COL[id]));
+$('mlabsteps').innerHTML = [
+  ['\\theta \\leftarrow 5 - 0.1 \\times 2'], ['\\ev{0.1 \\times 2} = \\res{0.2}'], ['\\theta \\leftarrow \\res{4.8}']
+].map(([t], k) => `<li class="${k === 1 ? 'cur' : ''}" style="opacity:${k === 1 ? 1 : .5}"><span class="n">${k+1}</span><div class="ex">${K(t.replace(/\\ev\{/g,'\\htmlClass{fev}{').replace(/\\res\{/g,'\\htmlClass{fres}{'))}</div><div class="why">${k === 1 ? 'the step is the learning rate times the slope' : ''}</div></li>`).join('');
+$('mlabpad').innerHTML = `<g stroke="rgba(241,237,228,.25)"><path d="M40 320H600M40 30V320"/></g>
+  <path d="${(() => { let d=''; for (let x=-3;x<=3.001;x+=.1) d += (d?'L':'M') + (40+(x+3)/6*560).toFixed(1)+' '+(320-x*x/9*270).toFixed(1); return d; })()}" fill="none" stroke="#FC6255" stroke-width="3"/>
+  <circle cx="${40+(1.9+3)/6*560}" cy="${320-1.9*1.9/9*270}" r="9" fill="#58C4DD"/>
+  <path d="M${40+(1.9+3)/6*560} ${320-1.9*1.9/9*270-24}h-46" stroke="#FF9F43" stroke-width="3" marker-end="url(#ah)"/>
+  <defs><marker id="ah" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#FF9F43"/></marker></defs>
+  <text x="${40+(1.9+3)/6*560-60}" y="${320-1.9*1.9/9*270-36}" fill="#FF9F43" font-size="16">−η∇J</text>`;
+
+/* ---------- the transitions ---------- */
+const SYMS = ['∑','∫','∂','∇','π','θ','λ','σ','μ','α','β','ε','∞','√','≈','≠','≤','∈','∏','Δ','Ω','φ','η','±','×','ƒ','x²','eˣ','∮','ℝ','∀','γ','ω','ξ','log','dx','⊙','→','=','+','−','ŷ','∂ₓ','‖v‖','xᵢ','Σᵢ','f(x)','σ²','dy'];
+const LIGHT = ['#9fd8ff', '#7cc4ff', '#bfe6ff'], DARK = ['#2f6fe0', '#2459c9', '#3a7bf0'];
+const italic = s => /^[a-zα-ω]$/i.test(s);
+const fontFor = (s, px) => italic(s) ? `italic ${px}px KaTeX_Math, "Times New Roman", serif` : `${px}px KaTeX_Main, "Times New Roman", serif`;
+const pick = (r, a) => a[r() * a.length | 0];
+
+const VARIANTS = {
+  /* the engine's current door, verbatim */
+  door: {
+    note: 'Today: a horizontal wipe from the centre line; contents settle in the second half.',
+    build() { return null; },
+    draw(c, f) { const e = ease(f); return { op: f > 0.001 ? 1 : 0, clip: `inset(${(1-e)*50}% 0 ${(1-e)*50}% 0)`, inn: clamp((f - .5) * 2, 0, 1) }; },
+  },
+
+  /* A. rain: symbols fall in on two depth layers (dark = far, light = near), the room fades up beneath them, then they fall away */
+  rain: {
+    note: 'A · Symbol rain. 0–0.55: two layers of symbols fall in (dark blue = far and slower, light blue = near with trails) while the room darkens in underneath. 0.6–0.85: they keep falling and fade out. 0.7–1: the formula and board settle.',
+    build(W, H) {
+      const r = rng(7), P = [], cs = Math.max(44, Math.min(W, H) / 10);
+      for (let y = -cs * .3; y < H + cs * .5; y += cs * .62)
+        for (let x = -cs * .3; x < W + cs * .5; x += cs * .7) {
+          const dark = r() < .55, s = pick(r, SYMS);
+          P.push({ x: x + r() * cs * .6, y: y + r() * cs * .5, s, dark, col: pick(r, dark ? DARK : LIGHT),
+            size: Math.round(dark ? cs * (.32 + r() * .16) : cs * (.4 + r() * .3)) / (s.length > 2 ? 1.5 : 1),
+            d: r() * .2 + (dark ? 0 : .07) + (y / H) * .06, fall: H * (.45 + r() * .55) * (dark ? .65 : 1), e: r() * .14 });
+        }
+      P.sort((a, b) => (b.dark ? 1 : 0) - (a.dark ? 1 : 0));   // far layer first
+      return P;
+    },
+    draw(c, f, W, H, P) {
+      for (const p of P) {
+        const a = clamp((f - p.d) / (p.dark ? .36 : .28), 0, 1); if (a <= 0) continue;
+        const g = clamp((f - .6 - p.e) / .24, 0, 1); if (g >= 1) continue;
+        const fa = outC(a), y = p.y - p.fall * (1 - fa) + g * g * H * .2 * (p.dark ? .6 : 1);
+        const al = Math.min(1, a * 1.8) * (1 - g) * (p.dark ? .8 : 1);
+        c.font = fontFor(p.s, p.size); c.fillStyle = p.col;
+        if (!p.dark && a < 1) {                                // motion trail while falling
+          const v = 1 - fa; c.shadowBlur = 0;
+          for (let k = 1; k <= 3; k++) { c.globalAlpha = al * .16 * (4 - k) / 3; c.fillText(p.s, p.x, y - k * p.size * .9 * v); }
+        }
+        c.shadowColor = p.col; c.shadowBlur = p.dark ? 0 : 10 * (1 - g);
+        c.globalAlpha = al; c.fillText(p.s, p.x, y);
+      }
+      c.shadowBlur = 0; c.globalAlpha = 1;
+      return { op: sm(.18, .55, f), clip: 'none', inn: clamp((f - .68) / .32, 0, 1) };
+    },
+  },
+
+  /* B. vortex: symbols spiral into the centre, collapse to a flash, the room irises open with a ring of symbols on its edge */
+  vortex: {
+    note: 'B · Symbol vortex. 0–0.15: symbols appear over the dimming stage. 0.1–0.55: they spiral inward, shrinking. ~0.5: they collapse into a blue-white flash. 0.56–0.9: the room irises open from the centre with a rotating ring of symbols on its edge.',
+    build(W, H) {
+      const r = rng(11), P = [], D = Math.hypot(W, H) / 2, n = Math.round(W * H / 2400), u = H / 900;
+      for (let i = 0; i < n; i++) {
+        const dark = r() < .5, s = pick(r, SYMS);
+        P.push({ ang: r() * Math.PI * 2, rad: D * (.15 + Math.sqrt(r()) * .9), s, dark, col: pick(r, dark ? DARK : LIGHT),
+          size: (dark ? 20 + r() * 16 : 28 + r() * 30) * u / (s.length > 2 ? 1.5 : 1), d: r() * .1, spin: 1.3 + r() * .9 });
+      }
+      P.sort((a, b) => (b.dark ? 1 : 0) - (a.dark ? 1 : 0));
+      const ring = Array.from({ length: 400 }, () => pick(r, SYMS));
+      return { P, ring, D, u };
+    },
+    draw(c, f, W, H, { P, ring, D, u }) {
+      const cx = W / 2, cy = H / 2, q = clamp((f - .56) / .34, 0, 1), iris = outC(q) * D * 1.06;
+      const veil = .74 * sm(.04, .42, f);
+      if (veil > .001 && q < 1) {                       // dim the stage, never the opening room
+        c.fillStyle = `rgba(4,8,20,${veil})`; c.beginPath(); c.rect(0, 0, W, H);
+        if (iris > .5) c.arc(cx, cy, iris, 0, Math.PI * 2, true); c.fill('evenodd');
+      }
+      for (const p of P) {
+        const sp = clamp((f - .08 - p.d) / .44, 0, 1); if (sp >= 1) continue;
+        const appear = clamp((f - p.d * .6) / .12, 0, 1); if (appear <= 0) continue;
+        const rr = p.rad * (1 - Math.pow(sp, 1.7)), th = p.ang + p.spin * Math.PI * ease(sp);
+        const x = cx + Math.cos(th) * rr, y = cy + Math.sin(th) * rr * .9;
+        const sc = .3 + .7 * Math.pow(rr / p.rad, .6);
+        c.save(); c.translate(x, y); c.rotate((th + Math.PI / 2) * sp * .7);
+        c.font = fontFor(p.s, p.size * sc); c.fillStyle = sp > .7 && p.dark ? LIGHT[1] : p.col;
+        c.shadowColor = c.fillStyle; c.shadowBlur = p.dark ? 0 : 8;
+        c.globalAlpha = appear * (1 - sm(.82, 1, sp)) * (p.dark ? .85 : 1); c.fillText(p.s, 0, 0); c.restore();
+      }
+      c.shadowBlur = 0; c.globalAlpha = 1;
+      const fl = sm(.4, .55, f) * (1 - sm(.58, .74, f));     // the collapse
+      if (fl > .001) {
+        const R = D * (.12 + .3 * fl), g = c.createRadialGradient(cx, cy, 0, cx, cy, R);
+        g.addColorStop(0, `rgba(235,246,255,${fl})`); g.addColorStop(.18, `rgba(124,196,255,${.85 * fl})`);
+        g.addColorStop(.55, `rgba(36,89,201,${.4 * fl})`); g.addColorStop(1, 'rgba(36,89,201,0)');
+        c.fillStyle = g; c.fillRect(0, 0, W, H);
+      }
+      if (q > 0 && q < 1) {                                  // the iris edge: a ring of symbols, light inside, dark outside
+        const ra = 1 - sm(.55, 1, q);
+        c.strokeStyle = `rgba(124,196,255,${.8 * ra})`; c.lineWidth = 2 * u; c.beginPath(); c.arc(cx, cy, iris, 0, Math.PI * 2); c.stroke();
+        [[iris + 22 * u, DARK[0], 20 * u, -1], [iris - 22 * u, LIGHT[0], 24 * u, 1]].forEach(([R, col, px, dir], t) => {
+          if (R < 4) return; const n = Math.max(6, Math.floor(2 * Math.PI * R / (64 * u)));
+          c.fillStyle = col; c.globalAlpha = ra; c.shadowColor = col; c.shadowBlur = t ? 8 : 0;
+          for (let i = 0; i < n; i++) {
+            const a = i / n * Math.PI * 2 + dir * q * 1.4, s = ring[(i * 7 + t * 131) % ring.length];
+            c.save(); c.translate(cx + Math.cos(a) * R, cy + Math.sin(a) * R); c.rotate(a + Math.PI / 2);
+            c.font = fontFor(s, px / (s.length > 2 ? 1.5 : 1)); c.fillText(s, 0, 0); c.restore();
+          }
+        });
+        c.shadowBlur = 0; c.globalAlpha = 1;
+      }
+      return { op: q > 0 ? 1 : 0, clip: q < 1 ? `circle(${iris.toFixed(1)}px at 50% 50%)` : 'none', inn: clamp((f - .72) / .28, 0, 1) };
+    },
+  },
+
+  /* C. graph paper: the room's own 36 px grid draws itself out from the centre in light blue, then a dark blue ripple fills the cells */
+  grid: {
+    note: "C · Graph paper unfold. 0–0.45: the room's own 36 px grid draws outward from the centre in light blue, tips glowing. 0.28–0.76: a dark blue wavefront ripples out, filling each cell, with a symbol glinting in some cells as the wave passes. 0.78–1: the blue grid fades into the room's chalk grid and the formula settles.",
+    build(W, H) { const r = rng(5), cs = 36, nx = Math.ceil(W / cs), ny = Math.ceil(H / cs), cells = [];
+      for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) cells.push(r() < .16 ? pick(r, SYMS) : null);
+      return { cs, nx, ny, cells }; },
+    draw(c, f, W, H, { cs, nx, ny, cells }) {
+      const cx = W / 2, cy = H / 2, Dn = Math.hypot(cx, cy), fade = 1 - sm(.78, 1, f);
+      const done = { op: f >= .76 ? 1 : 0, clip: 'none', inn: clamp((f - .82) / .18, 0, 1) };
+      if (fade <= 0) return done;
+      const mix = (w, al) => `rgba(${Math.round(13 + (36 - 13) * w)},${Math.round(15 + (89 - 15) * w)},${Math.round(22 + (201 - 22) * w)},${al})`;
+      c.textAlign = 'center'; c.textBaseline = 'middle';
+      for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+        const x = i * cs, y = j * cs, d = Math.hypot(x + cs / 2 - cx, y + cs / 2 - cy) / Dn;
+        const t = clamp((f - .28 - d * .34) / .14, 0, 1); if (t <= 0) continue;
+        const w = (1 - t) * (1 - t);
+        c.globalAlpha = fade; c.fillStyle = mix(w, Math.min(1, t * 2.6)); c.fillRect(x, y, cs, cs);
+        const s = cells[j * nx + i];
+        if (s && t < 1) { c.globalAlpha = fade * Math.sin(t * Math.PI); c.fillStyle = (i + j) % 3 ? LIGHT[2] : LIGHT[1]; c.font = fontFor(s, s.length > 2 ? 13 : 20); c.fillText(s, x + cs / 2, y + cs / 2 + 1); }
+      }
+      c.lineWidth = 1; c.globalAlpha = fade;
+      const tips = [];
+      for (let j = 0; j <= ny; j++) {                         // horizontal lines grow out from the vertical centre line
+        const y = j * cs + .5, lp = clamp((f - Math.abs(y - cy) / cy * .16) / .28, 0, 1); if (lp <= 0) continue;
+        const L = outC(lp) * (cx + 4); c.strokeStyle = `rgba(124,196,255,${.55 - .25 * sm(.5, .78, f)})`;
+        c.beginPath(); c.moveTo(cx - L, y); c.lineTo(cx + L, y); c.stroke(); if (lp < 1) tips.push([cx - L, y], [cx + L, y]);
+      }
+      for (let i = 0; i <= nx; i++) {                         // vertical lines grow out from the horizontal centre line
+        const x = i * cs + .5, lp = clamp((f - .04 - Math.abs(x - cx) / cx * .16) / .28, 0, 1); if (lp <= 0) continue;
+        const L = outC(lp) * (cy + 4); c.strokeStyle = `rgba(124,196,255,${.45 - .2 * sm(.5, .78, f)})`;
+        c.beginPath(); c.moveTo(x, cy - L); c.lineTo(x, cy + L); c.stroke(); if (lp < 1) tips.push([x, cy - L], [x, cy + L]);
+      }
+      c.fillStyle = '#d6efff'; c.shadowColor = LIGHT[1]; c.shadowBlur = 10;
+      for (const [x, y] of tips) { c.beginPath(); c.arc(x, y, 2.2, 0, Math.PI * 2); c.fill(); }
+      c.shadowBlur = 0; c.globalAlpha = 1;
+      return done;
+    },
+  },
+};
+
+/* ---------- player plumbing (mirrors applyFormula) ---------- */
+const cv = $('fx'), ctx = cv.getContext('2d');
+let W = 0, H = 0, cur = 'rain', built = {}, fNow = 0;
+function resize() {
+  const r = $('frame').getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio || 1);
+  W = r.width; H = r.height; cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0); built = {}; render(fNow);
+}
+function render(f) {
+  fNow = f; const V = VARIANTS[cur];
+  if (!(cur in built)) built[cur] = V.build(W, H);
+  ctx.clearRect(0, 0, W, H); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  const L = f <= 0 ? { op: 0, clip: 'none', inn: 0 } : V.draw(ctx, f, W, H, built[cur]);
+  const el = $('mlab');
+  el.style.opacity = L.op; el.classList.toggle('hidden', L.op < .01);
+  el.style.clipPath = L.clip; el.style.setProperty('--in', L.inn); $('mlabeq').style.opacity = L.inn;
+  $('scrub').value = f; $('fv').textContent = f.toFixed(3);
+}
+let anim = null;
+function play(from, to, then) {
+  cancelAnimationFrame(anim); const dur = 2500 * ($('slow').checked ? 3 : 1), t0 = performance.now();
+  const step = now => { const q = clamp((now - t0) / dur, 0, 1); render(from + (to - from) * ease(q));
+    if (q < 1) anim = requestAnimationFrame(step); else if (then) then(); };
+  anim = requestAnimationFrame(step);
+}
+let looping = false, hold = null;
+function stopLoop() { looping = false; clearTimeout(hold); $('loop').textContent = '↻ Loop'; }
+function loop() { if (!looping) return; play(0, 1, () => { hold = setTimeout(() => play(1, 0, () => { hold = setTimeout(loop, 700); }), 1400); }); }
+$('enter').onclick = () => { stopLoop(); play(fNow, 1); };
+$('exit').onclick = () => { stopLoop(); play(fNow, 0); };
+$('loop').onclick = () => { if (looping) { stopLoop(); cancelAnimationFrame(anim); return; } looping = true; $('loop').textContent = '■ Stop'; render(0); loop(); };
+$('scrub').oninput = e => { stopLoop(); cancelAnimationFrame(anim); render(+e.target.value); };
+document.querySelectorAll('.variants button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('.variants button').forEach(o => o.setAttribute('aria-pressed', o === b));
+  cur = b.dataset.v; $('note').textContent = VARIANTS[cur].note; stopLoop(); cancelAnimationFrame(anim); render(0); play(0, 1);
+});
+$('note').textContent = VARIANTS[cur].note;
+new ResizeObserver(resize).observe($('frame'));
+Promise.all(['20px KaTeX_Main', 'italic 20px KaTeX_Math'].map(f => document.fonts.load(f).catch(() => {}))).then(() => render(fNow));
+window.__fx = { render, VARIANTS, set: v => { cur = v; render(fNow); } };
+</script>
+</body>
+</html>

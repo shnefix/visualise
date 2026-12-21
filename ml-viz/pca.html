@@ -491,7 +491,13 @@ const BEATS = [
   { ch: 4, T: 4, set: { arithOp: 0, rodOp: 0, shadOp: 0, sphOp: 0.85, ell: 1, cam: V.ell, ptsOp: 0.35 }, code: 'eig', role: 'bridge',
     cap: `Now read ${SG} as a machine: give it a direction ${U_}, it returns ${SG}${U_}. Feed it every point of the sphere, and the sphere is squashed into a flat ellipsoid. Colours ride along.` },
   { ch: 4, T: 2.5, set: { sigUOp: 1, sigUv: 0, cam: V.sigU, sphOp: 0.45 },
-    cap: () => `Follow one direction: Maths, the <b>white arrow</b>. ${SG}${U_} comes out turned ${fmt(TURN_E1, 0)}° towards Physics, because Maths co-varies with Physics. Almost every direction gets turned like this.` },
+    cap: () => `Follow one direction: Maths, the <b>white arrow</b>. ${SG}${U_} comes out turned ${fmt(TURN_E1, 0)}° towards Physics, because Maths co-varies with Physics. Almost every direction gets turned like this.`,
+    predict: { q: 'Σ turns the Maths direction. Is there a direction it does not turn at all?',
+      options: ['No: Σ mixes the subjects, so it turns every direction', 'Yes: along the long axis of the ellipsoid', 'Yes: along Maths, the subject with the biggest spread'], correct: 1, retry: true,
+      whys: ['Mixing turns most directions, but a direction that already sits along the stretch only gets longer.',
+        'Yes: the long axis is where the squashing pulls everything, so a direction there comes out pointing the same way.',
+        () => `You just watched Maths come out turned ${fmt(TURN_E1, 0)}°: its covariance with Physics pulls it sideways.`],
+      explain: 'Yes, along the long axis: Σ only stretches it. Watch the arrow.' } },
   { ch: 4, T: 3, set: { sigUv: 1 },
     cap: () => `Except along the long axis. There ${SG} doesn't turn the arrow at all; it only stretches it, by exactly PC1's spread. A direction that is only stretched is an <b class="cg">eigenvector</b>; the stretch is its <b class="cs">eigenvalue</b>.` },
   { ch: 4, T: 3, set: { eqOp: 1, morph: 1 }, role: 'derive',
@@ -511,8 +517,18 @@ const BEATS = [
   { ch: 4, T: 2, set: { flStep: 2 }, cap: `Second row: Physics' row of ${SG}, the same three weights.` },
   { ch: 4, T: 2, set: { flStep: 3 }, cap: `Third row: Art's. The negative covariance with Maths and the tiny weight on Art nearly cancel.` },
   { ch: 4, T: 2.5, set: { flStep: 4 },
-    cap: () => `Divide each entry of ${SG}<b class="cg">v</b> by the matching entry of <b class="cg">v</b>: all three give the same ratio, ${fmt(LAM[0], 1)}. Same direction, stretched. That ratio is <b class="cs">λ</b>, PC1's variance.` },
-  { ch: 4, T: 2.5, set: { fl: 0, flPad: 0, ell: 1, sphOp: 0.7, sigUOp: 1, sigUv: 1, cam: V.ell },
+    cap: () => `Divide each entry of ${SG}<b class="cg">v</b> by the matching entry of <b class="cg">v</b>: all three give the same ratio, ${fmt(LAM[0], 1)}. Same direction, stretched. That ratio is <b class="cs">λ</b>, PC1's variance.`,
+    predict: { kind: 'error', q: () => `A classmate tests the Maths direction u = (1, 0, 0). They get Σu = (${SE1.map(v => fmt(v, 1)).join(', ')}) and write λ = ${fmt(SE1[0], 1)} ÷ 1 = ${fmt(SE1[0], 1)}. What is wrong?`,
+      options: ['Nothing: one ratio is enough to read λ', 'Σu is not a multiple of u: where u has zeros, Σu should too', 'They should divide by the length of Σu instead'], correct: 1, retry: true,
+      whys: ['One entry always gives some ratio. The test is whether every entry gives the same one.',
+        'Yes: a multiple of (1, 0, 0) has zeros in the Physics and Art places. These entries are not zero, so Maths is not an eigenvector.',
+        'Dividing by a length tells you how long Σu is, not whether it points along u.'],
+      explain: () => `Σu has non-zero Physics and Art entries, so it is not λ times u. ${fmt(SE1[0], 1)} is only Maths' own spread.` } },
+  { ch: 4, T: 3, set: { flMistake: 1 }, role: 'misconception',
+    cap: () => `That's the slip. One entry always gives a ratio; the other entries have to agree. For Maths, ${SG}${U_} has Physics and Art parts where ${U_} has zeros, so Maths is not an eigenvector. ${fmt(SE1[0], 1)} is just its own spread.` },
+  { ch: 4, T: 3, set: { flMistake: 0, flSet: 'pc2', flStep: 4 },
+    cap: () => `Now change the input: give ${SG} the direction of PC2, mostly Art. Again every ratio agrees, at ${fmt(LAM[1], 1)}. There is more than one direction ${SG} only stretches, and the next chapter needs that.` },
+  { ch: 4, T: 2.5, set: { fl: 0, flPad: 0, flSet: '', flStep: 0, ell: 1, sphOp: 0.7, sigUOp: 1, sigUv: 1, cam: V.ell },
     cap: `Back on the stage, that one number is three things: the stretch of the arrow, the length of the ellipsoid's long axis, and the brightness of the hottest spot on the sphere.` },
 
   { ch: 5, T: 3, set: { ell: 0, sigUOp: 0, sphOp: 0.75, ringOp: 1, pc1Op: 1, ptsOp: 1, cam: V.ring }, code: 'eig',
@@ -520,7 +536,11 @@ const BEATS = [
   { ch: 5, T: 2, set: { pc2Op: 1, pc3Op: 1 },
     cap: () => `What's left, perpendicular to both, is PC3: spread only ${fmt(LAM[2], 1)}. It measures the gap between a student's Maths and Physics. The three spreads still add up to ${fmt(TOT, 1)}.` },
   { ch: 5, T: 3, set: { ringOp: 0, sphOp: 0, planeOp: 1, projP: 1, projDropOp: 1, cam: V.edge }, code: 'pca2',
-    cap: `Keep PC1 and PC2, drop PC3. Each student falls onto the tilted plane the two directions span. Look how short the <b class="cl">red lines</b> are now.` },
+    cap: `Keep PC1 and PC2, drop PC3. Each student falls onto the tilted plane the two directions span. Look how short the <b class="cl">red lines</b> are now.`,
+    predict: { kind: 'numeric', q: () => `The three spreads are ${fmt(LAM[0], 1)}, ${fmt(LAM[1], 1)} and ${fmt(LAM[2], 1)}. Keeping PC1 and PC2, what percentage of the total spread survives?`,
+      answer: () => +(KEEP2 * 100).toFixed(1), tol: 0.15, unit: '%', show: () => pct(KEEP2),
+      hint: 'Add the two spreads you keep, then divide by the sum of all three.',
+      explain: () => `(${fmt(LAM[0], 1)} + ${fmt(LAM[1], 1)}) ÷ ${fmt(TOT, 1)} = ${pct(KEEP2)}. Each eigenvalue is the spread along its direction, and the spreads add up to the total.` } },
   { ch: 5, T: 2.5, set: { keep2Op: 1, cam: V.plane },
     cap: () => `${pct(KEEP2)} of the spread survives, against ${pct(KEEP_NAIVE)} when we dropped Physics. Same budget of two numbers, but the plane tilts to fit the cloud instead of hugging an axis.` },
   { ch: 5, T: 1.5, set: { keep2Op: 0, scoreOp: 1, tableOp: 1 },
@@ -543,26 +563,67 @@ const BEATS = [
     cap: () => `A new student, Gil: ${GIL_RAW.join(', ')}. Subtract the class averages, take two dot products with PC1 and PC2: two numbers. Rebuilt from them, Gil lands ${fmt(GIL.err, 1)} marks from the truth.` },
   { ch: 7, T: 2, set: { gilOp: 0, gilStep: 0, planeOp: 0, ptsOp: 1, pc1Op: 0, pc2Op: 0, pc3Op: 0, sphOp: 0.85, cam: V.sphere },
     cap: `Last question.`, role: 'check',
-    predict: { q: 'Suppose the three subjects were unrelated and all equally spread. What would the direction sphere look like?',
-      options: ['One bright spot, along whichever subject is listed first', 'Evenly lit: every direction ties', 'Brightest halfway between all three subjects'], correct: 1, retry: true,
+    predict: { kind: 'concept', q: 'Suppose the three subjects were unrelated and all equally spread. What would PCA find, and why?',
+      options: ['PC1 along whichever subject is listed first, since it breaks the tie', 'Nothing special: every direction spreads the same, so the components are arbitrary', 'PC1 halfway between all three subjects, since it reads all of them'], correct: 1, retry: true,
       whys: ['The order of the columns never matters to PCA: it only sees Σ.',
-        'Yes: Σ would be the same number times the identity, so uᵀΣu is equal for every unit u.',
-        'With no covariance, mixing subjects never adds spread; it can only average it.'],
-      explain: 'Evenly lit. With no covariance and equal variances, no direction is special.' } },
+        'Yes: Σ would be the same number times the identity, so uᵀΣu is equal for every unit u and every direction is an eigenvector.',
+        'Reading several subjects only adds spread when they move together. With no covariance, mixing them can only average their spreads.'],
+      explain: 'Nothing special. With no covariance and equal variances, the sphere is evenly lit.' } },
   { ch: 7, T: 3, set: { iso: 1 },
     cap: `Evenly lit. Σ is a multiple of the identity, every direction is an eigenvector, and the "principal" components are arbitrary. PCA needs the data to have a long direction to find.` },
-  { ch: 7, T: 4, set: { iso: 0, cam: V.far, sphOp: 0.5, pc1Op: 1, pc2Op: 1 }, code: 'sklearn',
-    cap: `Same recipe at scale: a 28 × 28 digit image is 784 numbers and Σ is 784 × 784, but a small fraction of its eigenvectors carry most of the spread. Libraries get them from the SVD of the centred data.` },
-  { ch: 7, dur: 15, T: 1.5, set: { recapOp: 1, sphOp: 0, ptsOp: 0, axOp: 0, pc1Op: 0, pc2Op: 0, tableOp: 0, sigOp: 0 },
-    cap: `That's PCA. Next: the SVD, which finds these directions straight from the data, and autoencoders, which let the flat plane bend.` },
+  { ch: 7, T: 4, set: { iso: 0, cam: V.far, sphOp: 0.5, pc1Op: 1, pc2Op: 1 }, code: 'sklearn', role: 'apply',
+    cap: `Our six students are a toy. In real use, a 28 × 28 digit image is 784 numbers and Σ is 784 × 784, but a small fraction of its eigenvectors carry most of the spread. Libraries get them from the SVD of the centred data.` },
+  { ch: 7, T: 1.5, set: { mapOp: 1, sphOp: 0.2, pc1Op: 0, pc2Op: 0 }, role: 'connect',
+    cap: `Where this fits. PCA stands on variance, covariance and the dot product. It leads to the SVD, which finds the same directions straight from the data, and to autoencoders, which let the flat plane bend.` },
+  { ch: 7, dur: 15, T: 1.5, set: { mapOp: 0, recapOp: 1, sphOp: 0, ptsOp: 0, axOp: 0, pc1Op: 0, pc2Op: 0, tableOp: 0, sigOp: 0 },
+    cap: `That's PCA: centre the data, build Σ, and keep the directions it only stretches, longest first. Next episode: the SVD.` },
 ];
+
+/* The teaching map (references/instructional-design.md § 1): audited by scripts/teach.mjs; the engine draws the
+   concept map (state mapOp) from TEACH.connects. */
+const TEACH = {
+  name: 'PCA',
+  subject: 'ml',
+  objectives: [
+    'compute the spread of the data along any unit direction as uᵀΣu, from the covariance table alone',
+    'check whether a direction is a principal component by testing Σv = λv entry by entry',
+    'compute the share of variance kept by the top k components from the eigenvalues',
+    'predict how rescaling one feature changes the components, and say why features are standardised first',
+    'project a new data point onto the components and rebuild it from its scores',
+  ],
+  why: 'Data with many correlated features wastes numbers, and dropping whole features throws away real information along with the redundancy.',
+  what: 'A change of axes to the directions along which the centred data spreads most, ranked by that spread: the eigenvectors of the covariance matrix.',
+  how: 'Centre the data, build the covariance matrix Σ, find the directions Σ only stretches (Σv = λv), sort them by λ, and keep the top few as the new coordinates.',
+  stages: ['hook', 'problem', ['intuition', 'build', 'example'], ['build', 'formal'], ['formal', 'example'], 'mechanism', 'limits', ['apply', 'consolidate']],
+  skip: {},
+  examples: {
+    worked: 'six students with Maths, Physics and Art marks: their cloud, its covariance table and its three principal components',
+    contrast: 'dropping Physics keeps 72.3 % of the spread; a tilted plane with the same two numbers keeps 97.5 %',
+    edge: 'Art marked out of 10 instead of 100 falls to the last component; unrelated, equally spread subjects give no preferred direction at all',
+    transfer: 'a new student, Gil, projected onto PC1 and PC2 and rebuilt from two numbers',
+  },
+  misconceptions: [
+    { belief: 'to compress, drop the feature that varies least', fix: 'the red lines of the naive drop and its 72.3 %, against 97.5 % for the tilted plane' },
+    { belief: 'PC1 is the single feature with the biggest variance', fix: 'the first checkpoint and the brightest spot on the sphere, tilted between Maths and Physics' },
+    { belief: 'any direction gives λ if you divide one entry of Σu by u', fix: 'the find-the-mistake line in the formula lab: for Maths the other entries disagree' },
+    { belief: 'PCA is unaffected by the units of the features', fix: 'the units checkpoint: Art out of 10 falls to PC3, and the tweak that swings PC1' },
+    { belief: 'the principal components always mean something', fix: 'the mastery check: with equal, unrelated spreads every direction ties and the components are arbitrary' },
+  ],
+  analogy: null,
+  simplified: ['six points in three dimensions; real data has hundreds of features and thousands of rows', 'the eigenvectors are found by search on the sphere and by Jacobi rotations; libraries use the SVD of the centred data', 'variance uses 1/n, not the sample 1/(n − 1) that libraries default to'],
+  connects: {
+    needs: [{ name: 'Variance and covariance', why: 'what Σ is made of' }, { name: 'Dot product', why: 'a shadow on a direction' }, { name: 'Matrix × vector', why: 'Σ as a machine' }],
+    next: [{ name: 'SVD', why: 'the same directions straight from the data' }, { name: 'Autoencoders', why: 'let the flat plane bend' }, { name: 'Embeddings', why: 'compressed coordinates a model learns' }],
+  },
+};
 
 const DEFAULTS = {
   cam: V.start, titleOp: 0, tableOp: 0, tableHero: 0, ptsOp: 0, nameOp: 0, axOp: 0, cent: 0, flatP: 0, dropOp: 0, keepOp: 0,
   rodOp: 0, shadOp: 0, uLon: 0, uLat: 0, meterOp: 0, sphOp: 0, ell: 0, covOp: 0, sigOp: 0, arithOp: 0, sigUOp: 0, sigUv: 0,
   eqOp: 0, morph: 0, ringOp: 0, pc1Op: 0, pc2Op: 0, pc3Op: 0, planeOp: 0, projP: 0, projDropOp: 0, keep2Op: 0, scoreOp: 0,
   artS: 1, iso: 0, wallOp: 0, gilOp: 0, gilStep: 0, recapOp: 0,
-  fl: 0, flFocus: '', flStep: 0, flPad: 0,
+  fl: 0, flFocus: '', flStep: 0, flPad: 0, flSet: '', flMistake: 0,
+  mapOp: 0,                                                           // the concept map (TEACH.connects)
 };
 const LINEAR = new Set(['gilStep']);
 
@@ -1298,17 +1359,18 @@ function applyChrome(S) {
    ===================================================================== */
 const f4 = v => fmt(v, 4), f2 = v => fmt(v, 2);
 const par = (v, d) => v < 0 ? `(${fmt(v, d)})` : fmt(v, d);
-const rowTex = i => {   // one row of Σv: Σ's row i against v, with each product shown
-  const pr = [0, 1, 2].map(j => SIG[i][j] * PC[0][j]);
-  return `(\\Sigma v)_{\\text{${SUBJ[i]}}} = \\ev{${[0, 1, 2].map(j => `\\term{S}{${par(SIG[i][j], 1)}}\\,\\term{v}{${par(PC[0][j], 3)}}`).join(' + ')}} = \\res{${fmt(SV1[i], 1)}}`;
+const rowTex = (i, k = 0) => {   // one row of Σv: Σ's row i against v = PC(k+1), with each product shown
+  const v = PC[k], sv = matVec(SIG, v);
+  return `(\\Sigma v)_{\\text{${SUBJ[i]}}} = \\ev{${[0, 1, 2].map(j => `\\term{S}{${par(SIG[i][j], 1)}}\\,\\term{v}{${par(v[j], 3)}}`).join(' + ')}} = \\res{${fmt(sv[i], 1)}}`;
 };
+const SV2 = matVec(SIG, PC[1]);                                                      // Σv for v = PC2: = λ₂v (the variation)
 const FORMULA = {
   sub: 'the eigen-equation PCA solves',
   tex: '\\term{S}{\\Sigma}\\,\\term{v}{v} \\;=\\; \\term{l}{\\lambda}\\,\\term{v}{v}',
   terms: {
-    S: { color: '#c792ea', name: '\\Sigma', what: 'the covariance matrix: variances on the diagonal, covariances off it', why: 'it holds everything about the spread: uᵀΣu is the shadows\u2019 spread along any u' },
+    S: { color: '#c792ea', name: '\\Sigma', what: 'the covariance matrix: variances on the diagonal, covariances off it', why: 'it holds everything about the spread: uᵀΣu is the shadows\u2019 spread along any u', unit: 'marks², 3 × 3', effect: 'a bigger off-diagonal entry pulls PC1 further between those two subjects' },
     v: { color: '#F4D345', name: 'v', what: 'a unit direction, one weight per subject', why: 'the thing we are searching for: a direction Σ does not turn' },
-    l: { color: '#FF9F43', name: '\\lambda', what: 'one number: how much Σ stretches v', why: 'for |v| = 1, vᵀΣv = λ: the eigenvalue is the spread along v' },
+    l: { color: '#FF9F43', name: '\\lambda', what: 'one number: how much Σ stretches v', why: 'for |v| = 1, vᵀΣv = λ: the eigenvalue is the spread along v', unit: 'marks²', effect: 'a bigger λ means more of the cloud\u2019s spread lies along v, so v is kept first' },
   },
   steps: [
     { op: 'Maths row', tex: rowTex(0), why: 'matrix × vector: each row of Σ dotted with v (multiply matching entries, add)' },
@@ -1316,23 +1378,36 @@ const FORMULA = {
     { op: 'Art row', tex: rowTex(2), why: 'the same rule with Art\u2019s row: the products nearly cancel' },
     { op: 'Compare with v', tex: `\\Sigma v = (${SV1.map(v => fmt(v, 1)).join(',\\ ')}) = \\res{${fmt(LAM[0], 1)}}\\,(${PC[0].map(v => fmt(v, 3)).join(',\\ ')})`  , why: 'each entry divided by the matching entry of v gives the same ratio, so Σv is a multiple of v' },
   ],
+  sets: {   // the variation: the same test on PC2 (phase F: change the input, solve again)
+    pc2: [
+      { op: 'Maths row', tex: rowTex(0, 1), why: 'the same rule, now with PC2\u2019s weights' },
+      { op: 'Physics row', tex: rowTex(1, 1), why: 'Maths and Physics weights have opposite signs here, so these products nearly cancel' },
+      { op: 'Art row', tex: rowTex(2, 1), why: 'Art carries almost all of PC2\u2019s weight, so its own variance dominates' },
+      { op: 'Compare with v', tex: `\\Sigma v = (${SV2.map(v => fmt(v, 1)).join(',\\ ')}) = \\res{${fmt(LAM[1], 1)}}\\,(${PC[1].map(v => fmt(v, 3)).join(',\\ ')})`, why: 'again one ratio in every entry: a second eigenvector, with a smaller stretch' },
+    ],
+  },
+  mistakes: [   // reading λ off one entry for a direction that is not an eigenvector
+    { tex: `u = (1, 0, 0):\\quad \\lambda = \\frac{(\\Sigma u)_1}{u_1} = ${fmt(SE1[0], 1)}`,
+      why: `One entry always gives a ratio. Σu = (${SE1.map(v => fmt(v, 1)).join(', ')}) has non-zero Physics and Art entries where u has zeros, so it is not a multiple of u: Maths is not an eigenvector, and ${fmt(SE1[0], 1)} is only Maths\u2019 own spread.`,
+      fix: `\\Sigma u = (${SE1.map(v => fmt(v, 1)).join(',\\ ')}) \\neq \\lambda\\,(1,\\ 0,\\ 0)` },
+  ],
   pad(S, svg) {
     svg.textContent = '';
-    const st = Math.ceil(S.flStep - 0.001), foc = S.flFocus, C = { S: '#c792ea', v: '#F4D345', l: '#FF9F43', m: '#58C4DD', p: '#83C167', a: '#E07A5F' }, subjC = [C.m, C.p, C.a];
+    const st = Math.ceil(S.flStep - 0.001), foc = S.flFocus, k = S.flSet === 'pc2' ? 1 : 0, PV = PC[k], SVk = k ? SV2 : SV1, C = { S: '#c792ea', v: '#F4D345', l: '#FF9F43', m: '#58C4DD', p: '#83C167', a: '#E07A5F' }, subjC = [C.m, C.p, C.a];
     const T = (x, y, t, a = {}) => { const e = svgEl('text', { x, y, 'text-anchor': 'middle', ...a }, svg); e.textContent = t; return e; };
     if (st >= 1 && st <= 3) {   // one row: three products as bars, adding into one number
-      const i = st - 1, pr = [0, 1, 2].map(j => SIG[i][j] * PC[0][j]);
+      const i = st - 1, pr = [0, 1, 2].map(j => SIG[i][j] * PV[j]);
       T(320, 30, `${SUBJ[i]}'s row of Σ, times v, entry by entry`, { fill: '#a7adbd', 'font-size': 14 });
       pr.forEach((p, j) => { const y = 80 + j * 62;
-        T(70, y + 5, SUBJ[j], { fill: subjC[j] }); T(170, y + 5, fmt(SIG[i][j], 2), { class: 'mono', fill: C.S }); T(232, y + 5, '×'); T(292, y + 5, fmt(PC[0][j], 4), { class: 'mono', fill: C.v });
+        T(70, y + 5, SUBJ[j], { fill: subjC[j] }); T(170, y + 5, fmt(SIG[i][j], 2), { class: 'mono', fill: C.S }); T(232, y + 5, '×'); T(292, y + 5, fmt(PV[j], 4), { class: 'mono', fill: C.v });
         const w = Math.abs(p) * 0.6; svgEl('rect', { x: p >= 0 ? 360 : 360 - w, y: y - 12, width: Math.max(2, w), height: 22, rx: 4, fill: p >= 0 ? C.l : '#FC6255', opacity: 0.9 }, svg);
         T(360 + Math.max(w, 2) + 40, y + 5, fmt(p, 2), { class: 'mono' }); });
       svgEl('line', { x1: 340, y1: 268, x2: 620, y2: 268, stroke: 'rgba(241,237,228,.4)' }, svg);
-      T(480, 308, `sum = ${fmt(SV1[i], 1)}`, { class: 'mono', 'font-size': 22, fill: C.l });
+      T(480, 308, `sum = ${fmt(SVk[i], 1)}`, { class: 'mono', 'font-size': 22, fill: C.l });
     } else if (st >= 4 || (!st && foc === 'l')) {   // v and Σv on one line: same direction, Σv is λ times longer
       T(320, 30, st >= 4 ? 'each entry of Σv ÷ the entry of v: one ratio' : 'Σv lies along v, λ times as long', { fill: '#a7adbd', 'font-size': 14 });
-      if (st >= 4) [0, 1, 2].forEach(j => { const x = 140 + j * 180, r = SV1[j] / PC[0][j];
-        T(x, 90, `${fmt(SV1[j], 1)} ÷ ${fmt(PC[0][j], 4)}`, { class: 'mono', fill: subjC[j], 'font-size': 14 });
+      if (st >= 4) [0, 1, 2].forEach(j => { const x = 140 + j * 180, r = SVk[j] / PV[j];
+        T(x, 90, `${fmt(SVk[j], 1)} ÷ ${fmt(PV[j], 4)}`, { class: 'mono', fill: subjC[j], 'font-size': 14 });
         svgEl('rect', { x: x - 40, y: 300 - r * 0.38, width: 80, height: r * 0.38, rx: 6, fill: C.l, opacity: 0.85 }, svg);
         T(x, 290 - r * 0.38, fmt(r, 1), { class: 'mono', 'font-size': 18 }); });
       else { const o = [80, 300], d = [PC[0][0], -PC[0][1]], L1 = 120, L2 = 120 * 3.5;
