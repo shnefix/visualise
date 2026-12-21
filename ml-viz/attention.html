@@ -393,9 +393,12 @@ const BEATS = [
   { ch: 1, T: 2, set: { meanOp: 0, collapseOp: 0, focusHi: 1, cam: V3C.bankQ }, code: 'raw',
     cap: `Better: let the weights depend on the pair. Score each word by how well it lines up with bank: the dot product bank · x.`,
     predict: { q: 'Using bank · x as the score, which word does bank score highest?',
-      options: ['river, the word that settles the meaning', 'bank itself', 'muddy, its nearest neighbour on the floor'], correct: 1,
+      options: ['river, the word that settles the meaning', 'bank itself', 'muddy, its nearest neighbour on the floor'], correct: 1, retry: true,
+      whys: ['The dot product only measures how well two arrows line up. It knows nothing about which word settles the meaning.',
+        'Yes: bank · bank is bank\u2019s length squared, and a long arrow lines up best with itself.',
+        'Being close on the floor is not lining up. muddy points down and to the right, away from bank, so its score is small.'],
       explain: `bank · bank = |bank|² = ${fmt(RAWS[3])} beats bank · river = ${fmt(RAWS[2])}. A vector always lines up well with itself.` } },
-  { ch: 1, T: 3, set: { cS: SCALE0, rawBad: 1, cam: V3C.rot },
+  { ch: 1, T: 3, set: { cS: SCALE0, rawBad: 1, cam: V3C.rot }, role: 'misconception',
     cap: () => `The sheet tilts toward bank's own direction, and bank's pillar wins: bank · bank = ${fmt(RAWS[3])}, so it keeps ${pct(RAWW[3])} of itself. And the score is symmetric: river would have to care about bank exactly as much.` },
 
   { ch: 2, T: 3, set: { rawBad: 0, fExp: 0, fNorm: 0, cS: 1, qOp: 1, focusHi: 1, cam: V3C.field }, code: 'qk',
@@ -416,7 +419,10 @@ const BEATS = [
     cap: () => `The field lies down flat: a map of bank's weights. What does each token actually send? A third vector, its <b class="cv">value</b> v = W<sub>V</sub>·x. W<sub>V</sub> keeps water and shrinks money to ${WV[1][1]}×.` },
   { ch: 2, dur: 6, set: {}, cap: `bank's output will be these values, each multiplied by its weight, added up.`,
     predict: { q: "Where does bank's output, the weighted sum of the values, land?",
-      options: ["Exactly on river's value", "Between muddy's and river's values, nearer river", 'On the plain average, like before'], correct: 1,
+      options: ["Exactly on river's value", "Between muddy's and river's values, nearer river", 'On the plain average, like before'], correct: 1, retry: true,
+      whys: [() => `river gets the most weight (${pct(w[2])}), not all of it, so the other values still pull the output away from it.`,
+        'Yes: the weights add up to 1, so the output is a weighted average of the values, pulled hardest toward the heaviest one.',
+        'The plain average gives every value ¼. These weights are uneven, so the output moves toward the heavy ones.'],
       explain: `The weights add up to 1, so it's a weighted average of the values. It lands inside their spread, pulled hardest toward river (${pct(w[2])}).` } },
   { ch: 2, T: 7, set: { chainOp: 1, chainN: 4, valOp: 0.25, arithOp: 1, arithKey: 'values' },
     say: () => `Scale each value by its weight, and lay them head to tail: ${a2(w[0])} times the value of "the", ${a2(w[1])} times muddy's, ${a2(w[2])} times river's, and ${a2(w[3])} times bank's. The chain ends at bank's output, o, at ${fmt(B.o[0])}, ${fmt(B.o[1])}.`,
@@ -438,25 +444,46 @@ const BEATS = [
   { ch: 4, T: 2.5, set: { eqOp: 0, symOp: 0, allT: 0, matOp: 0, valOp: 0, qOp: 0, keyDim: 0, resT: 1, gaugeOp: 1, fieldOp: 1, cam: V3C.cliff }, code: 'scale',
     cap: `Back to bank's field and its move. The scores were divided by √2. Suppose instead they were 10 times bigger.`,
     predict: { q: "Multiply bank's scores by 10. What happens to its weights?",
-      options: ['Nothing: the scores keep the same order', 'Almost all the weight goes to river', 'They spread out evenly'], correct: 1,
+      options: ['Nothing: the scores keep the same order', 'Almost all the weight goes to river', 'They spread out evenly'], correct: 1, retry: true,
+      whys: ['The order stays the same, but softmax works on the gaps between scores: e to the gap becomes a ratio of weights, so bigger gaps mean a more lopsided split.',
+        'Yes: the gaps grow 10×, and exponentiating a big gap makes the top score swallow almost everything.',
+        'That is what a smaller scale does: shrinking every score towards 0 flattens the weights.'],
       explain: 'Softmax exponentiates, so a gap between two scores becomes a ratio of e^(gap). Make the gaps 10× bigger and the top score swallows everything.' } },
-  { ch: 4, T: 3, set: { cS: SCALE0 * 10 },
+  { ch: 4, T: 3, set: { cS: SCALE0 * 10 }, role: 'limit',
     cap: () => `The field becomes a cliff: river takes ${pct(HOT[2], 2)} and every other pillar sinks to the floor. Softmax turns score gaps into ratios. bank stops mixing and simply copies river's value.` },
   { ch: 4, T: 3, set: { cS: 0, cam: V3C.field },
     cap: () => `Now shrink the scale to 0. The field falls flat at ${fmt(1 / TOK.length)}: the plain average from chapter 2, back again. The scale slides attention between averaging everything and copying one token.` },
-  { ch: 4, T: 2, set: { cS: SCALE0, sqrtOp: 1 },
+  { ch: 4, T: 2, set: { cS: SCALE0, sqrtOp: 1 }, role: 'derive',
     cap: () => { const s = SQRT[2]; return `Why √d? Real models use d = 512 or more. Dot products of random 512-number vectors spread out by about ${s.sd.toFixed(0)}, so softmax saturates: the top weight averages ${a2(s.maxRaw)}. Dividing by √512 brings it back to ${a2(s.maxScaled)}.`; } },
   { ch: 4, T: 2, set: { sqrtOp: 0, qOp: 1, gaugeOp: 0, cam: V3C.wide }, tweak: true,
     say: () => `Your turn. Drag the scale, or click a word to make it the one asking. bank's field goes nearly flat when c is below about ${a2(C_FLAT)}, and snaps onto one word above about ${a2(C_HARD)}.`,
     cap: () => `Your turn. Drag the scale, or click a word to make it the one asking. bank's field goes nearly flat below c ≈ ${a2(C_FLAT)} and snaps onto one word above c ≈ ${a2(C_HARD)}.` },
 
-  { ch: 5, T: 3, set: { qOp: 0, resT: 0, allT: 1, matOp: 1, maskT: 1, fieldOp: 0.12, cam: V3C.matrix }, code: 'mask',
+  { ch: 5, T: 3, set: { qOp: 0, resT: 0, allT: 1, matOp: 1, fieldOp: 0.12, cam: V3C.matrix }, code: 'mask',
+    cap: `So far every word could look at every other word, even the ones after it. A model that writes text one word at a time can't: when it writes muddy, river doesn't exist yet.`,
+    predict: { kind: 'numeric', q: () => `Allow muddy to look only at itself and the word before it. Its two scaled scores are ${fmt(ATTM[1].scaled[0])} (the) and ${fmt(ATTM[1].scaled[1])} (itself). What weight does muddy give itself?`,
+      answer: () => +ATTM[1].w[1].toFixed(2), tol: 0.011, show: () => fmt(ATTM[1].w[1]),
+      hint: 'Softmax over just these two: e to each score, then divide by their sum.',
+      explain: () => `e^${fmt(ATTM[1].scaled[1])} ÷ (e^${fmt(ATTM[1].scaled[0])} + e^${fmt(ATTM[1].scaled[1])}) = ${fmt(ATTM[1].w[1])}. The weights it can no longer give away are shared out over what it can still see.` } },
+  { ch: 5, T: 3, set: { maskT: 1 },
     say: () => `GPT-style models add one rule: no peeking ahead. Scores for later words become minus infinity, so the back triangle sinks to zero. bank is last, so its row is unchanged. muddy now splits ${a2(ATTM[1].w[0])} and ${a2(ATTM[1].w[1])}.`,
     cap: () => `GPT-style models add one rule: no peeking ahead. Scores for later words become −∞, so the back triangle sinks to 0. bank is last, so its row is unchanged; muddy now splits ${a2(ATTM[1].w[0])} / ${a2(ATTM[1].w[1])}.` },
-  { ch: 5, T: 3, set: { bigOp: 1, cam: V3C.big },
+  { ch: 5, T: 3, set: { bigOp: 1, cam: V3C.big }, role: 'apply',
     cap: `Real models run this with vectors of 768 numbers or more, over thousands of tokens, in a dozen heads per layer. Here are 16 tokens with random 64-number queries and keys: same recipe, same triangle.` },
-  { ch: 5, dur: 15, T: 1.5, set: { bigOp: 0, matOp: 0, allT: 0, pilOp: 0, fieldOp: 0, floorOp: 0, arrOp: 0, tokOp: 0, refOp: 0, focusHi: 0, maskT: 0, recapOp: 1 },
-    cap: `That's attention.` },
+  { ch: 5, T: 2.5, set: { bigOp: 0, matOp: 0, allT: 0, maskT: 0, pilOp: 0, fieldOp: 0.4, ask: 0, qOp: 1, focusHi: 1, cS: SCALE0, cam: V3C.field }, role: 'check',
+    cap: () => `Last question, on a new asker. Now "the" asks, with the same weights. Its query, ${vec(Q[0])}, is short.`,
+    predict: { kind: 'concept', q: 'The query of "the" is short, so all four of its scores are small. What will its attention weights look like, and why?',
+      options: ['Nearly even: small scores mean small gaps, like turning the scale down', 'Almost all on river: river is still the most water-like key', 'Almost all on itself: a word always matches itself best'], correct: 0, retry: true,
+      whys: ['Yes: softmax only cares about the gaps between scores. A short query shrinks every gap, exactly as a smaller scale did in chapter 5.',
+        'river does get the top score, but the gaps are tiny, so softmax only tilts toward it.',
+        'That was the raw dot product\u2019s flaw. With separate queries and keys, a word matches itself only if its query points along its own key.'],
+      explain: 'Nearly even. The length of the query works like the scale: short query, small gaps, a soft mix.' } },
+  { ch: 5, T: 3, set: { fieldOp: 1, pilOp: 1, resT: 1, gaugeOp: 1, cam: V3C.rot }, role: 'transfer',
+    cap: () => `The whole recipe on "the": scores, √2, softmax. The field is almost flat: ${ATT[0].w.map(v => pct(v)).join(', ')}. It takes a little of everyone and moves toward water, the way bank did, but without favouring anyone.` },
+  { ch: 5, T: 1.5, set: { mapOp: 1, fieldOp: 0.15, pilOp: 0, resT: 0, gaugeOp: 0, qOp: 0, focusHi: 0, ask: 3, tokOp: 0.3, arrOp: 0.3, refOp: 0, floorOp: 0.2 }, role: 'connect',
+    cap: `Where this fits. Attention is built from the dot product, softmax and a weighted average. Next it splits into several heads, and it becomes the heart of the transformer block.` },
+  { ch: 5, dur: 15, T: 1.5, set: { mapOp: 0, bigOp: 0, matOp: 0, allT: 0, pilOp: 0, fieldOp: 0, floorOp: 0, arrOp: 0, tokOp: 0, refOp: 0, focusHi: 0, maskT: 0, recapOp: 1 },
+    cap: `That's attention: every word asks, every word answers, and each one leaves with a mix of the others.` },
 ];
 
 const DEFAULTS = {
@@ -464,6 +491,45 @@ const DEFAULTS = {
   fieldOp: 0, tintOp: 0, fFlat: 0, cS: SCALE0, fExp: 1, fNorm: 1, qMix: 0, pilOp: 0, rawBad: 0, qOp: 0, keyT: 0, keyDim: 0,
   valOp: 0, chainOp: 0, chainN: 0, resT: 0, allT: 0, matOp: 0, maskT: 0, bigOp: 0, arithOp: 0, arithKey: 'scores',
   eqOp: 0, morph: 0, symOp: 0, sqrtOp: 0, recapOp: 0,
+  ask: 3,                                                             // the token that asks (bank, except in the transfer)
+  mapOp: 0,                                                           // the concept map (TEACH.connects)
+};
+
+/* The teaching map (references/instructional-design.md § 1): audited by scripts/teach.mjs; the engine draws the
+   concept map (state mapOp) from TEACH.connects. */
+const TEACH = {
+  name: 'Attention',
+  subject: 'llm',
+  objectives: [
+    'compute one row of attention weights by hand: query · each key, divide by √d, softmax',
+    'compute a token\u2019s output as the weights times the values, and say where it lands',
+    'explain why queries and keys come from separate matrices instead of comparing the raw vectors',
+    'predict what a bigger or smaller scale does to the weights, and why the scores are divided by √d',
+    'apply the causal mask to a row and renormalise what is left',
+  ],
+  why: 'A word\u2019s vector alone cannot say what the word means here: "bank" sits halfway between river and money until the sentence decides.',
+  what: 'A layer that rebuilds each token\u2019s vector as a weighted mix of every token\u2019s value, with weights set by how well its query matches their keys.',
+  how: 'Each token makes a query, a key and a value; score its query against every key, divide by √d, softmax the scores into weights that sum to 1, add up the values with those weights, and add the result to the token.',
+  stages: ['hook', 'problem', ['intuition', 'build', 'example'], 'formal', ['mechanism', 'limits'], ['apply', 'consolidate']],
+  skip: {},
+  examples: {
+    worked: 'the muddy river bank, with 2-number vectors: bank asks, every score, exponent, weight and value on the stage',
+    contrast: 'the raw dot product bank · x, where bank attends mostly to itself and every pair is symmetric',
+    edge: 'the scale at 0 (a plain average) and at 10× (a hard copy of river); the causal mask on muddy',
+    transfer: '"the" asks: a short query gives nearly even weights, the same effect as a small scale',
+  },
+  misconceptions: [
+    { belief: 'attention scores are just the similarity of the two word vectors', fix: 'the raw dot product: bank attends mostly to itself, and river would have to care about bank exactly as much' },
+    { belief: 'attention picks one word', fix: 'the chain of weighted values ending between muddy and river; one word wins only when the scale is cranked up' },
+    { belief: 'the √d is an arbitrary constant', fix: 'the 512-number vectors whose unscaled softmax averages a top weight of 0.97' },
+    { belief: 'the output replaces the token\u2019s vector', fix: 'the residual: bank\u2019s output is added to bank, which turns toward water' },
+  ],
+  analogy: null,
+  simplified: ['2-number vectors with hand-picked W_Q, W_K, W_V; real ones are learned, with 64–128 numbers per head', 'one head in one layer; real models run a dozen heads in each of dozens of layers', 'four tokens; real contexts hold thousands'],
+  connects: {
+    needs: [{ name: 'Dot product', why: 'the score' }, { name: 'Softmax', why: 'scores into weights' }, { name: 'Embeddings', why: 'the vectors that ask and answer' }],
+    next: [{ name: 'Multi-head attention', why: 'several queries at once' }, { name: 'Transformer block', why: 'attention + MLP + residuals' }, { name: 'KV cache', why: 'reuse keys and values while generating' }],
+  },
 };
 const LINEAR = new Set(['chainN']);      // advance at a steady rate, like steps
 
@@ -1249,7 +1315,7 @@ function apply(S) {
   if (S.arithOp > 0.01) renderArith(S.arithKey);
 
   // the token being followed: bank in the script, the viewer's choice in the tweak beat
-  const fi = tw ? user.qi : 3, c = tw ? user.c : S.cS;
+  const fi = tw ? user.qi : Math.round(S.ask ?? 3), c = tw ? user.c : S.cS;
   const q = tw || fi !== 3 ? Q[fi] : [lerp(X[3][0], Q[3][0], S.qMix), lerp(X[3][1], Q[3][1], S.qMix)];
   const Z = zOf(q, c), wts = K.map(k => Math.exp(c * dot(q, k)) / Z);
   const o = [0, 1].map(d => wts.reduce((a, wj, j) => a + wj * V[j][d], 0));
