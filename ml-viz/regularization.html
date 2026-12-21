@@ -268,6 +268,7 @@ body.nomath .math{display:none !important}
 #tweak{left:auto;right:16px;top:auto;bottom:80px;width:384px;max-width:384px;z-index:3}
 #mathbtn{font:600 13px/1 Inter;font-style:italic}
 #hint{bottom:auto;top:16px}
+@media (min-width:900px){ body.codeopen #side,body.codeopen #predict,body.codeopen #tweak{right:calc(min(492px,40vw) + 4px);width:300px} }
 @media (min-width:761px) and (max-height:790px){ #tweak{right:auto;left:16px;bottom:auto;top:16px;width:320px} }
 @media (max-width:760px){
   #side{width:auto;left:10px;right:10px;top:10px;gap:6px}
@@ -473,7 +474,7 @@ function bestInside(pl, r, p, en = 0) {
 const jMin = (key, l, kind) => kind ? (key === 'twin' ? MT : M2).lasso(l) : (key === 'twin' ? MT : M2).ridge(l);
 
 /* the training runs of scene 6 (and 4): same houses, same start, same step size */
-const STEPS = 60, LR = 0.05, RUN = { none: M4.train('none', 0, W4, LR, STEPS), l2: M4.train('l2', LAM2, W4, LR, STEPS), l1: M4.train('l1', LAM1, W4, LR, STEPS) };
+const STEPS = 100, LR = 0.05, RUN = { none: M4.train('none', 0, W4, LR, STEPS), l2: M4.train('l2', LAM2, W4, LR, STEPS), l1: M4.train('l1', LAM1, W4, LR, STEPS) };
 const LAMW = 0.5, RUNW = M4.train('l2', LAMW, W4, LR, STEPS), wWk = RUNW[STEPS];            // a gentler L2 run for scene 4
 const WHUGE = M4.ridge(30), QUIZ5 = [2.4, 0, -1.3, 0, 0.7];
 const HOUSE = { x1: 1.5, x2: 1, b: 20 }, priceOf = (w1, w2) => HOUSE.b + w1 * HOUSE.x1 + w2 * HOUSE.x2;
@@ -526,7 +527,7 @@ const BEATS = [
   { ch: 1, T: 2, set: { cam: V.net, flow: 6 }, exp: 'weights',
     cap: `Try it: move the two weights and watch the pipes and the price. A thicker pipe means more influence, a fair comparison only because both features are on the same scale.` },
   { ch: 1, T: 3, set: { ...on('fitOp'), labOp: 1, cardOp: 0, cam: V.front },
-    cap: `The wiggly curve is the same kind of model: a weighted sum, with 11 waves as its features. Its wild swings come from <b class="cw">big weights</b> on the fast waves. So that's what we should push on.` },
+    cap: `The wiggly curve is the same kind of model: a weighted sum, with 11 waves as its features. The slow waves carry the rise. The fast ones, further right, make the wiggles, and nothing stops their <b class="cw">weights</b> from growing.` },
 
   { ch: 2, T: 3, set: { ...on('bowlOp'), lossA: 1, mode: 'w', bw1: 3, bw2: -2, cam: V.bowl }, code: 'loss', role: 'bridge',
     cap: () => `What did training ask for? Only a small error. Here is every pair (${W1}, ${W2}): the height is the <b class="cl">data loss</b>, and the best pair, (3, −2), sits at the bottom. Nothing here cares how big the weights are.` },
@@ -535,9 +536,13 @@ const BEATS = [
   { ch: 2, T: 5, set: { bw1: 4.4, cam: V.bowlB },
     cap: `Push one weight up: 1, then 3, then beyond 4. The penalty climbs, and it climbs faster and faster.` },
   { ch: 2, T: 5, set: { bw1: -2.4, cam: V.bowlLow },
-    cap: () => `Go to the negative side and it climbs just the same. The penalty ignores the sign: only the distance from zero counts. It also knows nothing about houses, so a high penalty doesn't mean bad predictions.` },
+    cap: () => `Go to the negative side and it climbs just the same. The penalty ignores the sign: only the distance from zero counts.` },
+  { ch: 2, T: 2, set: { bw1: 3, bw2: -2, cam: V.bowlB }, cap: `So here's a model with a high penalty.`, tests: [3],
+    predict: { kind: 'concept', q: 'A model has a high penalty. What do you know about it for sure?', options: ['Its predictions are bad', 'Its weights are large', 'It is overfitting'], correct: 1, retry: true,
+      whys: ['The penalty never looks at a prediction. This very pair, (3, −2), is the one with the lowest training error.', 'Right: that is all it measures.', 'Large weights make overfitting easier, but the penalty can’t tell whether it happened.'],
+      explain: 'The penalty only measures the size of the weights. How good the predictions are is the data loss’s job.' } },
   { ch: 2, T: 2.5, set: { lossA: 1, lam: 0, bw1: 3, bw2: -2, cam: V.bowl, eqOp: 1, jstep: 1 }, code: 'objective',
-    cap: `Now put the two together. This was the original goal: J, the thing training minimises, is just the <b class="cl">data loss</b>, how badly we predict the training houses.` },
+    cap: `That pair was the best one for the data. So we need both views at once. This was the original goal: J, the thing training minimises, is just the <b class="cl">data loss</b>, how badly we predict the training houses.` },
   { ch: 2, T: 3, set: { morph: 1, cam: V.bowlB }, role: 'derive', say: 'Then we add the penalty, P of w, multiplied by a number called lambda. Lambda is the exchange rate between the two: how much prediction accuracy one unit of penalty is worth.',
     cap: `Then we add the <b class="cp">penalty P(w)</b>, times a number ${LA} (lambda). ${LA} is the exchange rate between the two: how much prediction accuracy one unit of penalty is worth.` },
   { ch: 2, T: 6, set: { mode: 'lam', lam: 2, cam: V.bowl },
@@ -618,7 +623,7 @@ const BEATS = [
   { ch: 6, T: 3, set: { ...on('fitOp'), labOp: 1, cardOp: 0, fk: 'none', lu: -3, valN: 1, cam: V.front }, code: 'sweep',
     cap: `But does any of this fix the wiggly curve? Back to our houses, with its 11 weights on the right. ${LA} is zero, so the model only minimises its training error.` },
   { ch: 6, T: 4, set: { fk: 'l2', lu: Math.log10(LWEAK), cam: V.left },
-    cap: `Add a small L2 penalty. The model begins to trade a bit of training accuracy for smaller weights, and the wildest swings calm down first. They were the most expensive ones.` },
+    cap: `Add a small L2 penalty. The model begins to trade a bit of training accuracy for smaller weights, and the wildest swings calm down first. They cost a lot of weight and bought very little accuracy.` },
   { ch: 6, T: 4, set: { lu: Math.log10(BEST.l2.l), cam: V.front },
     cap: () => `A little more. The training error is higher than before, yet the error on unseen houses has dropped from ${fmt(FIT0.va, 1)} to ${fmt(BEST.l2.va, 1)}. Worse on paper, better in the real world.` },
   { ch: 6, T: 2, set: { cam: V.near }, cap: `If some penalty helps, would a lot more help a lot more?`, tests: [3],
@@ -670,52 +675,52 @@ const BEATS = [
 
   { ch: 9, T: 4, set: { ...on('fitOp'), en: 0, fk: 'none', lu: -3, valN: 1, fin: 1, card: 'final', cam: V.front }, code: 'sklearn',
     cap: `Back to where we began. The <b class="cl">red</b> curve has no penalty: it chases every blue dot. The two <b class="cp">purple</b> ones, L2 and L1, miss a few of those dots and follow the real rise instead.` },
-  { ch: 9, T: 2, set: { cam: V.left }, code: 'sklearn', codeOpen: true, lines: [5, 7], role: 'apply',
+  { ch: 9, T: 2, set: { cam: V.left }, code: 'sklearn', codeOpen: true, lines: [6, 8], role: 'apply',
     cap: `In practice it's two lines of scikit-learn. Watch the name: the library calls the strength alpha, and Ridge and Lasso each scale it differently, so the same number doesn't mean the same strength.` },
   { ch: 9, T: 4, set: { ...on('bowlOp'), fin: 0, valN: 0, pp: 2, rr: 1.5, card: 'eqs', cardOp: 1, cam: V.wall }, codeOpen: false,
     cap: `One idea, two shapes. A circle: the pull fades near zero, so weights shrink smoothly and stay. A diamond: the pull never fades and the corners sit on the axes, so weights can vanish.` },
   { ch: 9, T: 2, set: { bowlOp: 0.15, wallOp: 0, ringOp: 0, cardOp: 0, mapOp: 1, cam: V.bowl }, role: 'connect',
     cap: `Where it sits: it needs a loss and a way to minimise it. From here it leads to elastic net, to weight decay in neural networks, and to choosing ${LA} by cross-validation.` },
 
-  { ch: 10, T: 2.5, set: { ...on('fitOp'), mapOp: 0, valN: 1, cam: V.front }, cap: `Your turn to explain. Six questions, and the stage shows you each answer. Here's the first.`, tests: [3],
+  { ch: 10, codeOpen: false, T: 2.5, set: { ...on('fitOp'), mapOp: 0, valN: 1, cam: V.front }, cap: `Your turn to explain. Six questions, and the stage shows you each answer. Here's the first.`, tests: [3],
     predict: { kind: 'concept', q: 'A model does extremely well on its training data but poorly on unseen data. What can help discourage the excess complexity?',
       options: ['Increasing the number of weights', 'Regularization', 'Removing the validation dataset', 'Increasing the training error deliberately'], correct: 1,
       whys: ['More weights give it more freedom to memorise.', 'Right: it charges for large weights, so memorising noise has to be worth the price.', 'Then you’d no longer see the problem. It would still be there.', 'Training error usually does rise a bit, but as a side effect. Raising it for its own sake teaches nothing.'],
       explain: 'That gap is overfitting, and a penalty on the weights makes needless complexity expensive.' } },
-  { ch: 10, T: 5, set: { fk: 'l2', lu: Math.log10(BEST.l2.l), labOp: 1, cam: V.left },
+  { ch: 10, codeOpen: false, T: 5, set: { fk: 'l2', lu: Math.log10(BEST.l2.l), labOp: 1, cam: V.left },
     cap: `The penalty makes each needless bend cost something. The bends that only served the noise weren't worth it, so they go.` },
-  { ch: 10, T: 2.5, set: { ...on('barOp'), barSet: 'quiz', barN: 0, cam: V.bars1 }, cap: `Second: L1 produced these five weights.`, tests: [2],
+  { ch: 10, codeOpen: false, T: 2.5, set: { ...on('barOp'), barSet: 'quiz', barN: 0, cam: V.bars1 }, cap: `Second: L1 produced these five weights.`, tests: [2],
     predict: { kind: 'concept', q: () => `L1 gives the weights [${QUIZ5.map(v => fmt(v, v ? 1 : 0)).join(', ')}]. What is interesting about this result?`,
       options: ['Every weight has become smaller than one', 'Two weights have become exactly zero', 'The model has no prediction error', 'The model has stopped training'], correct: 1,
       whys: ['Two of them are still larger than one in size: 2.4 and −1.3.', 'Right: two features have left the model. That is sparsity.', 'Weights alone don’t tell you the error, and a penalty usually adds a little.', 'Zero weights are a result of training, not a sign that it stopped.'],
       explain: 'Two of the five are exactly zero, so the model uses only three features. That’s called a sparse model.' } },
-  { ch: 10, T: 2.5, set: { cam: V.bars3, zeroHi: 1 }, cap: `Two empty places: those features are switched off, and you can stop collecting them. A model with many exact zeros is called sparse.` },
-  { ch: 10, T: 2, set: { barSet: 'one', barN: 0, zeroHi: 0, cam: V.bars1 }, cap: `Third: here are our four weights again, and L2 is about to start.`, tests: [1, 2],
+  { ch: 10, codeOpen: false, T: 2.5, set: { cam: V.bars3, zeroHi: 1 }, cap: `Two empty places: those features are switched off, and you can stop collecting them. A model with many exact zeros is called sparse.` },
+  { ch: 10, codeOpen: false, T: 2, set: { barSet: 'one', barN: 0, zeroHi: 0, cam: V.bars1 }, cap: `Third: here are our four weights again, and L2 is about to start.`, tests: [1, 2],
     predict: { kind: 'predict', q: 'What is the typical behaviour of L2 regularization?', options: ['It removes all features', 'It increases every weight', 'It shrinks weights towards zero', 'It only changes the intercept'], correct: 2,
       whys: ['Its pull fades near zero, so features rarely leave completely.', 'Bigger weights cost more, so it pushes the other way.', 'Right: and the largest ones shrink the most.', 'The intercept is usually the one thing it leaves alone.'],
       explain: 'It shrinks weights towards zero, usually without reaching it.' } },
-  { ch: 10, T: 5, set: { barN: STEPS, cam: V.bars2 }, cap: `Every bar shorter, none gone. The pull weakens as a weight gets small, and it runs out before the weight does.` },
-  { ch: 10, T: 2.5, set: { ...on('fitOp'), fk: 'l2', lu: Math.log10(BEST.l2.l), cam: V.front }, cap: `Fourth: this is a good fit. Now imagine turning ${LA} far up.`, tests: [3],
+  { ch: 10, codeOpen: false, T: 5, set: { barN: STEPS, cam: V.bars2 }, cap: `Every bar shorter, none gone. The pull weakens as a weight gets small, and it runs out before the weight does.` },
+  { ch: 10, codeOpen: false, T: 2.5, set: { ...on('fitOp'), fk: 'l2', lu: Math.log10(BEST.l2.l), cam: V.front }, cap: `Fourth: this is a good fit. Now imagine turning ${LA} far up.`, tests: [3],
     predict: { kind: 'predict', q: 'What happens when λ becomes excessively large?', options: ['The model may underfit', 'The model always becomes more accurate', 'The regularization penalty disappears', 'The model memorizes every training example'], correct: 0,
       whys: ['Right: it can’t afford the weights it needs to follow the pattern.', 'Only up to a point. Past it, both errors rise.', 'It takes over instead: it becomes almost all the model cares about.', 'That’s the other extreme, λ near zero.'],
       explain: 'Weights become so expensive that even the useful ones are squeezed out.' } },
-  { ch: 10, T: 5, set: { lu: 2, labOp: 1, cam: V.near }, cap: `Flat. Every house gets nearly the same price. It has almost no weights left to describe the pattern with.` },
-  { ch: 10, T: 3, set: { ...on('bowlOp'), plane: 'house', wallOp: 1, ringOp: 0.01, pp: 1, rr: 2.6, cam: V.top }, cap: `Fifth: think about this shape.`, tests: [2],
+  { ch: 10, codeOpen: false, T: 5, set: { lu: 2, labOp: 1, cam: V.near }, cap: `Flat. Every house gets nearly the same price. It has almost no weights left to describe the pattern with.` },
+  { ch: 10, codeOpen: false, T: 3, set: { ...on('bowlOp'), plane: 'house', wallOp: 1, ringOp: 0.01, pp: 1, rr: 2.6, cam: V.top }, cap: `Fifth: think about this shape.`, tests: [2],
     predict: { kind: 'concept', q: 'Why can L1 produce exact zero coefficients more readily than L2?', options: ['Its constraint region is a diamond with corners on the axes', 'L1 never allows negative weights', 'L2 does not use weights', 'L1 does not require training'], correct: 0,
       whys: ['Right: a corner on an axis is a point where one weight is exactly zero, and corners are touched easily.', 'It does allow them: only the size counts, not the sign.', 'Both penalise the same weights. Only the way of measuring size differs.', 'It is trained like any other model, with one more term in the objective.'],
       explain: 'The corners sit on the axes, where one weight is zero, and they stick out towards the rings.' } },
-  { ch: 10, T: 6, set: { rr: 0.9, ringOp: 1, cam: V.corner }, cap: `The ring catches on the corner, and at that corner one weight is exactly zero. A circle has no corner to catch on.` },
-  { ch: 10, T: 3, set: { ...on('barOp'), barSet: 'true20', barN: 0, cam: V.bars1 }, cap: () => `Sixth, a new problem: ${T20.tw.length} features and only 30 examples. These are the true weights: just three features really matter. Of course, you wouldn't know which.`, role: 'transfer', tests: [4],
+  { ch: 10, codeOpen: false, T: 6, set: { rr: 0.9, ringOp: 1, cam: V.corner }, cap: `The ring catches on the corner, and at that corner one weight is exactly zero. A circle has no corner to catch on.` },
+  { ch: 10, codeOpen: false, T: 3, set: { ...on('barOp'), barSet: 'true20', barN: 0, cam: V.bars1 }, cap: () => `Sixth, a new problem: ${T20.tw.length} features and only 30 examples. These are the true weights: just three features really matter. Of course, you wouldn't know which.`, role: 'transfer', tests: [4],
     predict: { kind: 'apply', q: 'Many features, and you believe only a few are genuinely useful. Which technique is a reasonable starting point?', options: ['L1', 'L2', 'Neither technique can be used', 'Set every weight to one'], correct: 0,
       whys: ['Right: it prefers sparse solutions, which matches what you believe. Then check it on validation data.', 'It can work, but it would keep a small weight on every useless feature.', 'Both can be used here. The question is which one fits your belief.', 'Then the model would learn nothing from the data.'],
       explain: 'L1 encourages sparse solutions. Whether it actually helps is something to check on validation data.' } },
-  { ch: 10, T: 5, set: { barSet: 't20', cam: V.bars, card: 't20', cardOp: 1 },
+  { ch: 10, codeOpen: false, T: 5, set: { barSet: 't20', cam: V.bars, card: 't20', cardOp: 1 },
     cap: () => `L2, in the middle, keeps all ${T20.tw.length}. L1, in front, finds the three that matter, plus a few small extras: not perfect, but its error on unseen data is the lowest of the three.` },
-  { ch: 10, T: 3, set: { ...on('trOp'), cardOp: 0, tug: 0, twA: 0.6, twB: 0.6, cam: V.trough }, cap: `Last one, and the only one that really counts. No formulas.`, role: 'check', tests: [2, 4],
+  { ch: 10, codeOpen: false, T: 3, set: { ...on('trOp'), cardOp: 0, tug: 0, twA: 0.6, twB: 0.6, cam: V.trough }, cap: `Last one, and the only one that really counts. No formulas.`, role: 'check', tests: [2, 4],
     predict: { kind: 'explain', q: 'Explain to a friend the difference between L1 and L2, and why only one of them tends to produce exact zeros.',
       points: ['both charge the model for large weights, so it only keeps what earns its price', 'L2’s pull fades as a weight gets small, so weights shrink but stay', 'L1’s pull stays the same all the way to zero (or: its diamond has corners on the axes), so weak weights end at exactly zero', 'L1 for few useful features, L2 when many help a little, and validation data decides'] } },
-  { ch: 10, T: 5, set: { twA: 0.12, twB: 0, cam: V.trough2 }, cap: `One last look. On the left the slope fades away before the weight reaches zero. On the right it never does, all the way into the corner. If you can say that in your own words, you've got it.` },
-  { ch: 10, dur: 14, T: 1.5, set: { trOp: 0, recapOp: 1 }, cap: `That's regularization: a price on large weights, and two ways to measure large.` },
+  { ch: 10, codeOpen: false, T: 5, set: { twA: 0.12, twB: 0, cam: V.trough2 }, cap: `One last look. On the left the slope fades away before the weight reaches zero. On the right it never does, all the way into the corner. If you can say that in your own words, you've got it.` },
+  { ch: 10, codeOpen: false, dur: 14, T: 1.5, set: { trOp: 0, recapOp: 1 }, cap: `That's regularization: a price on large weights, and two ways to measure large.` },
 ];
 const LINEAR = new Set(['barN', 'flow', 'draw']);
 const DEFAULTS = {
@@ -792,13 +797,14 @@ for step in range(${STEPS}):
 # no penalty   w = [ 3.40, -0.40]
 # L1 budget ${TR}  w = ${n4(TS.l1)}
 # L2 budget ${1.45}  w = ${n4(TS.l2)}`, { kind: 'educational' }],
-  sklearn: ['In practice: scikit-learn', `from sklearn.pipeline import make_pipeline
+  sklearn: ['In practice: scikit-learn', `from sklearn.linear_model import Ridge, Lasso
+from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
-from sklearn.linear_model import Ridge, Lasso
 
 n = len(y)
-ridge = make_pipeline(StandardScaler(), Ridge(alpha=n * lam))
-lasso = make_pipeline(StandardScaler(), Lasso(alpha=lam / 2))`, { kind: 'library', note: 'Ridge uses the summed squared error, Lasso half the mean, so matching our λ takes n·λ and λ/2. Pick λ with RidgeCV / LassoCV.' }],
+scale = StandardScaler()
+ridge = make_pipeline(scale, Ridge(n * lam))
+lasso = make_pipeline(scale, Lasso(lam / 2))`, { kind: 'library', note: 'Ridge uses the summed squared error, Lasso half the mean, so matching our λ takes n·λ and λ/2. Pick λ with RidgeCV / LassoCV.' }],
 };
 
 const TEACH = {
@@ -1062,7 +1068,7 @@ const NP = { f1: v3(-2.6, 1.9, 0.9), f2: v3(-2.6, 0.7, -1.2), s: v3(0.6, 1.4, 0)
 const mW1 = solid(COL.w, { emissiveIntensity: 0.35 }), mW2 = solid(COL.w2, { emissiveIntensity: 0.35 }), mSum = solid(0xffffff, { emissiveIntensity: 0.25 });
 const nF1 = add(gNet, SPH, mW1), nF2 = add(gNet, SPH, mW2), nS = add(gNet, SPH, mSum); nF1.position.copy(NP.f1); nF2.position.copy(NP.f2); nS.position.copy(NP.s); nF1.scale.setScalar(0.34); nF2.scale.setScalar(0.34);
 const pipe = m => { const r = makeRod(0, 0.1, m); gNet.add(r.mesh); return r; }, pW1 = pipe(mW1), pW2 = pipe(mW2), mThin = solid(0x8b95a3), pA = pipe(mThin), pB = pipe(mThin), pO = pipe(mThin);
-const mPulse = flatM(0xffffff), pulses = Array.from({ length: 9 }, () => add(gNet, SPH, mPulse));
+const mPulse = flatM(0xffffff, { opacity: 0.45 }), pulses = Array.from({ length: 9 }, () => add(gNet, SPH, mPulse));
 const PX = [2.7, 3.8, 4.9, 6.0], PH = 0.13, mBase = solid(0x8b95a3), mTot = solid(COL.w, { emissiveIntensity: 0.3 }), tower = [mBase, mW1, mW2, mTot].map(m => add(gNet, BOX, m));
 
 /* ---- bowl: the plane of two weights. Height = data loss + λ·penalty, rescaled by 1/(1+λ) so it stays in frame ---- */
@@ -1071,15 +1077,22 @@ gridLines(gBowl, -3.5, 3.5, -3.5, 3.5, 0.5, -0.02);
 const bowlGeo = new THREE.PlaneGeometry(7, 7, SEG, SEG).rotateX(-Math.PI / 2); bowlGeo.setAttribute('color', new THREE.BufferAttribute(new Float32Array((SEG + 1) ** 2 * 3), 3));
 const bowlMat = mat('MeshStandardMaterial', { vertexColors: true, roughness: 0.72, side: THREE.DoubleSide }), bowl = add(gBowl, bowlGeo, bowlMat);
 function heightAt(S, a, b) { const pl = PLANE[S.plane], pen = lerp(a * a + b * b, Math.abs(a) + Math.abs(b), S.pk); return (S.lossA * rise(pl, a, b) + S.lam * pen) * pl.hs / (S.lossA + S.lam || 1); }
+// drawn per pixel: the level rings (every point on one has the same height) and the allowed region, lit against a dimmed outside
+const bowlU = { uReg: { value: new THREE.Vector4(3, 2, 0, 0) } };
+bowlMat.onBeforeCompile = sh => { Object.assign(sh.uniforms, bowlU);
+  sh.vertexShader = 'varying vec3 vWp;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvWp = vec3(position.x + 1.0, -position.z - 0.5, position.y);');
+  sh.fragmentShader = 'varying vec3 vWp; uniform vec4 uReg;\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+    { float q = sqrt(clamp(vWp.z / 3.6, 0.0, 1.0)) * 9.0, d = abs(q - floor(q + 0.5)), aa = fwidth(q) + 1e-5;
+      diffuseColor.rgb *= 1.0 + 0.7 * step(0.5, q) * (1.0 - smoothstep(0.6 * aa, 1.8 * aa, d));
+      vec2 w = abs(vWp.xy) + 1e-6; float n = pow(pow(w.x, uReg.y) + pow(w.y, uReg.y), 1.0 / uReg.y) / uReg.x, e = 0.5 * (w.x + w.y) / uReg.x + 0.5 * dot(w, w) / (uReg.x * uReg.x);
+      n = mix(n, e, uReg.z); float o = smoothstep(1.0 - fwidth(n), 1.0 + fwidth(n), n); diffuseColor.rgb *= mix(1.0, mix(1.55, 0.42, o), uReg.w); }`); };
 let bowlKey = '';
 function drawBowl(S) {
-  const wall = S.wallOp > 0.02, key = [S.plane, S.lossA, S.lam, S.pk, wall ? S.wallOp : 0, wall ? S.rr : 0, wall ? S.pp : 0, wall ? S.en : 0].map(v => typeof v === 'number' ? v.toFixed(4) : v).join(); if (key === bowlKey) return; bowlKey = key;
-  const P = bowlGeo.attributes.position, C = bowlGeo.attributes.color, hs = PLANE[S.plane].hs, rows = 9;
+  bowlU.uReg.value.set(S.rr, S.pp, S.en, S.wallOp); const key = [S.plane, S.lossA, S.lam, S.pk].map(v => typeof v === 'number' ? v.toFixed(4) : v).join(); if (key === bowlKey) return; bowlKey = key;
+  const P = bowlGeo.attributes.position, C = bowlGeo.attributes.color;
   for (let i = 0; i < P.count; i++) { const a = P.getX(i) + 1, b = -P.getZ(i) - 0.5, h = heightAt(S, a, b); P.setY(i, h);
     const q = Math.sqrt(clamp(h / 3.6, 0, 1)); lossRamp(q, tmpC); if (S.lossA < 1) { const c2 = penRamp(q, new THREE.Color()); tmpC.lerp(c2, 1 - S.lossA); }
-    let k = 1; const lv = q * rows, fr = Math.abs(lv - Math.round(lv)); if (fr < 0.05 && lv > 0.5) k = 1.55;            // level rings: every point on one has the same height
-    if (wall) { const out = Math.hypot(a, b) > edgeR(Math.atan2(b, a), S.rr, S.pp, S.en); if (out) k *= 1 - 0.62 * S.wallOp; else k *= 1 + 0.5 * S.wallOp; }
-    C.setXYZ(i, tmpC.r * k, tmpC.g * k, tmpC.b * k); }
+    C.setXYZ(i, tmpC.r, tmpC.g, tmpC.b); }
   P.needsUpdate = C.needsUpdate = true; bowlGeo.computeVertexNormals();
 }
 const NW = 241, mWall = flatM(COL.pen, { opacity: 0.42 }), mEdge = flatM(COL.pen), wallS = strip(gBowl, NW, mWall), edgeS = strip(gBowl, NW, mEdge), mRing = flatM(0xffffff), ringS = strip(gBowl, NW, mRing);
@@ -1088,6 +1101,7 @@ const mAx = solid(COL.w), mAy = solid(COL.w2), axA = makeRod(0, 0.025, mAx), axB
 const mZero = flatM(0xffffff, { opacity: 0.55 }), zA = strip(gBowl, 85, mZero), zB = strip(gBowl, 85, mZero);
 const mBall = solid(0xffffff, { emissiveIntensity: 0.5 }), ball = add(gBowl, SPH, mBall), mOpt = flatM(COL.good), optR = add(gBowl, new THREE.TorusGeometry(0.2, 0.035, 10, 36).rotateX(Math.PI / 2), mOpt); ball.scale.setScalar(0.15);
 const mTrail = flatM(0xffffff, { opacity: 0.75 }), trail = Array.from({ length: 26 }, () => add(gBowl, SPH, mTrail));
+bowl.renderOrder = -1; wallS.o.renderOrder = 1; for (const o of [edgeS.o, ringS.o, zA.o, zB.o, optR, ...trail]) o.renderOrder = 2;
 for (const m of [mEdge, mRing, mTrail, mZero, mOpt]) { m.userData.noDepth = true; m.depthWrite = false; }
 let solNow = [3, -2];
 
@@ -1119,6 +1133,7 @@ const one = w => () => w, BSET = {
 };
 const mBar = solid(COL.w, { emissiveIntensity: 0.25 }), mGhost = solid(COL.pen, { opacity: 0.4, emissiveIntensity: 0.4 }), mOff = flatM(0xffffff, { opacity: 0.9 }), POOLB = 60;
 const barsM = Array.from({ length: POOLB }, () => ({ v: add(gBar, BOX, mBar), g: add(gBar, BOX, mGhost), z: add(gBar, new THREE.TorusGeometry(1, 0.1, 8, 28).rotateX(Math.PI / 2), mOff) }));
+for (const b of barsM) b.g.renderOrder = 2; gBar.traverse(o => { if (o.userData.plane) o.renderOrder = -2; else if (o.isLineSegments) o.renderOrder = -1; }); fitBack.renderOrder = -3; for (const k in SURF) SURF[k].o.renderOrder = -1;
 let barInfo = [];
 
 /* @engine:labels */
@@ -1179,8 +1194,7 @@ for (const a of [0, 0.25, 0.5, 0.75, 1]) addLabel(`${areaOf(a)}${a === 1 ? ' m²
 for (const y of [10, 20, 30, 40]) addLabel(`€${y * 10}k`, '', () => v3(-5.15, fy(y), 0), S => wide() ? fitF(S) : 0);
 addLabel('the true pattern', 'tag', () => v3(fx(0.86), fy(truth(0.86)) + 0.85, 0.1), S => S.truOp > 0.9 ? fitF(S) : 0);
 addLabel('<span class="cl">no penalty</span>', 'tag', () => v3(fx(0.03), fy(FIT0.f(0.03)) - 0.55, 0.1), S => S.fin); addLabel('<span class="cp">L2 and L1</span>', 'tag', () => v3(fx(0.32), fy(truth(0.32)) + 0.9, 0.1), S => S.fin);
-addLabel('λ weak', 'tag', () => v3(fx(1) + 0.75, 1, -0.4), S => S.fitOp * S.surfOp); addLabel('λ strong', 'tag', () => v3(fx(1) + 0.75, 1, -DEEP + 0.4), S => S.fitOp * S.surfOp);
-addLabel('area →', '', () => v3(0, 0.2, 0.9), S => S.fitOp * S.surfOp);
+addLabel('λ weak', 'tag', () => v3(fx(1) + 0.7, 3.4, -0.2), S => S.fitOp * S.surfOp); addLabel('λ strong', 'tag', () => v3(fx(1) + 0.7, 3, -DEEP + 0.2), S => S.fitOp * S.surfOp);
 const lamTag = addLabel('', 'tag', S => v3(-5.05, 3.9, -DEEP * uOf(S.lu)), S => S.fitOp * S.surfOp);
 addLabel('<b class="cw">area</b>', 'tag', () => NP.f1.clone().add(v3(0, 0.62, 0)), S => S.netOp); addLabel('<b class="cw2">distance</b>', 'tag', () => NP.f2.clone().add(v3(0, -0.6, 0)), S => S.netOp);
 addLabel('city centre', '', () => v3(-5.4, 2.25, -3.1), S => S.netOp);
@@ -1198,7 +1212,7 @@ for (const k of [0, 1]) addLabel('0', '', () => v3(TX[k], -0.25, 1.9), S => S.tr
 const twL = TX.map((x, k) => addLabel('', 'tag', S => { const w = k ? S.twB : S.twA; return v3(x + w * TSX + (w > 0.25 ? 0 : 0.15), trY(k, w) + 1.15, 1.62); }, S => S.trOp));
 const barV = Array.from({ length: 15 }, (_, i) => addLabel('', '', () => barInfo[i] ? barInfo[i].top : v3(0, 0, 0), S => S.barOp > 0.5 && barInfo[i] && barInfo[i].p < 6 ? S.barOp : 0));
 const barC = FN.map((nm, j) => addLabel(nm, '', () => { const b = barInfo.find(q => q.j === j); return v3(b ? b.x : 0, -0.05, barFront + 1.05); }, S => S.barOp > 0.5 && !['quiz', 'true20', 't20'].includes(S.barSet) ? S.barOp : 0));
-let barFront = 0; const barR = [0, 1, 2].map(r => addLabel('', 'tag', () => { const b = barInfo.find(q => q.r === r); return v3(b ? -4.95 : 0, 0.05, b ? b.z : 0); }, S => barInfo.some(q => q.r === r) ? S.barOp : 0));
+let barFront = 0; const barR = [0, 1, 2].map(r => addLabel('', 'tag', () => { const b = barInfo.find(q => q.r === r); return v3(b ? 4.75 : 0, 0.1, b ? b.z : 0); }, S => barInfo.some(q => q.r === r) ? S.barOp : 0));
 
 /* =====================================================================
    6. [TOPIC] CARDS
@@ -1632,7 +1646,7 @@ function drawNet(S) {
   tower.forEach((o, i) => { const k = g(3), [a, b] = seg[i], h = Math.abs(b - a) * PH * k; o.visible = k > 0.01; o.scale.set(0.8, Math.max(h, 0.02), 0.8); o.position.set(PX[i], (a + b) / 2 * PH * k, 0); towTop[i] = Math.max(a, b) * PH * k; });
   setText(netW1, `<b class="cw">w₁ = ${fmt(w1, 1)}</b>`); setText(netW2, `<b class="cw2">w₂ = ${fmt(w2, 1)}</b>`); const sg = v => (v < 0 ? '−' : '+') + Math.abs(v).toFixed(1);
   [`${TOWN[0]} · 20`, `${TOWN[1]} · ${sg(c1)}`, `${TOWN[2]} · ${sg(c2)}`, `<b class="cw">${euro(lev[3])}</b>`].forEach((s, i) => setText(towL[i], s));
-  pulses.forEach((o, i) => { const lane = i % 3, q = (S.flow + i / 9) % 1, on = [g(1), g(2), g(3)][lane] > 0.9 && S.flow % 6 > 0.001; o.visible = on; if (on) { const [a, b, r] = [[NP.f1, NP.s, rad(w1)], [NP.f2, NP.s, rad(w2)], [NP.s, NP.t, 0.06]][lane]; o.position.lerpVectors(a, b, q); o.scale.setScalar(r * 1.35); } });
+  pulses.forEach((o, i) => { const lane = i % 3, q = (S.flow + i / 9) % 1, on = [g(1), g(2), g(3)][lane] > 0.9 && S.flow % 6 > 0.001; o.visible = on; if (on) { const [a, b, r] = [[NP.f1, NP.s, rad(w1)], [NP.f2, NP.s, rad(w2)], [NP.s, NP.t, 0.06]][lane]; o.position.lerpVectors(a, b, q); o.scale.setScalar(r * 1.12); } });
 }
 function drawBowlWorld(S) {
   fade(gBowl, S.bowlOp); if (!gBowl.visible) return; const pl = PLANE[S.plane]; drawBowl(S);
@@ -1682,8 +1696,9 @@ function apply(S) {
   drawCard(S); show('eqJ', asking || document.body.classList.contains('nomath') ? 0 : S.eqOp); if ($('eqnote')) $('eqnote').style.opacity = S.morph; show('card', asking || !S.card || (exp && !wide()) ? 0 : S.cardOp);
   show('lab', asking || (beat.tweak && innerHeight < 700) ? 0 : S.labOp * S.fitOp); show('exp', exp ? clamp(S.local / 0.6, 0, 1) : 0);
   // the picture sits in the space the right-hand column leaves free (phones: below the card)
-  const W = canvas.clientWidth || innerWidth, H = innerHeight, side = wide() && !document.body.classList.contains('codeopen') && S.titleOp < 0.5 && S.recapOp < 0.5 && S.mapOp < 0.5, ox = side ? Math.round(W * 0.135) : 0, oy = wide() ? Math.round(H * 0.045) : Math.round(-H * 0.035), key = [W, H, ox, oy].join(); if (key !== voKey) { voKey = key; camera.setViewOffset(W, H, ox, oy, W, H); }
-  if (innerWidth < innerHeight) S.cam = { ...S.cam, dist: S.cam.dist * 1.3 };
+  const W = canvas.clientWidth || innerWidth, H = innerHeight, used = Math.max(S.card ? S.cardOp : 0, S.eqOp, S.labOp * S.fitOp, exp || beat.predict || beat.tweak ? ease(clamp(S.local / beat.T, 0, 1)) : 0, S.beat && (BEATS[S.beat - 1].exp || BEATS[S.beat - 1].predict || BEATS[S.beat - 1].tweak) ? 1 - ease(clamp(S.local / beat.T, 0, 1)) : 0) * (1 - Math.max(S.mapOp, S.recapOp)),
+    ox = wide() ? Math.round(W * 0.115 * clamp(used, 0, 1)) : 0, oy = wide() ? Math.round(H * 0.06) : Math.round(-H * 0.035), key = [W, H, ox, oy].join(); if (key !== voKey) { voKey = key; camera.setViewOffset(W, H, ox, oy, W, H); }
+  S.cam = { ...S.cam, dist: S.cam.dist * (innerWidth < innerHeight ? 1.45 : 1.24) };
   drawFit(S); drawNet(S); drawBowlWorld(S); drawBlocks(S); drawTrough(S); drawBars(S);
 }
 const TEST = { M4, M2, BEST, FIT0, SWEEP, wL1, wL2, T20, wMix, LAB, U, get sol() { return solNow; }, get fit() { return curFit; } };
