@@ -332,22 +332,26 @@ const BEATS = [
   { ch: 1, set: { scoreOp: 1 },
     cap: () => `Its output is Σ w·x: multiply each pixel by its weight and add. The stroke sits right on the template, so it scores ${DS0}, a perfect match.`,
     predict: { q: `Move the stroke ${SHIFT} pixels to the right. What does the neuron score now?`,
-      options: [`Still ${DS0}: it's the same stroke`, `${DS2}`, `About half, ${DS0 / 2}`], correct: 1,
+      options: [`Still ${DS0}: it's the same stroke`, `${DS2}`, `About half, ${DS0 / 2}`], correct: 1, retry: true,
+      whys: ['The neuron does not know about strokes, only about these 49 positions. A stroke elsewhere meets different weights.',
+        () => `Yes: the template has weight 1 only in column ${col(STROKE0)}; the moved stroke lands entirely on weights of 0.`,
+        'Half would need some stroke pixels to stay on the template. A 2-pixel shift moves all three off it.'],
       explain: `Its only non-zero weights are in column ${col(STROKE0)}. After the move, every stroke pixel lands on a weight of 0.` } },
-  { ch: 1, T: 2.5, set: { strokeC: STROKE0 + SHIFT },
+  { ch: 1, T: 2.5, set: { strokeC: STROKE0 + SHIFT }, role: 'misconception',
     cap: () => `${DS2}. The template only looks at column ${col(STROKE0)}. Shift the stroke by ${SHIFT} and every pixel lands on a 0 weight. This neuron has no idea a stroke can be anywhere else.` },
   { ch: 1, T: 2, set: { strokeC: STROKE0, costOp: 1, cam: V2.full }, code: 'cost',
     cap: () => `Brute-force fix: one template per position. A 3×3 window fits in ${PLACES} places, so ${PLACES} neurons × 49 weights = ${int(TOY_DENSE)} weights, each learned only from strokes seen at that exact spot.` },
 
   { ch: 2, T: 2, set: { denseOp: 0, costOp: 0, scoreOp: 0, kerOp: 1, cam: V2.kern }, code: 'kernel',
     cap: `Better idea: a stroke is local. Learn just 9 weights, a 3×3 <b class="cw">kernel</b>. Its middle column says "bright here" (<b class="cw">+2</b>), its sides say "dark here" (<b class="cn">−1</b>).` },
-  { ch: 2, T: 2, set: { winOp: 1, prodOp: 1, mapOp: 1, kPos: 0, revN: 0, cam: V2.full }, code: 'conv',
+  { ch: 2, T: 2, set: { winOp: 1, prodOp: 1, fmapOp: 1, kPos: 0, revN: 0, cam: V2.full }, code: 'conv',
     cap: () => `Lay it on the top-left 3×3 patch, multiply each weight by the pixel under it, and add. Two stroke pixels sit under the +2 column: total <b class="cf">${Y0[0][0]}</b>. That goes in a new grid.` },
   { ch: 2, dur: 6, set: {},
     cap: `Now slide the kernel one pixel to the right.`,
-    predict: { q: 'One pixel to the right. What does the kernel give?',
-      options: [`${Y0[0][0]} again: same stroke pixels`, `${fmt(Y0[0][1])}`, '0: the stroke is still in the patch but it cancels'], correct: 1,
-      explain: `The stroke now sits under the left column, weighted −1: 2 × (−1) = ${fmt(Y0[0][1])}.` } },
+    predict: { kind: 'numeric', q: 'One pixel to the right, the two stroke pixels in this patch now sit under the kernel\u2019s left column. What does the kernel give?',
+      answer: () => Y0[0][1], tol: 0.01, show: () => fmt(Y0[0][1]),
+      hint: 'Only the stroke pixels are 1. Multiply each by the weight above it and add.',
+      explain: () => `Both stroke pixels sit under a −1: 1 × (−1) + 1 × (−1) = ${fmt(Y0[0][1])}. The same stroke, read by the wrong column.` } },
   { ch: 2, T: 1.5, set: { kPos: 1, revN: 1 },
     cap: () => `<b class="cn">${fmt(Y0[0][1])}</b>. The stroke is under a −1 column now, so the kernel reads it as "bright where it should be dark". Negative means: no stroke centred here.` },
   { ch: 2, T: 12, set: { kPos: M * M - 1, revN: M * M - 1 },
@@ -367,7 +371,10 @@ const BEATS = [
   { ch: 4, T: 2, set: { eqOp: 0, symOp: 0, morph: 0, winOp: 0, scoreOp: 1, cam: V2.full }, code: 'shift',
     cap: `Now the test that broke the dense neuron.`,
     predict: { q: `Move the stroke ${SHIFT} pixels right. What happens to the feature map?`,
-      options: [`Its peak moves ${SHIFT} cells right and stays ${PEAK0.v}`, `It drops to ${DS2}, like the dense neuron`, `Nothing: the map stays where it was`], correct: 0,
+      options: [`Its peak moves ${SHIFT} cells right and stays ${PEAK0.v}`, `It drops to ${DS2}, like the dense neuron`, `Nothing: the map stays where it was`], correct: 0, retry: true,
+      whys: ['Yes: the same 9 weights visit every placement, so the stroke meets the same numbers in its new spot, two placements later.',
+        'The dense neuron failed because each pixel had its own weight. Here no weight belongs to a position.',
+        'The map is computed from the image. Move the image and the answers move with it.'],
       explain: `The same kernel visits every placement, so the stroke meets exactly the same 9 weights in its new spot.` } },
   { ch: 4, T: 2.5, set: { strokeC: STROKE0 + SHIFT },
     cap: () => `The peak moves ${PEAK2.j - PEAK0.j} cells right and stays <b class="cf">${PEAK2.v}</b>. Same weights everywhere, so shifting the input shifts the map: translation equivariance. The dense neuron: ${DS2}.` },
@@ -376,17 +383,65 @@ const BEATS = [
   { ch: 4, T: 1.5, set: { cam: V2.tweak }, tweak: true,
     cap: () => `Your turn: slide the stroke across. The dense neuron only fires in column ${DS_HIT.join(', ')}. The map's max is ${PEAK0.v} ${PEAK_SAME ? 'at every position' : 'at some positions'}.` },
 
-  { ch: 5, T: 3, set: { strokeC: STROKE0, poolOp: 0, scoreOp: 0, k2Op: 1, cam: V2.wide }, code: 'layer',
-    cap: () => `A real layer learns many kernels. Turn ours on its side and it finds the bar instead: peak <b class="cf">${PEAKH.v}</b> on the bar's row. 2 kernels give 2 feature maps, stacked as channels.` },
-  { ch: 5, T: 2, set: { bigOp: 1 },
+  { ch: 5, T: 2, set: { strokeC: STROKE0, poolOp: 0, scoreOp: 0, cam: V2.full }, role: 'check',
+    cap: `A real layer learns many kernels, not one. Last question: turn our kernel on its side.`,
+    predict: { kind: 'apply', q: 'Turned on its side, the kernel has +2 across its middle row and −1 above and below. Where does its feature map peak, and why?',
+      options: ['On the vertical stroke, same as before: it is the same kernel', 'On the bar\u2019s row, where three bar pixels sit under the +2 row', 'Nowhere: the weights were made for strokes'], correct: 1, retry: true,
+      whys: ['Same numbers, different arrangement. The stroke now lies across the −1 rows and the +2 row at once, so it mostly cancels.',
+        'Yes: the kernel fires where its pattern is, and its pattern is now a horizontal line.',
+        'Weights are not made for a shape by name: a kernel fires wherever the pixels match its own pattern.'],
+      explain: 'On the bar. A kernel is a pattern; sliding it finds that pattern anywhere, but only in that orientation.' } },
+  { ch: 5, T: 3, set: { k2Op: 1, cam: V2.wide }, code: 'layer', role: 'transfer',
+    cap: () => `Peak <b class="cf">${PEAKH.v}</b> on the bar's row. Notice what sliding does not buy: shifts are free, rotations are not. A turned pattern needs its own kernel. 2 kernels give 2 feature maps, stacked as channels.` },
+  { ch: 5, T: 2, set: { bigOp: 1 }, role: 'apply',
     cap: () => `First layer of a vision net on a 224×224 colour photo: 64 kernels of 3×3×3, ${int(BIG_CONV)} weights. The next layer convolves these maps, so it finds corners, then textures, then parts.` },
-  { ch: 5, dur: 15, T: 1.5, set: { bigOp: 0, imgOp: 0, kerOp: 0, mapOp: 0, k2Op: 0, recapOp: 1 },
-    cap: `That's convolution.` },
+  { ch: 5, T: 1.5, set: { bigOp: 0, mapOp: 1, imgOp: 0.25, kerOp: 0.25, fmapOp: 0.25, k2Op: 0.25 }, role: 'connect',
+    cap: `Where this fits. Convolution is a weighted sum, slid with shared weights. Stacked with ReLU and pooling it makes a CNN, trained by backpropagation like any other layer.` },
+  { ch: 5, dur: 15, T: 1.5, set: { mapOp: 0, bigOp: 0, imgOp: 0, kerOp: 0, fmapOp: 0, k2Op: 0, recapOp: 1 },
+    cap: `That's convolution: one small pattern, slid everywhere, with the same weights at every spot.` },
 ];
 
 const DEFAULTS = {
   cam: V2.img, titleOp: 0, imgOp: 0, strokeC: STROKE0, denseOp: 0, scoreOp: 0, costOp: 0, kerOp: 0, winOp: 0, prodOp: 0,
-  mapOp: 0, kPos: 0, revN: 0, reluT: 0, symOp: 0, eqOp: 0, morph: 0, poolOp: 0, k2Op: 0, bigOp: 0, recapOp: 0,
+  fmapOp: 0, kPos: 0, revN: 0, reluT: 0, symOp: 0, eqOp: 0, morph: 0, poolOp: 0, k2Op: 0, bigOp: 0, recapOp: 0,
+  mapOp: 0,                                                           // the concept map (TEACH.connects); the feature map is fmapOp
+};
+
+/* The teaching map (references/instructional-design.md § 1): audited by scripts/teach.mjs; the engine draws the
+   concept map (state mapOp) from TEACH.connects. */
+const TEACH = {
+  name: 'Convolution',
+  subject: 'deep-learning',
+  objectives: [
+    'compute one feature-map cell by hand: kernel weights × the patch under them, added up',
+    'say how big the feature map is for an n × n image and a k × k kernel, and why',
+    'explain why a dense neuron fails on a shifted pattern and why shared weights don\u2019t',
+    'predict how the map moves when the input shifts, and why a max over the map does not move',
+    'design a kernel for a different orientation and say where its map will peak',
+  ],
+  why: 'A detector should find a pattern wherever it appears, and a dense layer with one weight per pixel can only find it where it was trained, at a huge cost in weights.',
+  what: 'A layer that slides one small grid of shared weights (a kernel) over the image and records its weighted sum at every position, giving a feature map.',
+  how: 'Lay the kernel on a patch, multiply each weight by the pixel under it, add, write the total in the map; move one pixel and repeat over every placement; then ReLU and, to ask "anywhere?", take the max.',
+  stages: ['hook', 'problem', ['intuition', 'build', 'example'], 'formal', 'mechanism', ['apply', 'limits', 'consolidate']],
+  skip: {},
+  examples: {
+    worked: 'a 7 × 7 binary image with a vertical stroke and a bar, one 3 × 3 vertical-stroke kernel, its 5 × 5 feature map',
+    contrast: 'the dense neuron whose template scores 3 on the stroke and 0 once it moves two pixels',
+    edge: 'the middle of the bar, where −1 + 2 − 1 cancels to 0; negative cells cleared by ReLU',
+    transfer: 'the same kernel turned on its side finds the bar instead: peak 6 on the bar\u2019s row',
+  },
+  misconceptions: [
+    { belief: 'a neuron trained on a stroke recognises strokes', fix: 'the dense template scoring 0 when the stroke moves two pixels' },
+    { belief: 'a kernel scores high wherever its pixels are bright', fix: 'the one-pixel slide that gives −2: the stroke under the −1 column' },
+    { belief: 'convolution is invariant to shifts', fix: 'the shift test: the map moves (equivariance); only the max over it stays put' },
+    { belief: 'sliding makes a kernel find its pattern at any angle', fix: 'the turned kernel: the upright one gives the bar\u2019s middle 0, a turned pattern needs its own kernel' },
+  ],
+  analogy: null,
+  simplified: ['a hand-set kernel; real kernels are learned by backpropagation', 'one input channel of 0/1 pixels; photos have 3 colour channels of real values', 'no padding, stride 1, no bias'],
+  connects: {
+    needs: [{ name: 'Weighted sum', why: 'one neuron, one patch' }, { name: 'ReLU', why: 'keeps the evidence' }],
+    next: [{ name: 'Pooling and CNNs', why: 'stack layers, shrink maps' }, { name: 'Backpropagation', why: 'learns the kernels' }, { name: 'Vision transformers', why: 'patches with attention instead' }],
+  },
 };
 const LINEAR = new Set(['kPos', 'revN']);   // the kernel hops placement by placement
 
@@ -1083,17 +1138,17 @@ function apply(S) {
   // feature maps
   const Y = conv(curX, KV);
   const rev = n => n <= Math.floor(S.revN + 0.2);   // a cell appears as the window lands on it
-  const pk = drawMap(map1, Y, S, S.mapOp * dimAll, rev);
-  attr(map1.cur, { x: MX + wj * MC, y: MY + wi * MC }); setOp(map1.cur, S.winOp * S.mapOp);
-  setOp(map1.pk, S.poolOp * S.mapOp);
+  const pk = drawMap(map1, Y, S, S.fmapOp * dimAll, rev);
+  attr(map1.cur, { x: MX + wj * MC, y: MY + wi * MC }); setOp(map1.cur, S.winOp * S.fmapOp);
+  setOp(map1.pk, S.poolOp * S.fmapOp);
   map1.ttl.textContent = S.poolOp > 0.5 ? `max over the map = ${fmt(Math.max(0, pk.v))}  ·  row ${pk.i + 1}, col ${pk.j + 1}` : 'feature map y  ·  5 × 5';
   attr(map1.ttl, { fill: S.poolOp > 0.5 ? '#ffffff' : '#a7b0bc' });
-  drawMap(map2, conv(curX, KH), { ...S, reluT: 1 }, S.k2Op * S.mapOp * dimAll, () => true);
-  setOp(map2.cur, 0); setOp(map2.pk, S.k2Op * S.mapOp * dimAll);
+  drawMap(map2, conv(curX, KH), { ...S, reluT: 1 }, S.k2Op * S.fmapOp * dimAll, () => true);
+  setOp(map2.cur, 0); setOp(map2.pk, S.k2Op * S.fmapOp * dimAll);
 
   // link from the window to the cell it fills
   const [ax, ay] = toWorld('w', IX + (wj + 1.5) * C, IY + (wi + 1.5) * C), [bx, by] = toWorld('p', MX + wj * MC, MY + (wi + 0.5) * MC);
-  link.set(ax + 30, ay, bx - 8, by); link.op(S.winOp * S.mapOp * (1 - S.symOp) * (portrait ? 0 : 1));
+  link.set(ax + 30, ay, bx - 8, by); link.op(S.winOp * S.fmapOp * (1 - S.symOp) * (portrait ? 0 : 1));
 }
 // portrait phones: one fixed camera over the stacked column
 function scriptedCam(S) { return portrait ? { cx: 330, cy: lerp(230, 560, S.k2Op * (1 - S.bigOp)), z: 1 } : { ...S.cam }; }
