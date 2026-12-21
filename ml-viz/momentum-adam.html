@@ -1,0 +1,1622 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Momentum and Adam</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+<script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
+<style>
+/* @engine:core */
+/* ml-explainer engine CSS: player chrome shared by every explainer. Edit here, then run scripts/sync-engine.mjs. */
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);
+  font:15px/1.45 Inter,system-ui,sans-serif;overflow:hidden;-webkit-font-smoothing:antialiased}
+#app{position:fixed;inset:0}
+svg text{font-family:Inter,sans-serif}
+svg .mono{font-family:"JetBrains Mono",monospace}
+
+/* stage-anchored HTML labels (also the morph into the equation) */
+#labels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.lab{position:absolute;left:0;top:0;white-space:nowrap;font-size:12px;color:var(--dim);
+  transform:translate(-50%,-50%);will-change:transform,opacity;text-shadow:0 1px 3px #000}
+.lab.big{font-size:19px;font-weight:600}
+.lab.tag{background:rgba(11,13,16,.75);border:1px solid var(--line);padding:3px 8px;border-radius:6px;color:var(--fg)}
+.lab .katex{font-size:1.15em}
+.lab small{display:block;text-align:center;font-size:11px;opacity:.9}
+
+/* panels and cards */
+.panel,.card{position:absolute;background:var(--panel);border:1px solid var(--line);border-radius:12px;
+  backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.card{top:16px;left:16px;max-width:min(470px,calc(100vw - 32px));padding:14px 18px;pointer-events:auto}
+.card h4{margin:0 0 6px;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--dim);font-weight:600}
+.card .row{margin:5px 0}
+#recap{left:50%;top:44%;transform:translate(-50%,-50%);max-width:min(620px,calc(100vw - 32px));padding:22px 26px}
+#recap ol{margin:0;padding-left:22px} #recap li{margin:8px 0;font-size:17px}
+#title{position:absolute;left:50%;top:42%;transform:translate(-50%,-50%);text-align:center;pointer-events:none;width:calc(100% - 32px)}
+#title h1{font-size:clamp(30px,5vw,54px);margin:0;font-weight:700;letter-spacing:-.02em}
+#title p{color:var(--dim);font-size:clamp(15px,2vw,19px);margin:10px 0 0}
+
+/* concept map (TEACH.connects, state mapOp) */
+#cmap{left:50%;top:42%;transform:translate(-50%,-50%);max-width:min(880px,calc(100vw - 32px));width:max-content;padding:18px 22px}
+#cmap .cgrid{display:flex;align-items:center;gap:14px}
+#cmap .ccol{display:flex;flex-direction:column;gap:8px;min-width:0}
+#cmap .cl{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--dim)}
+#cmap .cn{border:1px solid var(--line);background:rgba(255,255,255,.04);border-radius:8px;padding:7px 11px;font-size:15px;min-width:150px;max-width:240px}
+#cmap .cn small{display:block;color:var(--dim);font-size:12.5px;margin-top:2px;line-height:1.35}
+#cmap .ccenter{border-color:var(--grad);color:var(--grad);font-weight:700;font-size:18px;padding:12px 16px;box-shadow:0 0 24px rgba(244,211,69,.18)}
+#cmap .carrow{color:var(--dim);font-size:22px}
+@media (max-width:760px){ #cmap{top:40%;width:calc(100vw - 32px);padding:12px 14px} #cmap .cgrid{flex-direction:column;gap:6px;align-items:stretch}
+  #cmap .carrow{transform:rotate(90deg);text-align:center;line-height:1} #cmap .cn{max-width:none;font-size:13.5px;padding:5px 9px} #cmap .cn small{font-size:11.5px} }
+
+/* predict + tweak */
+#predict{width:100%;max-width:min(540px,calc(100vw - 32px))}
+#predict .q{font-weight:600;margin-bottom:10px}
+#predict .kind{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--grad);font-weight:600;margin-bottom:6px}
+#predict .num{display:flex;gap:8px;align-items:center}
+#pnum{width:120px;background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:8px;padding:8px 10px;color:inherit;font:600 16px "JetBrains Mono",monospace}
+#ptxt{width:100%;box-sizing:border-box;background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:8px;padding:8px 10px;color:inherit;font:inherit;resize:vertical}
+#pnum:focus,#ptxt:focus{outline:none;border-color:var(--grad)}
+#predict .pts{margin:6px 0 0;padding-left:20px} #predict .pts li{margin:4px 0}
+.opts{display:flex;flex-direction:column;gap:8px}
+button{font:inherit;color:inherit}
+.opt{background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:8px;padding:9px 12px;text-align:left;cursor:pointer}
+.opt:hover:not(:disabled){border-color:var(--grad)}
+.opt.right{border-color:#83C167;background:rgba(131,193,103,.12)}
+.opt.wrong{border-color:var(--loss);background:rgba(252,98,85,.10)}
+.opt:disabled{cursor:default}
+.opt .why{display:block;margin-top:5px;font-size:13px;color:var(--dim);line-height:1.4}
+.fb{margin-top:10px;color:var(--dim);min-height:1em}
+.btn{background:rgba(255,255,255,.07);border:1px solid var(--line);border-radius:8px;padding:7px 12px;cursor:pointer}
+.btn:hover{background:rgba(255,255,255,.13)}
+.btn.primary{border-color:var(--grad);color:var(--grad)}
+.rate{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.btn:disabled{opacity:.4;cursor:default}
+.opt:focus-visible,.btn:focus-visible,.ib:focus-visible{outline:2px solid var(--grad);outline-offset:2px}
+#tweak{width:340px}
+#tweak label{display:flex;justify-content:space-between;font-size:13px;color:var(--dim)}
+#tweak input[type=range]{width:100%;accent-color:var(--step)}
+#tweak .res{font-size:13px;margin:8px 0 10px;min-height:2.8em}
+#tweak .row{display:flex;gap:8px}
+
+/* caption */
+#caption{position:absolute;left:50%;bottom:78px;transform:translateX(-50%);width:min(880px,calc(100% - 32px));
+  text-align:center;pointer-events:none}
+#chapname{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--dim);margin-bottom:4px}
+#captext{display:inline-block;font-size:clamp(15px,1.7vw,19px);line-height:1.5;background:rgba(11,13,16,.75);
+  padding:8px 16px;border-radius:10px;transition:opacity .35s}
+#captext.fade{opacity:0}
+#captext:empty{display:none}
+body.nocap #caption{opacity:0}
+#voicestart{position:absolute;left:50%;top:58%;transform:translate(-50%,-50%);font-size:17px;padding:12px 22px;display:none;z-index:5;background:var(--panel)}
+#voicestart.show{display:block}   /* transcript hidden: the chapter map still names the chapter */
+
+/* control bar + chapter map */
+#bar{transition:transform .3s,opacity .3s}
+body.nobar #bar{transform:translateY(100%);opacity:0;pointer-events:none}
+body.nobar #caption{bottom:20px}
+body.nobar #nextep,body.nobar #resend{bottom:24px}
+body.nobar #code{bottom:24px}
+body.nobar #hint{opacity:0}
+#barshow{position:absolute;right:12px;bottom:12px;z-index:6;display:none;opacity:.35;transition:opacity .2s}
+#barshow:hover,#barshow:focus-visible{opacity:1}
+body.nobar #barshow{display:flex}
+#bar{position:absolute;left:0;right:0;bottom:0;height:66px;display:flex;align-items:center;gap:10px;padding:0 16px;
+  background:linear-gradient(transparent,rgba(0,0,0,.75))}
+.ib{width:36px;height:36px;border-radius:50%;border:1px solid var(--line);background:rgba(255,255,255,.06);
+  display:grid;place-items:center;cursor:pointer;flex:none}
+.ib:hover{background:rgba(255,255,255,.14)}
+.ib svg{width:16px;height:16px;fill:currentColor}
+.ib.on{color:var(--grad);border-color:var(--grad)}
+#track{flex:1;position:relative;height:44px;cursor:pointer;min-width:80px}
+#segs{position:absolute;left:0;right:0;bottom:12px;height:6px;display:flex;gap:4px}
+.seg{position:relative;height:100%;background:rgba(255,255,255,.14);border-radius:3px}
+.seg i{position:absolute;inset:0;width:0;background:var(--fg);border-radius:3px}
+.seg .tick{position:absolute;top:0;bottom:0;width:1px;background:rgba(0,0,0,.6)}
+.seg span{position:absolute;bottom:12px;left:0;font-size:11px;color:var(--dim);white-space:nowrap;pointer-events:none;
+  overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.seg.cur span{color:var(--fg)}
+#time{font:12px "JetBrains Mono",monospace;color:var(--dim);flex:none;min-width:84px;text-align:right}
+#speed{background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:8px;color:var(--fg);padding:5px;font:12px Inter;flex:none}
+
+/* series: next-episode button on the last beat */
+#nextep{position:absolute;right:16px;bottom:84px;z-index:4;text-decoration:none;color:var(--grad);display:none}
+#nextep.show{display:inline-block}
+/* saved answers: the card (P) and its button on the last beat */
+#results{left:50%;top:46%;transform:translate(-50%,-50%);width:min(560px,calc(100vw - 32px));max-width:none;max-height:calc(100vh - 190px);overflow:auto;z-index:7;background:#0f1217}
+#results ul{list-style:none;margin:10px 0 0;padding:0} #results li{padding:6px 0;border-top:1px solid var(--line);font-size:14px}
+#results li span{display:block;font-size:12px;color:var(--dim)} #results .s2 span{color:var(--b,#83C167)} #results .s0 span{color:var(--loss)}
+#resend{position:absolute;left:16px;bottom:100px;z-index:4;display:none} #resend.show{display:inline-block}
+
+/* code panel */
+#code{position:absolute;top:16px;right:16px;bottom:84px;width:min(460px,calc(100vw - 32px));z-index:5;
+  background:rgba(10,12,16,.95);border:1px solid var(--line);border-radius:12px;padding:16px;
+  transform:translateX(calc(100% + 24px));transition:transform .35s ease;overflow:auto}
+#code.open{transform:none}
+@media (min-width:900px){ #code{width:min(460px,calc(40vw - 32px))}
+  body.codeopen #stage{width:calc(100% - min(492px,40vw)) !important}
+  body.codeopen #caption{left:calc((100% - min(492px,40vw)) / 2);width:min(880px,calc(100% - min(492px,40vw) - 32px))}
+  body.codeopen .card:not(#predict):not(#cmap){max-width:min(420px,calc(100vw - min(492px,40vw) - 32px))} }
+#code h4{margin:0 0 4px;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--dim)}
+#code p{color:var(--dim);font-size:13px;margin:0 0 10px}
+#code pre{margin:0;font:13px/1.6 "JetBrains Mono",monospace;white-space:pre;color:#d7dae0}
+#code .ln{display:block;padding:0 6px;margin:0 -6px;border-radius:4px}
+#code .ln.hot{background:rgba(244,211,69,.13);box-shadow:inset 3px 0 0 var(--grad)}
+#code .kind{display:inline-block;font-size:10px;letter-spacing:.08em;text-transform:uppercase;border:1px solid var(--line);border-radius:4px;padding:1px 6px;margin-right:6px;color:var(--fg)}
+#codevars{margin-top:12px;border-top:1px solid var(--line);padding-top:8px;font:12.5px/1.6 "JetBrains Mono",monospace}
+#codevars:empty{display:none}
+#codevars b{color:var(--grad);font-weight:500}
+#code .cm{color:#6b7480} #code .kw{color:#c792ea} #code .nu{color:#f78c6c}
+
+#tooltip{position:fixed;pointer-events:none;background:rgba(10,12,16,.95);border:1px solid var(--line);border-radius:8px;
+  padding:7px 10px;font:12px/1.5 "JetBrains Mono",monospace;opacity:0;transition:opacity .12s;z-index:10;white-space:nowrap}
+#hint{position:absolute;left:16px;bottom:74px;font-size:12px;color:var(--dim);pointer-events:none;transition:opacity .4s}
+#err{position:absolute;inset:auto 16px 90px 16px;color:var(--loss);font:13px monospace;display:none}
+.hidden{visibility:hidden}
+
+@media (max-width:760px){
+  .card{max-width:calc(100vw - 20px);left:10px;top:10px;padding:10px 12px;font-size:13px}
+  .seg span{display:none}
+  #time{display:none} #speed{display:none}
+  #caption{bottom:70px}
+  #tweak{width:calc(100vw - 20px)}
+  #bar{gap:6px;padding:0 10px}
+  #hint{display:none}
+  #resend,body.nobar #resend{bottom:188px}
+  #resbtn{display:none}   /* phones: the last beat has the button */
+  #recap{padding:14px 16px} #recap li{font-size:14px;margin:5px 0}
+}
+@media (prefers-reduced-motion:reduce){
+  #captext,#code,#tooltip,#hint{transition:none}
+}
+/* @end:core */
+/* @engine:formula-css */
+/* ml-explainer engine CSS: the Math Formula lab (formula.js). Edit here, then run scripts/sync-engine.mjs. */
+#mlab{position:absolute;inset:0;--in:0;--chalk:#f1ede4;--rule:rgba(241,237,228,.07);color:var(--chalk);pointer-events:none;
+  background:linear-gradient(var(--rule) 1px,transparent 1px) 0 0/36px 36px,linear-gradient(90deg,var(--rule) 1px,transparent 1px) 0 0/36px 36px,
+    radial-gradient(ellipse at 50% 30%,#181a24 0%,#0e0f15 60%,#090a0d 100%);
+  box-shadow:inset 0 0 0 1px rgba(241,237,228,.10)}
+#mlab>header{position:absolute;top:18px;left:0;right:0;display:flex;justify-content:center;align-items:baseline;gap:14px;opacity:var(--in)}
+#mlab .badge{font-size:12px;font-weight:700;letter-spacing:.22em;text-transform:uppercase;padding:5px 12px;border:1px solid rgba(241,237,228,.45);border-radius:4px}
+#mlabsub{font-size:13px;color:#a7adbd;letter-spacing:.02em}
+#mlabeq{position:absolute;left:50%;top:15%;transform:translate(-50%,calc((1 - var(--in)) * 18px)) scale(calc(.94 + .06 * var(--in)));
+  font-size:clamp(22px,3.3vw,46px);white-space:nowrap;max-width:calc(100vw - 24px);opacity:var(--in)}
+#mlabeq .katex-display{margin:0}
+#mlab .ft{color:var(--tc);transition:none}
+#mlab.focusing #mlabeq .ft{opacity:.22}
+#mlab.focusing #mlabeq .ft.on{opacity:1;text-shadow:0 0 18px var(--tc),0 0 2px var(--tc)}
+#mlab.focusing #mlabeq .ft.on .ft{opacity:1}
+#mlabnote{position:absolute;left:50%;top:calc(15% + clamp(90px,11vw,165px));transform:translateX(-50%);display:flex;gap:10px;
+  max-width:min(900px,calc(100vw - 32px));justify-content:center}
+#mlabnote>div{border-left:3px solid var(--tc);background:rgba(241,237,228,.05);padding:7px 12px;border-radius:0 8px 8px 0;font-size:14px;max-width:420px}
+#mlabnote b{color:var(--tc);margin-right:8px}
+#mlabnote b .katex-display,#mlabnote b .katex-inline{display:inline;margin:0}
+#mlabnote i{display:block;font-style:normal;color:#a7adbd;font-size:13px;margin-top:2px}
+#mlabnote u{text-decoration:none;font:500 12px "JetBrains Mono",monospace;color:#a7adbd;border:1px solid rgba(241,237,228,.2);border-radius:4px;padding:0 5px;margin-left:4px}
+#mlabnote em{font-style:normal;color:var(--step)}
+#mlabwrong{position:absolute;left:50%;top:calc(15% + clamp(90px,11vw,165px));transform:translateX(-50%);width:min(720px,calc(100vw - 32px));box-sizing:border-box;
+  border:1px solid rgba(252,98,85,.55);background:rgba(30,14,14,.92);border-radius:10px;padding:10px 16px;z-index:2}
+#mlabwrong h4{margin:0 0 4px;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--loss);font-weight:700}
+#mlabwrong .katex-display{margin:2px 0;text-align:left} #mlabwrong .katex-display>.katex{text-align:left}
+#mlabwrong .bad{color:var(--loss);position:relative;display:inline-block;font-size:clamp(15px,1.7vw,22px)}
+#mlabwrong .bad::after{content:"";position:absolute;left:-4px;right:-4px;top:52%;border-top:2px solid var(--loss);transform:rotate(-2deg)}
+#mlabwrong p{margin:4px 0;font-size:14px;color:var(--chalk)}
+#mlabwrong .good{color:#83C167;font-size:clamp(15px,1.7vw,22px)}
+#mlabbody{position:absolute;left:4%;right:4%;top:max(40%,calc(15% + clamp(90px,11vw,165px) + 100px));bottom:170px;display:flex;gap:3%;opacity:var(--in)}
+#mlabpad{flex:1 1 58%;min-width:0;height:100%}
+#mlabpad text:not([fill]){fill:var(--chalk)} #mlabpad text:not([font-size]){font-size:15px}
+#mlabboard{flex:1 1 40%;min-width:0;overflow:hidden}
+#mlabboard h4{margin:0 0 8px;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#a7adbd;font-weight:600}
+#mlabboard.empty h4{opacity:0}
+#mlabsteps{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}
+#mlabsteps li{display:grid;grid-template-columns:24px 1fr;column-gap:10px;align-items:center;padding:4px 8px;border-radius:8px}
+#mlabsteps li .n{grid-row:span 2;font:600 12px "JetBrains Mono",monospace;color:#a7adbd}
+#mlabsteps li .ex{font-size:clamp(15px,1.6vw,21px);overflow:hidden}
+#mlabsteps li .ex .katex-display{margin:0;text-align:left}
+#mlabsteps li .ex .katex-display>.katex{text-align:left}
+#mlabsteps li .op,#mlabsteps li .why{display:none;font-size:13px;color:#a7adbd}
+#mlabsteps li.cur{background:rgba(241,237,228,.05);outline:1px solid rgba(241,237,228,.14)}
+#mlabsteps li.cur .why{display:block;grid-column:2}
+#mlabsteps li.cur .fev{color:var(--grad);text-shadow:0 0 12px rgba(244,211,69,.55)}
+#mlabsteps li.cur .fres{color:var(--step);text-shadow:0 0 12px rgba(255,159,67,.55)}
+@media (max-width:760px){
+  #mlabeq{top:9%;font-size:clamp(17px,5.4vw,26px)} #mlabnote{top:calc(9% + 84px);flex-direction:column;align-items:stretch;width:calc(100vw - 32px)}
+  #mlabnote>div{max-width:none;font-size:13px;padding:5px 10px} #mlabwrong{top:calc(9% + 84px)}
+  #mlabbody{flex-direction:column;top:max(33%,calc(9% + 84px + 130px));bottom:200px;gap:8px} #mlabpad{flex:0 0 38%} #mlabboard{flex:1 1 auto}
+  #mlabsteps li .ex{font-size:13px;overflow-x:auto} #mlabpad text{font-size:20px}
+}
+/* @end:formula-css */
+/* ---------- [TOPIC] CSS ---------- */
+:root{
+  --bg:#0b0d10; --fg:#e6e8eb; --dim:#8b95a3; --faint:#454d58;
+  --panel:rgba(15,18,23,.88); --line:rgba(255,255,255,.09);
+  --w:#58C4DD; --b:#83C167; --loss:#FC6255; --grad:#F4D345; --step:#FF9F43; --mem:#5CD0B3; --rul:#C792EA;
+}
+#gl{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none}
+.cw{color:var(--w)} .cb{color:var(--b)} .cl{color:var(--loss)} .cg{color:var(--grad)} .cs{color:var(--step)} .cm{color:var(--mem)} .cr{color:var(--rul)}
+b.cw,b.cb,b.cl,b.cg,b.cs,b.cm,b.cr{font-weight:600}
+#side{position:absolute;top:16px;right:16px;width:270px;display:flex;flex-direction:column;gap:10px;pointer-events:none}
+#side .panel{position:relative;pointer-events:auto;transform-origin:0 0;will-change:transform}
+.ptitle{font-size:11px;letter-spacing:.04em;color:var(--dim);padding:10px 12px 0}
+#inset svg,#losschart svg{display:block;width:100%;height:auto}
+#readout{display:flex;justify-content:space-between;font:12px 'JetBrains Mono',monospace;padding:0 12px 10px}
+#arithbody .row{transition:none}
+#tweak{top:auto;bottom:178px;width:330px}
+@media (max-width:760px){
+  #side{width:190px;top:10px;right:10px}
+  .card{max-width:calc(100vw - 20px)}
+  #eq .katex{font-size:1.1em}
+  #mlabnote i{display:none !important}   /* phones: the notes would cover the pad */
+  #predict,#tweak{top:10px;bottom:auto;left:10px;transform:none;z-index:3}
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <canvas id="gl" tabindex="0" aria-label="3D view of a narrow loss ravine. Drag to orbit, scroll or pinch to zoom."></canvas>
+  <div id="labels"></div>
+  <div id="title"><h1>Momentum and Adam</h1><p>How an optimizer gets out of a ravine by remembering</p></div>
+
+  <div id="side">
+    <div id="inset" class="panel">
+      <div class="ptitle" id="insetTitle">growth (cm) against sunlight</div>
+      <svg id="dataSvg" viewBox="0 0 280 200" aria-label="Three seedlings and the current line"></svg>
+      <div id="readout"></div>
+    </div>
+    <div id="losschart" class="panel">
+      <div class="ptitle">Loss after each step</div>
+      <svg id="lossSvg" viewBox="0 0 280 160"></svg>
+    </div>
+  </div>
+
+  <div id="eq" class="card"><h4>Gradient descent with momentum</h4><div id="eqbody"></div></div>
+  <div id="arith" class="card"><h4>What memory does to a run of equal pushes</h4><div id="arithbody"></div></div>
+  <div id="recap" class="card">
+    <h4>Recap</h4>
+    <ol>
+      <li>In a <b class="cl">ravine</b>, the steep direction limits the learning rate and the flat direction pays for it: plain descent zig-zags.</li>
+      <li><b class="cm">Momentum</b> steps along a fading sum of past slopes, v ← βv + g. Pushes that flip cancel; pushes that agree pile up.</li>
+      <li><b class="cr">Adam</b> adds a ruler per parameter: it divides the remembered slope by its usual size, so each step is about α whatever the slope's scale.</li>
+    </ol>
+  </div>
+
+  <div id="tweak" class="card">
+    <h4>Your turn</h4>
+    <label><span>momentum <b class="cm">β</b> (η stays at 0.04)</span><b id="bev" class="cm">0.90</b></label>
+    <input id="be" type="range" min="0" max="0.98" step="0.01" value="0.9" aria-label="momentum beta">
+    <div style="font-size:12px;color:var(--dim)">A real setting, chosen before training. Click the surface to start from there.</div>
+    <div class="res" id="tres"></div>
+    <div class="row"><button class="btn" id="trun">↻ Replay</button><button class="btn primary" id="tnext">Continue ▸</button></div>
+  </div>
+
+  <div id="hint">drag to orbit · scroll / pinch to zoom · right-drag to pan</div>
+<!-- @engine:formula-html -->
+  <!-- ml-explainer engine HTML: the Math Formula lab (formula.js). Inert unless the topic declares FORMULA. Edit here, then run scripts/sync-engine.mjs. -->
+  <section id="mlab" class="hidden" aria-label="Math Formula" style="opacity:0">
+    <header><span class="badge">Math Formula</span><span id="mlabsub"></span></header>
+    <div id="mlabeq"></div>
+    <div id="mlabnote" class="hidden" style="opacity:0"></div>
+    <div id="mlabwrong" class="hidden" style="opacity:0"></div>
+    <div id="mlabbody"><svg id="mlabpad" viewBox="0 0 640 360" aria-label="Intuition pad"></svg><div id="mlabboard" class="empty"><h4>Worked example</h4><ol id="mlabsteps"></ol></div></div>
+  </section>
+<!-- @end:formula-html -->
+<!-- @engine:chrome -->
+  <!-- ml-explainer engine HTML: caption, code panel, control bar. Edit here, then run scripts/sync-engine.mjs. -->
+  <div id="predict" class="card" role="group" aria-label="Checkpoint"></div>
+  <div id="cmap" class="card" aria-label="Concept map" style="opacity:0"></div>
+  <aside id="code" aria-label="Code for this scene"><h4>The code for this scene</h4><p id="codenote"></p><pre id="codepre"></pre><div id="codevars" aria-label="Variables at this step"></div></aside>
+  <div id="caption" aria-live="polite"><div id="chapname"></div><div id="captext"></div></div>
+  <div id="results" class="card hidden" role="dialog" aria-label="Your answers"></div>
+  <button id="resend" class="btn">Your answers ▸</button>
+  <a id="nextep" class="btn primary" href="#">Next episode ▸</a>
+  <div id="err"></div>
+  <button id="voicestart" class="btn primary">▶ Play with narration</button>
+  <div id="bar">
+    <button class="ib" id="prev" title="Previous beat (←)" aria-label="Previous beat"><svg viewBox="0 0 16 16"><path d="M3 2h2v12H3zM14 2v12L6 8z"/></svg></button>
+    <button class="ib" id="play" title="Play / pause (space)" aria-label="Play"><svg viewBox="0 0 16 16" id="playicon"><path d="M4 2l10 6-10 6z"/></svg></button>
+    <button class="ib" id="next" title="Next beat (→)" aria-label="Next beat"><svg viewBox="0 0 16 16"><path d="M11 2h2v12h-2zM2 2v12l8-6z"/></svg></button>
+    <div id="track" role="slider" aria-label="Timeline" tabindex="0"><div id="segs"></div></div>
+    <div id="time">0:00 / 0:00</div>
+    <select id="speed" aria-label="Playback speed"><option value="0.75">0.75×</option><option value="1" selected>1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="2">2×</option></select>
+    <button class="ib" id="voicebtn" title="Turn on narration (V)" aria-label="Narration" aria-pressed="false"><svg viewBox="0 0 16 16" id="voiceicon"></svg></button>
+    <button class="ib on" id="capbtn" title="Hide transcript (T)" aria-label="Transcript" aria-pressed="true"><svg viewBox="0 0 16 16"><path d="M2 3h12a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H2a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zm.5 1.5v7h11v-7zM7 6.6l-.9.6A1.2 1.2 0 0 0 5 6.6a1.4 1.4 0 0 0 0 2.8 1.2 1.2 0 0 0 1.1-.6l.9.6A2.3 2.3 0 0 1 5 10.5a2.5 2.5 0 0 1 0-5 2.3 2.3 0 0 1 2 1.1zm5 0l-.9.6a1.2 1.2 0 0 0-1.1-.6 1.4 1.4 0 0 0 0 2.8 1.2 1.2 0 0 0 1.1-.6l.9.6a2.3 2.3 0 0 1-2 1.1 2.5 2.5 0 0 1 0-5 2.3 2.3 0 0 1 2 1.1z"/></svg></button>
+    <button class="ib" id="codebtn" title="Show code (C)" aria-label="Show code"><svg viewBox="0 0 16 16"><path d="M5.5 3.5L1 8l4.5 4.5 1.1-1.1L2.2 8l3.4-3.4zM10.5 3.5L9.4 4.6 12.8 8l-3.4 3.4 1.1 1.1L15 8z"/></svg></button>
+    <button class="ib" id="resbtn" title="Your answers (P)" aria-label="Your answers"><svg viewBox="0 0 16 16"><path d="M6 11.2L2.8 8l-1.2 1.2L6 13.6 14.4 5.2 13.2 4z"/></svg></button>
+    <button class="ib" id="viewbtn" title="Reset view to the script (R)" aria-label="Reset view"><svg viewBox="0 0 16 16"><path d="M8 2a6 6 0 1 0 6 6h-2a4 4 0 1 1-1.2-2.8L8.5 7.5H14V2l-1.8 1.8A6 6 0 0 0 8 2z"/></svg></button>
+    <button class="ib" id="barbtn" title="Hide controls (H)" aria-label="Hide controls"><svg viewBox="0 0 16 16"><path d="M8 3C4.4 3 1.7 5.4.6 8c1.1 2.6 3.8 5 7.4 5s6.3-2.4 7.4-5C14.3 5.4 11.6 3 8 3zm0 8.2A3.2 3.2 0 1 1 8 4.8a3.2 3.2 0 0 1 0 6.4zM8 6.4a1.6 1.6 0 1 0 0 3.2 1.6 1.6 0 0 0 0-3.2z"/></svg></button>
+  </div>
+  <button class="ib" id="barshow" title="Show controls (H)" aria-label="Show controls"><svg viewBox="0 0 16 16"><path d="M8 3C4.4 3 1.7 5.4.6 8c1.1 2.6 3.8 5 7.4 5s6.3-2.4 7.4-5C14.3 5.4 11.6 3 8 3zm0 8.2A3.2 3.2 0 1 1 8 4.8a3.2 3.2 0 0 1 0 6.4zM8 6.4a1.6 1.6 0 1 0 0 3.2 1.6 1.6 0 0 0 0-3.2z"/></svg></button>
+  <div id="tooltip"></div>
+<!-- @end:chrome -->
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+/* =====================================================================
+   1. [TOPIC] THE RUNNING EXAMPLE: fit growth = w·sunlight + b to three seedlings by MSE.
+      Sunlight is relative to the average day. In hours the loss is a gentle valley; the same data in
+      ten-minute blocks (6 per hour) is a ravine. Every path, arrow and number comes from these lines.
+   ===================================================================== */
+const HOURS = [-1, 0, 1], Y = [0, 3, 3], UNIT = 6;         // 6 ten-minute blocks in an hour
+const X = HOURS.map(h => h * UNIT);
+const W_STAR = 1.5 / UNIT, B_STAR = 2, L_MIN = 0.5;        // least squares: w* = Σxy/Σx², b* = mean of y
+function loss(w, b) { let s = 0; for (let i = 0; i < 3; i++) { const r = w*X[i] + b - Y[i]; s += r*r; } return s / 3; }
+function grad(w, b) { let a = 0, c = 0; for (let i = 0; i < 3; i++) { const r = w*X[i] + b - Y[i]; a += r*X[i]; c += r; } return [2*a/3, 2*c/3]; }
+const lamW = u => 2 * HOURS.reduce((a, h) => a + (h*u) ** 2, 0) / 3;     // curvature across, for a unit of u blocks per hour
+const LAM_W = lamW(UNIT), LAM_B = 2;
+// the same loss for any unit u, as a function of the distance to the best fit (exact: x is centred, so there is no cross term)
+const lossAt = (u, dw, db) => L_MIN + lamW(u) / 2 * dw*dw + db*db;
+
+const ETA = 0.04, BETA = 0.7, ALPHA = 0.1, B1 = 0.9, B2 = 0.999, EPS = 1e-8, SUM = 3;   // SUM: loss as a sum over 3 seedlings instead of a mean
+function run(c) {
+  const k = c.k || 1, n = c.n ?? 60; let w = c.w0 ?? 0, b = c.b0 ?? 0, v = [0, 0], m = [0, 0], s = [0, 0]; const pts = [];
+  for (let t = 0; t <= n; t++) {
+    const g = grad(w, b).map(x => x * k), L = loss(w, b) * k, p = { t, w, b, L, g, v0: v }; let d;
+    if (c.kind === 'adam') {
+      m = m.map((x, i) => B1*x + (1 - B1)*g[i]); s = s.map((x, i) => B2*x + (1 - B2)*g[i]*g[i]);
+      p.m = m; p.s = s; p.mh = m.map(x => x / (1 - B1 ** (t + 1))); p.rt = s.map(x => Math.sqrt(x / (1 - B2 ** (t + 1))));
+      d = p.mh.map((x, i) => -ALPHA * x / (p.rt[i] + EPS));
+    } else { v = v.map((x, i) => (c.beta || 0)*x + g[i]); d = v.map(x => -c.lr * x); }
+    p.v = v; p.d = d; pts.push(p);
+    if (!isFinite(L) || L > 5e3) break;
+    w += d[0]; b += d[1];
+  }
+  return pts;
+}
+const CONFIG = {
+  gd:      { lr: ETA },
+  gdBig:   { lr: 0.044, n: 14 },
+  gdSmall: { lr: 0.01 },
+  gdHuge:  { lr: ETA / (1 - BETA), n: 2 },
+  gdSum:   { lr: ETA, k: SUM, n: 2 },
+  mom:     { lr: ETA, beta: BETA },
+  momSum:  { lr: ETA, beta: BETA, k: SUM, n: 2 },
+  adam:    { kind: 'adam' },
+  adamSum: { kind: 'adam', k: SUM },
+  user:    { lr: ETA, beta: 0.9 },
+};
+const PATHS = {}; for (const k in CONFIG) PATHS[k] = run(CONFIG[k]);
+// first step after which the loss stays within 0.01 of the best possible
+const settle = pts => { let k = pts.length - 1; while (k >= 0 && pts[k].L - L_MIN < 0.01) k--; return k + 1; };
+const SETTLE = { gd: settle(PATHS.gd), mom: settle(PATHS.mom), adam: settle(PATHS.adam) };
+
+const fmt = (v, d = 2) => (v < 0 && Math.abs(v).toFixed(d) != 0 ? '−' : '') + Math.abs(v).toFixed(d);
+const tx = (v, d = 2) => fmt(v, d).replace('−', '-');
+const G = PATHS.gd, M = PATHS.mom, A = PATHS.adam;
+const P0 = G[0], M1 = M[1], M2 = M[2], A0 = A[0];
+const MEM = M1.v0.map(x => -ETA*BETA*x), PUSH = M1.g.map(x => -ETA*x);          // the second momentum step, as two moves
+const RAW = A0.m.map((x, i) => -ALPHA * x / (Math.sqrt(A0.s[i]) + EPS));        // Adam's first step without bias correction
+const PILE = 1 / (1 - BETA), FLIP = 1 / (1 + BETA);                             // sums of 1+β+β²+… and 1−β+β²−…
+
+/* World: b runs left → right along the ravine, w runs across it (away from the viewer), height is the loss. Same scale for w and b. */
+const SC = 3, B_MID = 1.6, HS = 0.2, HX = 7.2, HZ = 1.95, HCAP = 9;
+const bx = b => (b - B_MID) * SC, wz = w => -(w - W_STAR) * SC, xb = x => x / SC + B_MID, zw = z => W_STAR - z / SC;
+const hgt = (w, b, k = 1) => Math.min(loss(w, b) * k * HS, HCAP);
+
+/* =====================================================================
+   2. [TOPIC] THE SCRIPT
+   ===================================================================== */
+const V = {
+  start:  { az: -0.5, el: 0.42, dist: 15,  tx: 0,    ty: 0.9, tz: 0 },
+  valley: { az: -0.62, el: 0.5, dist: 14,  tx: 0.4,  ty: 0.6, tz: 0 },
+  squeeze:{ az: -0.95, el: 0.36, dist: 13, tx: 0.6,  ty: 1.2, tz: 0 },
+  along:  { az: -1.3, el: 0.3, dist: 12,   tx: 0.6,  ty: 1.0, tz: 0 },
+  first:  { az: -0.12, el: 1.08, dist: 6,  tx: -4.0, ty: 0.8, tz: 0.1 },
+  top:    { az: 0.0001, el: 1.22, dist: 11.5, tx: -1.0, ty: 0.3, tz: 0.5 },
+  topL:   { az: 0.0001, el: 1.25, dist: 7.6, tx: -2.6, ty: 0.3, tz: 0.35 },
+  climb:  { az: -0.75, el: 0.5, dist: 13,  tx: -1.6, ty: 1.4, tz: 0 },
+  crawl:  { az: 0.35, el: 0.7, dist: 10.5, tx: -2.0, ty: 0.5, tz: 0.2 },
+  heavy:  { az: -0.45, el: 0.62, dist: 8,  tx: -3.4, ty: 0.7, tz: 0 },
+  two:    { az: -0.0001, el: 1.2, dist: 5, tx: -3.9, ty: 0.9, tz: -0.15 },
+  twoLow: { az: -0.3, el: 0.85, dist: 5.4, tx: -3.7, ty: 0.9, tz: -0.1 },
+  race:   { az: 0.18, el: 0.82, dist: 11,  tx: -1.2, ty: 0.4, tz: 0.4 },
+  blast:  { az: -0.95, el: 0.4, dist: 18,  tx: -1.5, ty: 3.0, tz: 0 },
+  sum:    { az: -0.7, el: 0.42, dist: 21,  tx: 0.2,  ty: 3.0, tz: 0 },
+  ruler:  { az: -0.15, el: 1.05, dist: 8,  tx: -3.6, ty: 1.2, tz: -0.2 },
+  floor:  { az: 0.3, el: 0.72, dist: 6.4,  tx: 1.2,  ty: 0.2, tz: 0.2 },
+  far:    { az: -0.35, el: 0.6, dist: 17,  tx: 0,    ty: 0.6, tz: 0 },
+};
+const CHAPTERS = ['The ravine', 'The zig-zag', 'Give it memory', 'The velocity rule', 'A ruler each', 'Where they fail', 'Make it yours'];
+const LINEAR = new Set(['gN', 'mN', 'aN']);
+const W = '<b class="cw">w</b>', B = '<b class="cb">b</b>';
+
+const BEATS = [
+  { ch: 0, dur: 4.5, T: 1, set: { titleOp: 1, surfOp: 0.35, u: 6, cam: V.start }, cap: '' },
+  { ch: 0, set: { titleOp: 0, surfOp: 0, u: 1, insetOp: 1, insetHero: 1 }, code: 'data',
+    cap: `Three seedlings: how much sunlight each one got, compared with an average day, and how far it grew. We want a line through them, slope ${W} and height ${B}. We start knowing nothing, with both at zero.` },
+  { ch: 0, T: 3, set: { insetHero: 0, surfOp: 1, floorOp: 1, minOp: 1, cam: V.valley }, code: 'data',
+    cap: `Every line we could draw is one spot on this floor: ${B} runs left to right, ${W} runs front to back. The height is the <b class="cl">loss</b>, how badly that line misses. The best line is the lowest point.` },
+  { ch: 0, T: 6, set: { u: 6, cam: V.squeeze },
+    cap: () => `Now watch what happens if we write the sunlight in ten-minute blocks instead of hours. Same seedlings, same best line. But every sunlight number is ${UNIT} times bigger, so each nudge to ${W} matters ${UNIT} times more, and the walls shoot up.` },
+  { ch: 0, T: 3, set: { ballOp: 1, startLab: 1, cam: V.along },
+    cap: `That is a ravine: very steep across, almost flat along. Deep networks have the same lopsidedness: a few steep directions, and many that are nearly flat. So how do you get to the bottom of one quickly?` },
+
+  { ch: 1, T: 3, set: { startLab: 0, minOp: 0.2, compOp: 1, pushOp: 1, arK: '0', cam: V.first }, code: 'gd',
+    cap: () => `Start with what you know: gradient descent, one step straight downhill. But look where downhill points. The slope across is ${fmt(Math.abs(P0.g[0]), 0)}, the slope along only ${fmt(Math.abs(P0.g[1]), 0)}, so the <b class="cs">arrow</b> aims at the opposite wall, not at the goal.` },
+  { ch: 1, set: { cam: V.topL, compOp: 0 }, code: 'gd', cap: () => `Take a learning rate of ${ETA}. Before we let it run:`,
+    tests: [1], predict: { q: 'What will the first ten steps look like?',
+      options: ['A straight run along the floor to the lowest point', 'Bouncing from wall to wall, creeping forward', 'One drop to the floor, then smoothly along it'], correct: 1, retry: true,
+      whys: ['Downhill here is almost entirely across the ravine, so no step aims along the floor.',
+             'Right: each step is mostly sideways, big enough to cross the floor and climb the other wall.',
+             'That needs a gentler step. At this learning rate the sideways move overshoots the floor every time.'],
+      explain: 'It zig-zags. The steep direction dominates every step, and the useful direction gets the leftovers.' } },
+  { ch: 1, T: 7, set: { pushOp: 0, gOp: 1, gN: 20, chartOp: 1, chart: 'gd', cam: V.top }, code: 'gd',
+    cap: () => `It ricochets. Nearly all the effort goes sideways and is undone by the next step. After ten steps the loss is still ${fmt(G[10].L)}; the best possible is ${fmt(L_MIN)}.` },
+  { ch: 1, T: 5, set: { gKey: 'gdBig', gN: 14, chart: 'gdBig', cam: V.climb }, code: 'limit', role: 'limit',
+    cap: () => `So take bigger steps? At ${CONFIG.gdBig.lr}, only a tenth more, each bounce climbs higher up the walls. The steep direction sets a hard limit, 2 divided by its curvature of ${fmt(LAM_W, 0)}, and we were already just under it.` },
+  { ch: 1, T: 5, set: { gKey: 'gdSmall', gN: 20, chart: 'gdSmall', cam: V.crawl }, role: 'limit',
+    cap: `Smaller steps, then? The bouncing stops, and so does nearly everything else: it slides to the floor and crawls. One learning rate has to serve two directions. The steep one caps it, and the flat one starves.` },
+
+  { ch: 2, T: 3, set: { gKey: 'gd', gN: 6, histOp: 1, chartOp: 0, cam: V.topL },
+    cap: `But the zig-zag contains a clue. Split each push into its two parts. The <b class="cw">sideways parts</b> keep flipping: up, down, up, down. The <b class="cb">forward parts</b> always agree. Gradient descent forgets each push as soon as it has used it.` },
+  { ch: 2, T: 3, set: { histOp: 0, gOp: 0, gN: 0, ballOp: 1, mOp: 1, cam: V.heavy }, role: 'analogy',
+    cap: `So don't forget. Picture a heavy ball in the ravine. It has a <b class="cm">velocity</b>, and the slope under it can't replace that velocity, only nudge it. Its motion adds up all the slopes it has felt.` },
+  { ch: 2, T: 2, set: { cam: V.twoLow },
+    cap: () => `Where that picture breaks: there is no real mass here, and it moves in jumps. The "weight" is just a number we choose, β. With β = ${BETA}, the ball keeps ${BETA * 100}% of its velocity at every step.` },
+  { ch: 2, T: 2.5, set: { mN: 1 }, code: 'mom', lines: 5, 
+    cap: `Step one. There is no velocity to remember yet, so this is exactly gradient descent: across the floor and up the far wall.` },
+  { ch: 2, set: { memOp: 1, cam: V.two }, code: 'mom', lines: 5,
+    cap: () => `Step two is where it changes. The ball still carries ${BETA * 100}% of its last move, the <b class="cm">green-blue arrow</b>: further up this wall, and further along.` },
+  { ch: 2, set: { pushOp: 1, arK: '1' }, code: 'mom', lines: 4,
+    cap: `Now add the push from the slope here, in <b class="cs">orange</b>. The wall shoves it back across, while the floor still tilts forward.`,
+    tests: [2], predict: { q: 'Put the two arrows end to end. Where does this step go?',
+      options: ['Mostly across, back to the first wall', 'Mostly along the ravine', 'Almost nowhere: the arrows cancel'], correct: 1, retry: true,
+      whys: ['That is what the slope alone would do. The remembered move points the other way across, and eats most of it.',
+             'Right: across, the two arrows oppose each other; along, they point the same way.',
+             'Only the sideways parts cancel. The forward parts agree, so they add up.'],
+      explain: 'Along the ravine. The sideways parts nearly cancel and the forward parts add.' } },
+  { ch: 2, T: 3, set: { sumOp: 1, mN: 2 }, code: 'mom', lines: 5,
+    cap: `Along the ravine. Sideways, the push and the memory nearly cancel. Forward, they add. Nobody told the ball which direction was useful; remembering was enough to reveal it.` },
+  { ch: 2, T: 7, set: { memOp: 0, pushOp: 0, sumOp: 0, mN: 20, gOp: 0.55, gN: 20, chartOp: 1, chart: 'gd,mom', cam: V.race }, code: 'mom',
+    cap: () => `Let both run at the same learning rate. The <b class="cm">heavy ball</b> sweeps down the ravine and settles, within 0.01 of the best loss, after ${SETTLE.mom} steps. <b class="cs">Plain descent</b> needs ${SETTLE.gd}.` },
+
+  { ch: 3, T: 3, set: { mN: 1, gOp: 0, chartOp: 0, memOp: 1, pushOp: 1, sumOp: 1, cam: V.two }, code: 'mom', role: 'derive',
+    cap: `What rule did we just run? Go back to that second step: what we kept, what the slope added, and the move they make together.` },
+  { ch: 3, T: 3, set: { eqOp: 1, morph: 1 }, code: 'mom', lines: [4, 5], role: 'derive',
+    cap: `First update the <b class="cm">velocity</b>: keep a fraction β of the old one and add the new <b class="cg">slope</b>. Then step against the velocity instead of against the slope. That one extra line is momentum.` },
+  { ch: 3, T: 2.5, set: { eqOp: 0, memOp: 0, pushOp: 0, sumOp: 0, mN: 6, arithOp: 1, arithN: 1, cam: V.crawl }, role: 'derive',
+    cap: () => `Why does it speed up along the floor? Suppose the same push arrives every step. The newest counts fully, the one before counts ${BETA}, the one before that ${fmt(BETA ** 2)}. Add up the fading pile and you get ${fmt(PILE)} pushes in every step.` },
+  { ch: 3, T: 2, set: { arithN: 2, cam: V.topL }, role: 'derive',
+    cap: () => `Across, the push flips sign every step, so the same pile alternates: plus, minus, plus. It shrinks to ${fmt(FLIP)} of a single push. One memory, two opposite effects: agreement is amplified, disagreement is damped.` },
+  { ch: 3, set: { arithOp: 0, mN: 2, cam: V.two }, cap: `Your turn to run the rule. This is step three, and we only look along the ravine, at ${B}.`,
+    tests: [2], predict: { kind: 'numeric', q: () => `Old velocity ${fmt(M2.v0[1])}, new slope ${fmt(M2.g[1])}, β = ${BETA}. What is the new velocity?`,
+      answer: () => M2.v[1], tol: 0.03, show: v => fmt(+v), hint: 'new velocity = β × old velocity + slope. Both are negative here.',
+      explain: () => `${BETA} × (${fmt(M2.v0[1])}) + (${fmt(M2.g[1])}) = ${fmt(M2.v[1])}. The slope got gentler, yet the velocity grew.` } },
+  { ch: 3, T: 3, set: { mN: 3, eqOp: 1, cam: V.heavy }, code: 'mom', lines: [4, 5],
+    cap: () => `The slope got gentler, yet the ball got faster, because the pushes agree. In one step ${B} moves by ${fmt(M2.d[1])}, more than twice what this slope alone would give.` },
+  { ch: 3, set: { eqOp: 0, cam: V.climb }, cap: () => `Along the floor, momentum acts like a learning rate ${fmt(PILE, 1)} times bigger. That suggests a shortcut.`,
+    tests: [3], predict: { kind: 'concept', q: () => `Why not skip the memory and use plain descent with η = ${fmt(CONFIG.gdHuge.lr)}?`,
+      options: ['It would work: the two are the same thing', 'The bigger steps would also apply across, and blow up', 'It would crawl, because the velocity is missing'], correct: 1, retry: true,
+      whys: ['They match only where the pushes agree. Where they flip, momentum shrinks the step and a bigger η enlarges it.',
+             'Right: a bigger η is bigger in every direction, including the one that was already at its limit.',
+             'The steps would be bigger, not smaller. The trouble is where they land.'],
+      explain: () => `A bigger η multiplies every direction. Across, the limit is ${fmt(2 / LAM_W, 3)}, so ${fmt(CONFIG.gdHuge.lr)} is far past it.` } },
+  { ch: 3, T: 4, set: { mOp: 0, mN: 0, gKey: 'gdHuge', gN: 2, gOp: 1, cam: V.blast }, role: 'misconception',
+    cap: () => `One step throws it clean out of the ravine: the loss goes from ${fmt(P0.L, 0)} to ${fmt(PATHS.gdHuge[1].L, 0)}, and the next lands above ${Math.floor(PATHS.gdHuge[2].L / 100) * 100}. Momentum isn't a bigger learning rate. It is bigger only where the slopes agree.` },
+
+  { ch: 4, T: 4, set: { gOp: 0, gKey: 'gd', gN: 0, kL: SUM, cam: V.sum }, code: 'sum',
+    cap: () => `Momentum has fixed the direction. But the step size is still fragile. Suppose a teammate adds up the three errors instead of averaging them. Same data, same best line, but every slope is now ${SUM} times steeper.` },
+  { ch: 4, T: 4, set: { gKey: 'gdSum', gOp: 1, gN: 2, mKey: 'momSum', mOp: 1, mN: 2, cam: V.blast }, code: 'sum', role: 'limit',
+    cap: () => `Both are thrown out on the first step, with the learning rate that worked a minute ago. A step is η times the slope, so when the slopes change scale, a carefully tuned η is suddenly wrong.` },
+  { ch: 4, T: 3, set: { gOp: 0, mOp: 0, gN: 0, mN: 0, gKey: 'gd', mKey: 'mom', kL: 1, compOp: 1, rulOp: 1, cam: V.ruler }, 
+    cap: () => `A slope of ${fmt(Math.abs(P0.g[0]), 0)} means nothing by itself. Is that a lot? For ${W} it's an ordinary slope; for ${B} it would be enormous. So give each parameter its own <b class="cr">ruler</b>: how big its slopes usually are.` },
+  { ch: 4, T: 3.5, set: { norm: 1 },
+    cap: `Now measure each slope with its own ruler: divide by its usual size. The long arrow shrinks, the short one grows, and both come out as one. The scale is gone, and only the direction is left.` },
+  { ch: 4, T: 5, set: { compOp: 0, rulOp: 0, norm: 0, aOp: 1, aN: 12, cam: V.race }, code: 'adam',
+    cap: () => `Put the two ideas together, <b class="cm">memory</b> for the direction and a <b class="cr">ruler</b> for the size, and you have Adam. Its first step moves both parameters by the same ${ALPHA}: a clean diagonal, not a leap at the wall.` },
+
+  { ch: 4, T: 2.5, set: { fl: 1, flEq: 0, flPad: 1, flFocus: '', flStep: 0 }, role: 'bridge',
+    cap: `Where does the ruler come from? The yellow bars are the slopes ${W} feels, step after step. Averaging them would let plus and minus cancel. So square them first, average, then take the root: the <b class="cr">violet band</b>, their typical size.` },
+  { ch: 4, set: { flEq: 1, flPad: 0 }, code: 'adam',
+    cap: `Here is the whole of Adam in one line: where to move each parameter next, given what it remembers about its slopes. We'll take it apart.` },
+  { ch: 4, set: { flFocus: 'm', flPad: 1 }, code: 'adam', lines: 4,
+    cap: `<b class="cm">m-hat</b> is the memory: momentum again, but as an average instead of a sum, so it stays the size of a slope. It follows the bars smoothly, a little late, and it decides the direction.` },
+  { ch: 4, set: { flFocus: 's' }, code: 'adam', lines: 5,
+    cap: `The square root of <b class="cr">s-hat</b> is the ruler: the usual size of this parameter's slopes. It has no sign, so it can't choose a direction. Most papers call it v; here v already means velocity.` },
+  { ch: 4, set: { flFocus: 'm,s' }, code: 'adam', lines: 8, cap: `Now divide the memory by the ruler.`,
+    tests: [5], predict: { kind: 'concept', q: 'Across the ravine, the slopes keep flipping sign. What does that do to Adam’s step in that direction?',
+      options: ['It shrinks: the memory cancels, the ruler does not', 'Nothing: the ruler makes every step the same size', 'It grows: flipping slopes make the ruler longer'], correct: 0, retry: true,
+      whys: ['Right: plus and minus cancel in the average, but squares are never negative, so the ruler stays long.',
+             'The ruler removes the scale of the slopes, not their disagreement. The memory on top still cancels.',
+             'A longer ruler is underneath the fraction, so it would make the step shorter, not longer.'],
+      explain: 'It shrinks. The top of the fraction cancels and the bottom does not.' } },
+  { ch: 4, set: {}, code: 'adam', lines: 8,
+    cap: `Divide one by the other and the units cancel. When the slopes keep agreeing, the memory fills the band and the ratio is near one. When they keep flipping, the memory shrinks and so does the step.` },
+  { ch: 4, set: { flFocus: 'al,th' }, code: 'adam', lines: 8,
+    cap: () => `<b class="cs">Alpha</b> is the learning rate, but it now means something you can picture: roughly how far each parameter moves per step. ${ALPHA} here, and usually 0.001 in a network.` },
+  { ch: 4, set: { flFocus: 'ep' }, code: 'adam', lines: 8,
+    cap: `Epsilon is a tiny safety number. If a parameter has barely had any slope, its ruler is almost zero, and this stops us dividing by nothing.` },
+  { ch: 4, T: 2, set: { flFocus: '', flStep: 1 }, code: 'adam', lines: 4, vars: () => ({ g_w: fmt(P0.g[0], 0), m_w: fmt(A0.m[0], 1) }),
+    cap: () => `Now the first step, for ${W}, whose slope is ${fmt(P0.g[0], 0)}. The memory starts empty and takes in one tenth of the new slope.` },
+  { ch: 4, T: 2, set: { flStep: 2 }, code: 'adam', lines: 5, vars: () => ({ s_w: fmt(A0.s[0], 3) }),
+    cap: `The ruler does the same with the squared slope, but far more slowly: it takes in only one thousandth.` },
+  { ch: 4, T: 2, set: { flStep: 3 }, code: 'adam', lines: 6, vars: () => ({ m_hat: fmt(A0.mh[0], 0) }),
+    cap: `Both averages started from zero, so both are far too small. We know by how much: the memory has seen only a tenth of a full average. Divide by that tenth, and the true slope comes back.` },
+  { ch: 4, T: 2, set: { flStep: 4 }, code: 'adam', lines: 7, vars: () => ({ root_s_hat: fmt(A0.rt[0], 0) }),
+    cap: `The same correction for the ruler, then the square root. After a single slope, its typical size is simply its own size.` },
+  { ch: 4, T: 2, set: { flStep: 5 }, code: 'adam', lines: 8, vars: () => ({ w: fmt(A[1].w, 1) }),
+    cap: () => `The ratio is minus one, times alpha, and subtracted: ${W} moves up by ${ALPHA}. The ${fmt(Math.abs(P0.g[0]), 0)} has vanished from the answer. All that survived is its sign.` },
+  { ch: 4, T: 2, set: { flMistake: 1, flStep: 0 }, role: 'misconception',
+    cap: () => `People often skip the correction as a technicality. Try it: the step comes out ${fmt(RAW[0] / ALPHA, 1)} times too long, not too short, because the ruler starts even further from the truth than the memory does.` },
+  { ch: 4, set: { flMistake: 0, flSet: 'b' }, cap: `Now the other parameter, ${B}. Its slope is three times gentler.`,
+    tests: [4], predict: { kind: 'numeric', q: () => `b = 0, its first slope is ${fmt(P0.g[1], 0)}, α = ${ALPHA}. Where does Adam put b after one step?`,
+      answer: () => A[1].b, tol: 0.006, show: v => fmt(+v, 1), hint: 'On the first step the corrected memory is the slope itself, and the ruler is its size.',
+      explain: () => `Memory ${fmt(A0.mh[1], 0)}, ruler ${fmt(A0.rt[1], 0)}: the ratio is −1, so b moves up by α. A gentler slope, the same step.` } },
+  { ch: 4, T: 2, set: { flStep: 1 }, code: 'adam', lines: [6, 7],
+    cap: `Corrected, the memory is this slope and the ruler is its size. Both are three times smaller than they were for ${W}.` },
+  { ch: 4, T: 2, set: { flStep: 2 }, code: 'adam', lines: 8,
+    cap: () => `So the ratio is the same, and so is the step: ${ALPHA}. The gentle direction moves as fast as the steep one. That is what the flat floor of the ravine needed.` },
+  { ch: 4, T: 5, set: { fl: 0, flPad: 0, flSet: '', flStep: 0, aN: 24, cam: V.race }, code: 'adam',
+    cap: `Back in the ravine: that calculation is the first diagonal hop of this path. Each parameter then slows down or speeds up according to how well its own slopes agree.` },
+  { ch: 4, T: 3, set: { aN: 0, kL: SUM, cam: V.sum }, cap: `Now bring back the teammate who adds instead of averaging. Every slope is three times steeper, and we don't touch a single setting.`,
+    tests: [5], predict: { kind: 'apply', q: 'What happens to Adam’s path?',
+      options: ['It is thrown out, like the other two', 'It stays the same path', 'It follows the same shape with steps three times longer'], correct: 1, retry: true,
+      whys: ['The others step by η times the slope. Adam’s step has the slope divided by its own size.',
+             'Right: the memory triples and the ruler triples, so their ratio does not change.',
+             'That would be true if the slope’s size reached the step. It cancels in the ratio.'],
+      explain: 'The same path. Top and bottom of the ratio both triple.' } },
+  { ch: 4, T: 7, set: { gKey: 'gdSum', gOp: 1, gN: 2, mKey: 'momSum', mOp: 1, mN: 2, aKey: 'adamSum', aN: 24, cam: { ...V.sum, dist: 19, el: 0.55 } }, code: 'sum', role: 'transfer',
+    cap: () => `<b class="cs">Plain descent</b> and <b class="cm">momentum</b> are gone in one step. <b class="cr">Adam</b> walks exactly the path it walked before. That is why it's such a common default: one alpha works tolerably on problems whose slopes you know nothing about.` },
+
+  { ch: 5, T: 7, set: { kL: 1, gKey: 'gd', gN: 40, gOp: 0.6, mKey: 'mom', mN: 40, aKey: 'adam', aN: 40, chartOp: 1, chart: 'gd,mom,adam', cam: V.race }, role: 'misconception',
+    cap: () => `So is Adam simply better? Race all three on the original ravine. Tuned momentum settles in ${SETTLE.mom} steps, plain descent in ${SETTLE.gd}, and Adam comes last, at ${SETTLE.adam}. What it saves you is tuning, not steps.` },
+  { ch: 5, T: 4, set: { gOp: 0, mOp: 0, chart: 'adam', cam: V.floor }, role: 'limit',
+    cap: () => `Watch it near the bottom. It arrives with speed, sails past, and has to swing back. Dividing by the ruler keeps its steps large even where the ground is almost flat. That's one reason training runs lower alpha towards the end.` },
+  { ch: 5, T: 2, set: { aOp: 0, ballOp: 1, mOp: 1, mKey: 'user', mN: 0, chart: 'user', cam: V.race }, tests: [5], tweak: true, code: 'mom',
+    cap: () => `Memory can also be too long. Drag β and find three behaviours: too little and it still zig-zags, about right and it glides, too much and the ball can't stop. Can you beat our ${SETTLE.mom} steps?` },
+  { ch: 5, T: 4, set: { mKey: 'mom', mN: 20, aOp: 1, aN: 24, aKey: 'adam', chart: 'mom,adam', chartOp: 0, insetOp: 0, cam: V.far }, code: 'torch', codeOpen: true, lines: [7, 8], role: 'apply',
+    cap: () => `In PyTorch, each is one line. Same data, same start, and the first steps land exactly where ours did. The usual settings for real networks are a longer memory, 0.9, which suits ravines much longer and narrower than this one.` },
+
+  { ch: 6, T: 1.5, set: { mapOp: 1, surfOp: 0.12, floorOp: 0.1, mOp: 0.2, aOp: 0.2, minOp: 0 }, codeOpen: false, role: 'connect',
+    cap: `Where this sits: backpropagation supplies the slopes, and the optimizer decides what to do with them. Next come AdamW, which most language models are trained with, and schedules that change alpha as training goes on.` },
+  { ch: 6, T: 2, set: { mapOp: 0, surfOp: 1, floorOp: 1, mOp: 0, aOp: 0, mN: 0, aN: 0, cam: V.along }, role: 'check', cap: `Before the recap, say it yourself.`,
+    tests: [3, 5], predict: { kind: 'explain', q: 'Explain to a friend what momentum remembers, what Adam adds, and what each one is for.',
+      points: ['momentum keeps a fading sum of past slopes: flipping pushes cancel, agreeing pushes pile up',
+               'so it fixes the direction: less zig-zag, more progress along the ravine',
+               'Adam also divides by the usual size of each parameter’s slopes, so the step no longer depends on their scale'] } },
+  { ch: 6, T: 8, set: { gOp: 0.8, mOp: 1, aOp: 1, gN: 24, mN: 24, aN: 24, cam: V.top },
+    cap: `One last look. <b class="cs">Orange</b> forgets, so it ricochets. <b class="cm">Green-blue</b> remembers, so the sideways pushes cancel. <b class="cr">Violet</b> remembers and measures, so it sets off on the diagonal.` },
+  { ch: 6, dur: 13, set: { recapOp: 1, surfOp: 0, floorOp: 0, gOp: 0, mOp: 0, aOp: 0, ballOp: 0, minOp: 0 }, cap: `That's momentum and Adam.` },
+];
+
+const DEFAULTS = {
+  cam: V.start, titleOp: 0, u: 1, kL: 1, insetOp: 0, insetHero: 0, surfOp: 0, floorOp: 0, minOp: 0, ballOp: 0, startLab: 0,
+  gOp: 0, gN: 0, gKey: 'gd', mOp: 0, mN: 0, mKey: 'mom', aOp: 0, aN: 0, aKey: 'adam',
+  compOp: 0, pushOp: 0, memOp: 0, sumOp: 0, histOp: 0, arK: '0', norm: 0, rulOp: 0,
+  eqOp: 0, morph: 0, arithOp: 0, arithN: 0, chartOp: 0, chart: 'gd', recapOp: 0, mapOp: 0,
+  fl: 0, flEq: 1, flFocus: '', flStep: 0, flPad: 0, flSet: '', flMistake: 0,
+};
+
+const CODE = {
+  data: ['The seedlings', `import numpy as np
+hours = np.array([-1., 0., 1.])   # sunlight vs average
+y     = np.array([ 0., 3., 3.])   # growth in cm
+x = hours * 6                     # ten-minute blocks
+
+def grad(w, b):                   # slopes of the mean squared error
+    r = w * x + b - y
+    return np.array([2*np.mean(r*x), 2*np.mean(r)])`, { kind: 'educational' }],
+  gd: ['Gradient descent', () => `p = np.zeros(2)          # w, b
+eta = ${ETA}
+for step in range(20):
+    g = grad(*p)         # first: ${tx(P0.g[0], 0)}, ${tx(P0.g[1], 0)}
+    p = p - eta * g      # first: ${tx(G[1].w)}, ${tx(G[1].b)}`, { kind: 'educational' }],
+  limit: ['How far across, step by step', () => `eta = ${CONFIG.gdBig.lr}
+factor = 1 - eta * ${fmt(LAM_W, 0)}     # ${tx(1 - CONFIG.gdBig.lr * LAM_W, 3)}
+# distance across is multiplied by this every step:
+# |factor| > 1  ->  each bounce is higher
+2 / ${fmt(LAM_W, 0)}                    # the limit: ${fmt(2 / LAM_W, 4)}`, { kind: 'educational' }],
+  mom: ['Gradient descent with momentum', () => `p, v = np.zeros(2), np.zeros(2)
+eta, beta = ${ETA}, ${BETA}
+for step in range(20):
+    v = beta * v + grad(*p)   # keep some, add the slope
+    p = p - eta * v           # ${tx(G[1].w)},${tx(G[1].b)} -> ${tx(M2.w)},${tx(M2.b)}`, { kind: 'educational' }],
+  sum: ['Mean or sum? Same best line', () => `def loss_mean(w, b): return np.mean((w*x + b - y)**2)
+def loss_sum(w, b):  return np.sum((w*x + b - y)**2)
+
+# slopes at the start
+# mean: ${tx(P0.g[0], 0)}, ${tx(P0.g[1], 0)}
+# sum:  ${tx(P0.g[0] * SUM, 0)}, ${tx(P0.g[1] * SUM, 0)}`, { kind: 'educational' }],
+  adam: ['Adam', () => `m, s = np.zeros(2), np.zeros(2)
+for t in range(1, 25):
+    g = grad(*p)
+    m = 0.9   * m + 0.1   * g       # memory
+    s = 0.999 * s + 0.001 * g**2    # ruler, squared
+    m_hat = m / (1 - 0.9**t)        # undo the empty start
+    s_hat = s / (1 - 0.999**t)
+    p = p - 0.1 * m_hat / (np.sqrt(s_hat) + 1e-8)`, { kind: 'educational' }],
+  torch: ['The same runs in PyTorch', () => `p = torch.zeros(2, requires_grad=True)
+opt = torch.optim.SGD([p], lr=${ETA}, momentum=${BETA})
+# or: torch.optim.Adam([p], lr=${ALPHA})
+for step in range(2):
+    opt.zero_grad()
+    loss = ((p[0]*x + p[1] - y)**2).mean()
+    loss.backward()    # fills p.grad with the slopes
+    opt.step()
+# after 2 steps: SGD  ${tx(M2.w)}, ${tx(M2.b)}
+#                Adam ${tx(A[2].w)}, ${tx(A[2].b)}`, { kind: 'library', note: 'SGD’s momentum is v = βv + g, as here; Adam’s defaults are lr=0.001, betas=(0.9, 0.999)' }],
+};
+for (const k in CODE) if (typeof CODE[k][1] === 'function') CODE[k][1] = CODE[k][1]();
+
+const TEACH = {
+  name: 'Momentum and Adam',
+  subject: 'ml',
+  objectives: [
+    'explain why gradient descent zig-zags in a ravine and which direction limits the learning rate',
+    'compute a momentum step by hand and say which pushes cancel and which add up',
+    'explain why momentum is not the same as a bigger learning rate',
+    'compute Adam’s first step by hand, including the bias correction',
+    'predict how each optimizer reacts when the slopes are rescaled or β changes',
+  ],
+  why: 'In a ravine one learning rate cannot suit both the steep and the flat direction, so plain gradient descent wastes its steps bouncing between the walls.',
+  what: 'Momentum steps along a fading sum of past slopes; Adam also divides by the usual size of each parameter’s slopes.',
+  how: 'Keep a running memory of the slopes, let it set the direction, measure it with a per-parameter ruler, and step by the ratio times the learning rate.',
+  stages: ['hook', 'problem', ['intuition', 'build', 'example'], 'formal', ['mechanism', 'formal'], ['limits', 'apply'], 'consolidate'],
+  skip: {},
+  examples: {
+    worked: 'the first steps from w = b = 0 in the seedling ravine, for momentum and for Adam',
+    contrast: 'plain descent, momentum and Adam on the same ravine',
+    edge: 'β close to 1 circles; Adam overshoots and settles last',
+    transfer: 'the loss summed instead of averaged: slopes three times bigger',
+  },
+  misconceptions: [
+    { belief: 'downhill points at the minimum', fix: 'the first arrow points at the opposite wall' },
+    { belief: 'momentum is just a bigger learning rate', fix: 'plain descent at the equivalent η leaves the ravine in one step' },
+    { belief: 'bias correction is a technicality that only matters because early steps are too small', fix: 'without it the first step is about three times too long' },
+    { belief: 'Adam is always faster', fix: 'the three-way race, where tuned momentum wins and Adam is last' },
+  ],
+  analogy: { is: 'a heavy ball in a ravine', maps: 'position = parameters, velocity = fading sum of slopes, friction = 1 − β',
+             breaks: 'no real mass or continuous time: β is chosen, and the ball moves in jumps' },
+  simplified: ['2 parameters instead of millions', 'full-batch slopes, no minibatch noise', 'a bowl-shaped loss with one minimum', 'β = 0.7 suits this short ravine; 0.9 is the usual choice'],
+  connects: {
+    needs: [{ name: 'Gradient descent', why: 'the step both rules modify' }, { name: 'Backpropagation', why: 'computes the slopes they remember' }],
+    next: [{ name: 'AdamW', why: 'Adam with weight decay done separately' }, { name: 'Learning-rate schedules', why: 'shrinking α so the run can settle' }, { name: 'SGD with minibatches', why: 'memory also averages out noise' }],
+  },
+};
+
+const hist = A.slice(0, 26);
+const FORMULA = {
+  sub: 'Adam, one parameter at a time',
+  tex: '\\term{th}{\\theta_{\\text{new}}} = \\term{th}{\\theta} - \\term{al}{\\alpha}\\;\\dfrac{\\term{m}{\\hat m}}{\\term{s}{\\sqrt{\\hat s}} + \\term{ep}{\\varepsilon}}',
+  terms: {
+    th: { color: '#ffffff', name: '\\theta', what: 'one parameter: w or b here.', unit: 'every parameter runs its own copy', why: 'each has its own memory and its own ruler' },
+    m:  { color: '#5CD0B3', name: '\\hat m', what: 'the memory: a running average of past slopes (90% old, 10% new).', unit: 'same units as the slope',
+          why: 'it picks the direction, and cancels slopes that keep flipping', effect: 'a longer memory is smoother but slower to turn' },
+    s:  { color: '#C792EA', name: '\\sqrt{\\hat s}', what: 'the ruler: root of a running average of squared slopes (99.9% old).', unit: 'same units as the slope, never negative',
+          why: 'without it, the step inherits the slope’s scale', effect: 'bigger usual slopes give a longer ruler, so the step stays the same size' },
+    al: { color: '#FF9F43', name: '\\alpha', what: 'the learning rate: roughly the distance moved per step.', unit: 'same units as the parameter',
+          why: 'the ratio is about −1 to 1, so α sets the size', effect: 'double α and every step doubles' },
+    ep: { color: '#a7adbd', name: '\\varepsilon', what: 'a tiny constant, 10⁻⁸.', why: 'prevents a division by zero when a parameter has had no slope', effect: 'made large, it brings back the dependence on scale' },
+  },
+  steps: [
+    { op: 'Memory', tex: `\\term{m}{m} = 0.9\\times 0 + 0.1\\times\\ev{(${tx(P0.g[0], 0)})} = \\res{${tx(A0.m[0], 1)}}`, why: 'a running average: 90% of the old value (zero) plus 10% of the new slope' },
+    { op: 'Ruler, squared', tex: `\\term{s}{s} = 0.999\\times 0 + 0.001\\times\\ev{(${tx(P0.g[0], 0)})^2} = \\res{${tx(A0.s[0], 3)}}`, why: 'the same average, on the squared slope, with a much longer memory' },
+    { op: 'Correct the memory', tex: `\\term{m}{\\hat m} = ${tx(A0.m[0], 1)} \\,/\\, \\ev{(1-0.9)} = \\res{${tx(A0.mh[0], 0)}}`, why: 'after one step only 1 − 0.9 of the average has been filled, so divide by that share' },
+    { op: 'Correct the ruler', tex: `\\term{s}{\\sqrt{\\hat s}} = \\sqrt{${tx(A0.s[0], 3)} \\,/\\, \\ev{(1-0.999)}} = \\res{${tx(A0.rt[0], 0)}}`, why: 'here only 1 − 0.999 has been filled; the root brings squares back to slope units' },
+    { op: 'Step', tex: `w = 0 - \\term{al}{${ALPHA}}\\times\\ev{${tx(A0.mh[0], 0)} \\,/\\, ${tx(A0.rt[0], 0)}} = \\res{${tx(A[1].w, 1)}}`, why: 'the ratio is −1; subtracting a negative adds, so w goes up by α (ε is too small to see)' },
+  ],
+  sets: {
+    b: [
+      { op: 'Memory and ruler for b', tex: `\\ev{\\hat m = ${tx(A0.mh[1], 0)}},\\quad \\ev{\\sqrt{\\hat s} = ${tx(A0.rt[1], 0)}}`, why: 'on the first step they are the slope and its size, now for b' },
+      { op: 'Step', tex: `b = 0 - ${ALPHA}\\times\\ev{\\dfrac{${tx(A0.mh[1], 0)}}{${tx(A0.rt[1], 0)}}} = \\res{${tx(A[1].b, 1)}}`, why: 'a three times gentler slope over a three times shorter ruler: the same ratio' },
+    ],
+  },
+  mistakes: [
+    { tex: `w = 0 - ${ALPHA}\\times\\dfrac{${tx(A0.m[0], 1)}}{\\sqrt{${tx(A0.s[0], 3)}}} = ${tx(RAW[0], 3)}`,
+      why: `No correction. The memory is 10 times too small, but the ruler is about ${fmt(A0.rt[0] / Math.sqrt(A0.s[0]), 0)} times too small, so the step is ${fmt(RAW[0] / ALPHA)} times too long.`,
+      fix: `w = 0 - ${ALPHA}\\times\\dfrac{\\hat m}{\\sqrt{\\hat s}} = ${tx(A[1].w, 1)}` },
+  ],
+  pad(S, svg) {
+    svg.textContent = '';
+    const st = Math.ceil((S.flStep || 0) - 0.001), foc = S.flFocus || '', set = S.flSet || '', mk = Math.round(S.flMistake || 0);
+    const C = { g: '#F4D345', m: '#5CD0B3', s: '#C792EA', a: '#FF9F43', bad: '#FC6255', chalk: '#f1ede4', dim: '#a7adbd' };
+    const T = (x, y, t, a = {}) => { const e = svgEl('text', { x, y, 'font-size': 15, fill: C.chalk, ...a }, svg); e.textContent = t; return e; };
+    if (!st && !mk && !set) {                                  // the slopes of w over Adam's real run, the memory and the ruler
+      const N = hist.length, px = i => 46 + i / (N - 1) * 560, py = v => 180 - v / 14 * 132;
+      const only = foc === 'm' ? 'm' : foc === 's' ? 's' : '';
+      const band = hist.map((p, i) => `${px(i).toFixed(1)},${py(p.rt[0]).toFixed(1)}`), low = hist.map((p, i) => `${px(i).toFixed(1)},${py(-p.rt[0]).toFixed(1)}`).reverse();
+      const so = only === 'm' ? 0.12 : 1, mo = foc === '' || only === 's' ? 0 : 1;
+      svgEl('polygon', { points: [...band, ...low].join(' '), fill: C.s, opacity: 0.32 * so }, svg);
+      svgEl('polyline', { points: band.join(' '), fill: 'none', stroke: C.s, 'stroke-width': 4, opacity: so }, svg);
+      svgEl('polyline', { points: low.slice().reverse().join(' '), fill: 'none', stroke: C.s, 'stroke-width': 4, opacity: so }, svg);
+      svgEl('line', { x1: 36, x2: 616, y1: 180, y2: 180, stroke: C.dim, 'stroke-width': 1 }, svg);
+      hist.forEach((p, i) => svgEl('line', { x1: px(i), x2: px(i), y1: 180, y2: py(p.g[0]), stroke: C.g, 'stroke-width': 12, opacity: foc === 'm,s' ? 0.3 : 0.9 }, svg));
+      if (mo) svgEl('polyline', { points: hist.map((p, i) => `${px(i).toFixed(1)},${py(p.mh[0]).toFixed(1)}`).join(' '), fill: 'none', stroke: C.m, 'stroke-width': 6, 'stroke-linejoin': 'round' }, svg);
+      T(610, 346, 'step →', { fill: C.dim, 'text-anchor': 'end' });
+      T(300, 346, 'slope of w at each step', { fill: C.g, 'text-anchor': 'middle' });
+      if (so === 1) T(612, py(hist[N - 1].rt[0]) - 12, 'ruler: typical size', { fill: C.s, 'text-anchor': 'end' });
+      if (mo) T(612, 300, 'memory: average slope', { fill: C.m, 'text-anchor': 'end' });
+      return;
+    }
+    // the first step as bars: memory on top, ruler below, the ratio as the move
+    const i = set === 'b' ? 1 : 0, mid = 360, sc = 230 / 12, name = i ? 'b' : 'w';
+    const bar = (y, v, col, lab, txt, o = 1) => { const x = mid + Math.min(0, v) * sc; svgEl('rect', { x, y, width: Math.max(2, Math.abs(v) * sc), height: 34, rx: 4, fill: col, opacity: o }, svg);
+      T(14, y + 23, lab, { fill: col }); T(v < 0 ? x + 8 : mid + Math.abs(v) * sc - 8, y + 23, txt, { fill: Math.abs(v) > 3 ? '#14171c' : C.chalk, 'text-anchor': Math.abs(v) > 3 ? (v < 0 ? 'start' : 'end') : 'start', ...(Math.abs(v) > 3 ? {} : { x: mid + 14 + (v > 0 ? Math.abs(v) * sc : 0) }) }); };
+    svgEl('line', { x1: mid, x2: mid, y1: 62, y2: 290, stroke: C.dim, 'stroke-width': 1 }, svg);
+    if (!mk) bar(68, A0.g[i], C.g, 'slope', fmt(A0.g[i], 0));
+    const fixedM = set || (st >= 3 && !mk), fixedS = set || (st >= 4 && !mk);
+    if (st >= 1 || mk) bar(132, fixedM ? A0.mh[i] : A0.m[i], C.m, 'memory', fixedM ? fmt(A0.mh[i], 0) : fmt(A0.m[i], 1));
+    if (st >= 2 || (set && st >= 1) || mk) bar(196, fixedS ? A0.rt[i] : Math.sqrt(A0.s[i]), C.s, 'ruler', fixedS ? fmt(A0.rt[i], 0) : `√${fmt(A0.s[i], 3)} = ${fmt(Math.sqrt(A0.s[i]))}`);
+    const done = mk || (set ? st >= 2 : st >= 5);
+    if (done) { const v = mk ? RAW[0] : A0.d[i], len = v * 600; svgEl('line', { x1: mid, x2: mid + len - 10, y1: 276, y2: 276, stroke: mk ? C.bad : C.a, 'stroke-width': 10 }, svg);
+      svgEl('path', { d: `M${mid + len + 6},276 l-20,-14 l0,28z`, fill: mk ? C.bad : C.a }, svg);
+      T(14, 282, `move of ${name}`, { fill: mk ? C.bad : C.a }); T(mid + len / 2, 316, `+${fmt(v, mk ? 3 : 1)}`, { fill: mk ? C.bad : C.a, 'text-anchor': 'middle' }); }
+  },
+};
+
+/* =====================================================================
+   3. [ENGINE] TIMELINE, DOM HELPERS, 3D STAGE
+   ===================================================================== */
+/* @engine:timeline */
+/* ml-explainer engine: TIMELINE MATHS. The scene is a pure function of time.
+   Needs from the topic (declared earlier): BEATS, DEFAULTS. Optional: LINEAR (Set of keys that advance linearly).
+   Edit here, then run scripts/sync-engine.mjs. */
+const plain = c => String(typeof c === 'function' ? c() : c).replace(/<[^>]+>/g, '');
+// narration: per-beat audio baked in by scripts/voice.mjs (a JSON script element with id mlx-voice). Optional.
+const VOICE = (() => { try { const v = document.getElementById('mlx-voice'); return v ? JSON.parse(v.textContent) : null; } catch { return null; } })();
+const starts = []; let TOTAL = 0;
+// dur defaults to reading time: max(T + 2.5, characters / 16 + 1.5). With narration, a beat also lasts its clip + 0.9 s.
+BEATS.forEach((b, i) => {
+  b.T = b.T ?? 1.5; b.dur = b.dur ?? Math.round(Math.max(b.T + 2.5, plain(b.cap).length / 16 + 1.5));
+  const vd = VOICE && VOICE.clips[i] && VOICE.clips[i].dur; if (vd) b.dur = Math.max(b.dur, Math.ceil((vd + 0.9) * 2) / 2);
+  starts.push(TOTAL); TOTAL += b.dur;
+});
+const ends = []; {
+  let prev = { ...DEFAULTS };
+  BEATS.forEach((b, i) => { const e = { ...prev, ...b.set }; ends.push(e); prev = e; });
+}
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const ease = t => t < .5 ? 4*t*t*t : 1 - Math.pow(-2*t + 2, 3) / 2;
+const lerp = (a, b, t) => a + (b - a) * t;
+const LINEAR_KEYS = typeof LINEAR !== 'undefined' ? LINEAR : new Set();
+function beatAt(t) { let i = 0; while (i < BEATS.length - 1 && t >= starts[i + 1]) i++; return i; }
+
+// cameras are objects of numbers; 'z' (2D zoom) and 'dist' (3D distance) interpolate in log space so zooms feel even
+function lerpCam(a, b, q) {
+  const c = {};
+  for (const k in b) c[k] = (k === 'z' || k === 'dist') && a[k] > 0 && b[k] > 0 ? Math.exp(lerp(Math.log(a[k]), Math.log(b[k]), q)) : lerp(a[k] ?? b[k], b[k], q);
+  return c;
+}
+function stateAt(t) {
+  const i = beatAt(t), beat = BEATS[i], local = t - starts[i];
+  const from = i === 0 ? DEFAULTS : ends[i - 1], to = ends[i];
+  const ql = clamp(local / beat.T, 0, 1), q = ease(ql);
+  const S = { beat: i, local };
+  for (const k in to) {
+    const a = from[k], b = to[k];
+    if (k === 'cam') S.cam = lerpCam(a, b, q);
+    else if (typeof b === 'string' || typeof b === 'boolean') S[k] = b;
+    else if (k === 'pathN') S.pathN = lerp(from.pathKey === to.pathKey ? a : 0, b, ql);   // steps advance at a steady rate; a new path starts at 0
+    else if (LINEAR_KEYS.has(k)) S[k] = lerp(a, b, ql);
+    else S[k] = lerp(a, b, q);
+  }
+  return S;
+}
+/* @end:timeline */
+/* @engine:dom */
+/* ml-explainer engine: DOM + SVG helpers, tooltip, KaTeX, hero transform.
+   Edit here, then run scripts/sync-engine.mjs. */
+const $ = id => document.getElementById(id);
+const NS = 'http://www.w3.org/2000/svg';
+const svgEl = (tag, attrs, parent) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); parent && parent.appendChild(e); return e; };
+const attr = (e, a) => { for (const k in a) e.setAttribute(k, a[k]); return e; };
+function setOp(el, v) { el.style.opacity = v; el.classList.toggle('hidden', v < 0.01); }
+const tex = (src, opt = {}) => window.katex ? katex.renderToString(src, { throwOnError: false, ...opt }) : src;
+const REDUCED = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+
+const tooltip = $('tooltip');
+function showTip(html, x, y) {
+  tooltip.innerHTML = html; tooltip.style.opacity = 1;
+  tooltip.style.left = Math.max(8, Math.min(x + 14, innerWidth - tooltip.offsetWidth - 8)) + 'px';
+  tooltip.style.top = Math.min(y + 14, innerHeight - tooltip.offsetHeight - 8) + 'px';
+}
+function hideTip() { tooltip.style.opacity = 0; }
+
+/* a panel can fly to the centre of the screen and back (h: 0 → 1) */
+function heroTransform(el, h) {
+  if (h < 0.001) { el.style.transform = ''; return; }
+  const W = innerWidth, Hh = innerHeight, w = el.offsetWidth, hh = el.offsetHeight, r = el.getBoundingClientRect();
+  const cur = new DOMMatrixReadOnly(getComputedStyle(el).transform === 'none' ? undefined : getComputedStyle(el).transform);
+  const left = r.left - cur.e, top = r.top - cur.f;   // untransformed position
+  const s = Math.min(2.3, (W * 0.72) / w, (Hh * 0.52) / hh);
+  const dx = W / 2 - s * w / 2 - left, dy = Hh * 0.40 - s * hh / 2 - top;
+  const e = ease(h); el.style.transform = `translate(${dx * e}px, ${dy * e}px) scale(${1 + (s - 1) * e})`;
+}
+/* @end:dom */
+/* @engine:stage3d */
+/* ml-explainer engine: 3D STAGE (Three.js). Renderer with a no-WebGL fallback, camera + OrbitControls hand-off,
+   lights, thick rods/arrows, label projection, resize. Needs: <canvas id="gl">, THREE and OrbitControls imported.
+   Cameras are { az, el, dist, tx, ty, tz } (spherical around a target). Edit here, then run scripts/sync-engine.mjs. */
+const canvas = $('gl');
+let renderer;
+try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true }); }
+catch (e) {
+  window.__noWebGL = true;
+  $('app').innerHTML = `<div style="position:absolute;inset:0;display:grid;place-items:center;padding:24px;text-align:center">
+    <div><h2 style="margin:0 0 8px">This explainer needs WebGL (3D graphics)</h2>
+    <p style="color:#8b95a3;max-width:520px">Your browser has WebGL turned off or unavailable. Open this file in an up-to-date Chrome, Firefox or Edge with hardware acceleration turned on.</p></div></div>`;
+  throw e;
+}
+renderer.setPixelRatio(Math.min(2, devicePixelRatio));
+renderer.setClearColor(0x0b0d10);
+const scene = new THREE.Scene();
+scene.fog = new THREE.Fog(0x0b0d10, 30, 60);
+const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 200);
+const controls = new OrbitControls(camera, canvas);
+controls.enableDamping = true; controls.dampingFactor = 0.08;
+controls.minDistance = 2.5; controls.maxDistance = 60; controls.maxPolarAngle = Math.PI * 0.495;
+scene.add(new THREE.AmbientLight(0xffffff, 0.55));
+{ const sun = new THREE.DirectionalLight(0xffffff, 1.0); sun.position.set(4, 10, 6); scene.add(sun);
+  const rim = new THREE.DirectionalLight(0x88aaff, 0.35); rim.position.set(-6, 4, -6); scene.add(rim); }
+
+const basic = (color, op = 1) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity: op });
+function setMatOp(mat, op, base = 1) { mat.opacity = op * base; mat.visible = op > 0.005; }
+const v3 = (x, y, z) => new THREE.Vector3(x, y, z);
+
+/* rods & arrows: thick lines that work everywhere (WebGL lines are 1px) */
+const CYL = new THREE.CylinderGeometry(1, 1, 1, 10, 1).translate(0, 0.5, 0);
+const CONE = new THREE.ConeGeometry(1, 1, 16).translate(0, 0.5, 0);
+const UP = new THREE.Vector3(0, 1, 0), tmpV = new THREE.Vector3();
+function makeRod(color, r = 0.02, mat) {
+  const mesh = new THREE.Mesh(CYL, mat || basic(color));
+  return { mesh, set(a, b, rr = r) {
+    tmpV.subVectors(b, a); const len = tmpV.length();
+    mesh.position.copy(a); mesh.scale.set(rr, Math.max(len, 1e-4), rr);
+    if (len > 1e-6) mesh.quaternion.setFromUnitVectors(UP, tmpV.divideScalar(len));
+  } };
+}
+function makeArrow(color, r = 0.035) {
+  const mat = basic(color), group = new THREE.Group();
+  const shaft = new THREE.Mesh(CYL, mat), head = new THREE.Mesh(CONE, mat); group.add(shaft, head);
+  return { group, mat, set(a, b) {
+    tmpV.subVectors(b, a); const len = tmpV.length(), hl = Math.min(0.28, len * 0.4);
+    group.position.copy(a); if (len > 1e-6) group.quaternion.setFromUnitVectors(UP, tmpV.clone().divideScalar(len));
+    shaft.scale.set(r, Math.max(len - hl, 1e-4), r); head.position.y = len - hl; head.scale.set(r * 2.6, hl, r * 2.6);
+  } };
+}
+
+/* camera: scripted until the viewer grabs it; reset (button or R) blends back over 0.9 s */
+let userCam = false, camBlend = null;
+controls.addEventListener('start', () => { userCam = true; camBlend = null; $('viewbtn').classList.add('on'); const h = $('hint'); if (h) h.style.opacity = 0; });
+function camPose() {
+  const tg = controls.target, d = camera.position.clone().sub(tg), dist = d.length();
+  return { az: Math.atan2(d.x, d.z), el: Math.asin(clamp(d.y / dist, -1, 1)), dist, tx: tg.x, ty: tg.y, tz: tg.z };
+}
+function resetView() { if (!userCam) return; camBlend = REDUCED ? null : { from: camPose(), t0: performance.now() }; userCam = false; $('viewbtn').classList.remove('on'); }
+function applyCam(c) {
+  if (userCam) { controls.update(); return; }
+  if (camBlend) {
+    const k = ease(clamp((performance.now() - camBlend.t0) / 900, 0, 1)), f = camBlend.from;
+    let daz = c.az - f.az; daz = Math.atan2(Math.sin(daz), Math.cos(daz));
+    c = { az: f.az + daz * k, el: lerp(f.el, c.el, k), dist: lerp(f.dist, c.dist, k), tx: lerp(f.tx, c.tx, k), ty: lerp(f.ty, c.ty, k), tz: lerp(f.tz, c.tz, k) };
+    if (k >= 1) camBlend = null;
+  }
+  controls.target.set(c.tx, c.ty, c.tz);
+  camera.position.set(c.tx + c.dist * Math.cos(c.el) * Math.sin(c.az), c.ty + c.dist * Math.sin(c.el), c.tz + c.dist * Math.cos(c.el) * Math.cos(c.az));
+  camera.lookAt(controls.target);
+}
+
+/* labels: posFn returns a THREE.Vector3 in world space */
+const projV = new THREE.Vector3();
+function labelScreen(p) {
+  projV.copy(p).project(camera);
+  if (projV.z > 1) return null;
+  const w = canvas.clientWidth || innerWidth;   // the canvas narrows while the code panel is open
+  return { x: (projV.x + 1) / 2 * w, y: (1 - projV.y) / 2 * innerHeight };
+}
+
+/* picking: ray from a pointer event */
+const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+function pick(e) {
+  const r = canvas.getBoundingClientRect(); ndc.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1);
+  ray.setFromCamera(ndc, camera);
+}
+
+function stageResize() {
+  const w = canvas.clientWidth || innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h;
+  camera.fov = w < h ? 58 : 42; camera.updateProjectionMatrix();
+}
+function stageRender() { renderer.render(scene, camera); }
+/* @end:stage3d */
+
+/* =====================================================================
+   4. [TOPIC] THE SCENE: the ravine (a surface that follows the unit u and the loss scale kL), three runners, the arrows
+   ===================================================================== */
+const COL = { w: 0x58C4DD, b: 0x83C167, loss: 0xFC6255, grad: 0xF4D345, step: 0xFF9F43, mem: 0x5CD0B3, rul: 0xC792EA };
+const STOPS = [[0, '#0f3a48'], [0.3, '#256f86'], [0.62, '#7d5aa6'], [1, '#FC6255']].map(([t, c]) => [t, new THREE.Color(c)]);
+function lossColor(L, out) {
+  const t = clamp(Math.log1p(L - L_MIN) / Math.log1p(13), 0, 1);
+  for (let i = 1; i < STOPS.length; i++) if (t <= STOPS[i][0]) { const [t0, c0] = STOPS[i - 1], [t1, c1] = STOPS[i]; return out.copy(c0).lerp(c1, (t - t0) / (t1 - t0)); }
+  return out.copy(STOPS[STOPS.length - 1][1]);
+}
+const floor = new THREE.Group(); scene.add(floor);
+const floorMat = new THREE.LineBasicMaterial({ color: 0x2b323c, transparent: true });
+{
+  const p = [], Z = 3, XX = 7.8;
+  for (let b = -1; b <= 4.01; b += 0.5) p.push(bx(b), 0, -Z, bx(b), 0, Z);
+  for (let z = -Z; z <= Z + 0.01; z += 0.75) p.push(-XX, 0, z, bx(4), 0, z);
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); floor.add(new THREE.LineSegments(g, floorMat));
+}
+const axB = makeRod(COL.b, 0.025), axW = makeRod(COL.w, 0.025); axB.set(v3(-7.8, 0, 2.5), v3(7.3, 0, 2.5)); axW.set(v3(-7.8, 0, 2.5), v3(-7.8, 0, -2.5)); floor.add(axB.mesh, axW.mesh);
+
+const surfGroup = new THREE.Group(); scene.add(surfGroup);
+const surfGeo = new THREE.PlaneGeometry(2 * HX, 2 * HZ, 110, 44).rotateX(-Math.PI / 2);
+surfGeo.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(surfGeo.attributes.position.count * 3), 3));
+const surfMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, metalness: 0, side: THREE.FrontSide, transparent: true });
+const surface = new THREE.Mesh(surfGeo, surfMat); surfGroup.add(surface);
+// a cutaway: seen from outside, the near wall is only a tint, so the paths inside stay visible
+const backMat = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, transparent: true, depthWrite: false });
+const backWall = new THREE.Mesh(surfGeo, backMat); backWall.renderOrder = 3; surfGroup.add(backWall);
+const wireMat = new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true }), contMat = new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true });
+const wireXZ = [], contXZ = [];
+for (let i = 0; i <= 24; i++) { const x = -HX + 2 * HX * i / 24; for (let j = 0; j < 26; j++) wireXZ.push([x, -HZ + 2 * HZ * j / 26], [x, -HZ + 2 * HZ * (j + 1) / 26]); }
+for (let i = 0; i <= 8; i++) { const z = -HZ + 2 * HZ * i / 8; for (let j = 0; j < 70; j++) wireXZ.push([-HX + 2 * HX * j / 70, z], [-HX + 2 * HX * (j + 1) / 70, z]); }
+for (const c of [0.6, 1, 2, 3.5, 5.5, 8]) for (let i = 0; i < 220; i++) {      // level lines of the ravine: ellipses, 24 times more curved across than along
+  const e = i => { const a = i / 220 * 2 * Math.PI; return [bx(B_STAR) + Math.sqrt(c - L_MIN) * SC * Math.cos(a), Math.sqrt((c - L_MIN) * 2 / LAM_W) * SC * Math.sin(a)]; }, p = e(i), q = e(i + 1);
+  if ([p, q].every(v => Math.abs(v[0]) <= HX && Math.abs(v[1]) <= HZ)) contXZ.push(p, q);
+}
+const lineGeo = n => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(n * 3), 3)); return g; };
+const wireGeo = lineGeo(wireXZ.length), contGeo = lineGeo(contXZ.length);
+const wireSeg = new THREE.LineSegments(wireGeo, wireMat), contSeg = new THREE.LineSegments(contGeo, contMat); wireSeg.frustumCulled = contSeg.frustumCulled = false; surfGroup.add(wireSeg, contSeg);
+const Lxz = (u, x, z) => lossAt(u, -z / SC, xb(x) - B_STAR);
+let surfU = -1; const cTmp = new THREE.Color();
+function updateSurface(u) {
+  if (Math.abs(u - surfU) < 1e-4) return; surfU = u;
+  const p = surfGeo.attributes.position, c = surfGeo.attributes.color;
+  for (let i = 0; i < p.count; i++) { const L = Lxz(u, p.getX(i), p.getZ(i)); p.setY(i, L * HS); lossColor(L, cTmp); c.setXYZ(i, cTmp.r, cTmp.g, cTmp.b); }
+  p.needsUpdate = c.needsUpdate = true; surfGeo.computeVertexNormals(); surfGeo.computeBoundingSphere();
+  for (const [g, xz, up] of [[wireGeo, wireXZ, 0.012], [contGeo, contXZ, 0.02]]) { const a = g.attributes.position; xz.forEach(([x, z], i) => a.setXYZ(i, x, Lxz(u, x, z) * HS + up, z)); a.needsUpdate = true; }
+}
+const minMark = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.028, 8, 32).rotateX(Math.PI / 2), basic(0xffffff)); scene.add(minMark);
+
+/* runners: a ball, its step dots and the hops between them */
+const POOL = 62;
+const ballMat = (c, e = 0.45) => new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: e, transparent: true });
+const world = (w, b, k, lift = 0.05) => v3(bx(b), hgt(w, b, k) + lift, wz(w));
+function runnerPos(key, n, k) {
+  const pts = PATHS[key]; n = clamp(n, 0, pts.length - 1);
+  const i = Math.floor(n), f = n - i, a = pts[i], c = pts[Math.min(i + 1, pts.length - 1)];
+  const p = world(a.w, a.b, k, 0.13).lerp(world(c.w, c.b, k, 0.13), ease(f)); p.y += Math.sin(Math.PI * f) * 0.3;    // a step is a hop, not a slide
+  return { p, i, f, w: lerp(a.w, c.w, ease(f)), b: lerp(a.b, c.b, ease(f)) };
+}
+function makeRunner(id, color, r) {
+  const mat = basic(color), dots = [], rods = [], ball = new THREE.Mesh(new THREE.SphereGeometry(r, 24, 16), ballMat(color)); scene.add(ball);
+  for (let i = 0; i < POOL; i++) { const d = new THREE.Mesh(new THREE.SphereGeometry(0.06, 10, 8), mat); d.userData = { id, i }; const s = makeRod(0, 0.026, mat); scene.add(d, s.mesh); dots.push(d); rods.push(s); }
+  return { id, dots, now: null, draw(key, n, op, k) {
+    const pts = PATHS[key], R = runnerPos(key, n, k); this.now = { ...R, key, op, k, n };
+    setMatOp(mat, op); setMatOp(ball.material, op); ball.visible = op > 0.01; ball.position.copy(R.p);
+    for (let i = 0; i < POOL; i++) {
+      const on = op > 0.01 && i <= R.i && i < pts.length, seg = op > 0.01 && i < pts.length - 1 && (i < R.i || (i === R.i && R.f > 0));
+      dots[i].visible = on; rods[i].mesh.visible = seg;
+      if (on) dots[i].position.copy(world(pts[i].w, pts[i].b, k));
+      if (seg) rods[i].set(world(pts[i].w, pts[i].b, k), i < R.i ? world(pts[i + 1].w, pts[i + 1].b, k) : R.p.clone().setY(R.p.y - 0.08));
+    }
+  } };
+}
+const runG = makeRunner('g', COL.step, 0.13), runM = makeRunner('m', COL.mem, 0.19), runA = makeRunner('a', COL.rul, 0.15);
+const startBall = new THREE.Mesh(new THREE.SphereGeometry(0.15, 24, 16), ballMat(0xffffff, 0.35)); scene.add(startBall);
+
+/* arrows: moves in (w, b), at the height of the point they leave from */
+const arrow = (c, r = 0.045, o = 10) => { const a = makeArrow(c, r); a.mat.depthTest = false; a.group.children.forEach(x => x.renderOrder = o); scene.add(a.group); return a; };
+const move = (dw, db, s = SC) => v3(db * s, 0, -dw * s);
+const at = p => world(p.w, p.b, 1, 0.16);
+const arPush = arrow(COL.step, 0.05, 12), arMem = arrow(COL.mem, 0.05, 11), arSum = arrow(0xffffff, 0.06, 13), arCW = arrow(COL.w, 0.045, 14), arCB = arrow(COL.b, 0.045, 14);
+const S0 = at(P0), S1 = at(M1);
+arMem.set(S1, S1.clone().add(move(MEM[0], MEM[1]))); arSum.set(S1, S1.clone().add(move(M1.d[0], M1.d[1])));
+const memTip = S1.clone().add(move(MEM[0], MEM[1]));
+const histA = G.slice(0, 6).map(p => { const cw = arrow(COL.w, 0.035, 12), cb = arrow(COL.b, 0.05, 13), o = at(p); cw.set(o, o.clone().add(move(p.d[0], 0))); cb.set(o, o.clone().add(move(0, p.d[1]))); return [cw, cb]; });
+// the ruler: beside each component arrow, a bar as long as that parameter's usual slope
+const rulW = makeRod(COL.rul, 0.05), rulB = makeRod(COL.rul, 0.05), rulTicks = Array.from({ length: 8 }, () => makeRod(COL.rul, 0.022));
+[rulW, rulB, ...rulTicks].forEach(r => { r.mesh.material.depthTest = false; r.mesh.renderOrder = 9; scene.add(r.mesh); });
+const RAWL = 0.15, ONE = 1.1;       // drawn length of one unit of slope, and of "one ruler"
+const compLen = S => S.rulOp > 0.01 || S.norm > 0 ? P0.g.map(g => lerp(Math.abs(g) * RAWL, ONE, S.norm)) : P0.d.map(d => Math.abs(d) * SC);
+
+/* =====================================================================
+   5. LABELS
+   ===================================================================== */
+/* @engine:labels */
+/* ml-explainer engine: LABELS anchored to stage points, and the morph into the equation.
+   Needs from the stage block: labelScreen(pos) → { x, y } in screen px, or null when off-screen/behind the camera.
+   addLabel(html, cls, posFn(S), opFn(S), { target: 'eq-id' }) — a label with a target flies into that DOM element as S.morph goes 0 → 1.
+   Edit here, then run scripts/sync-engine.mjs. */
+const labelsEl = $('labels');
+const labels = [];
+function addLabel(html, cls, pos, op, extra = {}) {
+  const el = document.createElement('div'); el.className = 'lab ' + (cls || ''); el.innerHTML = html; labelsEl.appendChild(el);
+  const L = { el, pos, op, ...extra }; labels.push(L); return L;
+}
+// a label that takes part in the morph: KaTeX symbol in its colour, optional value underneath (fades during flight)
+const morphLab = (src, color, val, pos, target, op) =>
+  addLabel(`<span style="color:${color}">${tex(src)}</span>${val ? `<small style="color:${color}">${val}</small>` : ''}`, 'big', pos, op, { target });
+let morphTerms = [];   // set by the topic: the equation elements (\htmlId) that appear when the morph lands
+// a label never sits half off the screen, under the control bar or under an open question/tweak card: a boxed tag is nudged
+// back inside; a plain one (an axis tick) hides
+function fitLabel(L, x, y, blocks) {
+  const w = L.el.offsetWidth / 2, h = L.el.offsetHeight / 2, W = innerWidth, H = innerHeight - (document.body.classList.contains('nobar') ? 0 : 68);
+  if (x < 0 || y < 0 || x > W || y > H) return null;
+  if (x - w < 2 || x + w > W - 2 || y - h < 2 || y + h > H) {
+    if (!L.el.classList.contains('tag') || 2 * w > W - 8) return null;
+    x = clamp(x, w + 4, W - w - 4); y = clamp(y, h + 4, H - h - 2);
+  }
+  for (const r of blocks) if (x + w > r.left && x - w < r.right && y + h > r.top && y - h < r.bottom) return null;
+  return { x, y };
+}
+function updateLabels(S) {
+  const blocks = ['predict', 'tweak'].map($).filter(e => e && !e.classList.contains('hidden') && +e.style.opacity > 0.3).map(e => e.getBoundingClientRect());
+  const m = ease(clamp(S.morph ?? 0, 0, 1));
+  for (const L of labels) {
+    let op = clamp(L.op(S), 0, 1);
+    if (L.target && m >= 0.995) op = 0;                       // the equation term has taken over
+    if (op < 0.01) { L.el.style.opacity = 0; continue; }
+    const p = labelScreen(L.pos(S));
+    if (!p) { L.el.style.opacity = 0; continue; }
+    let sx = p.x, sy = p.y;
+    if (L.target && m > 0) {
+      const el = document.getElementById(L.target);
+      if (el) { const r = el.getBoundingClientRect(); sx = lerp(sx, r.left + r.width / 2, m); sy = lerp(sy, r.top + r.height / 2, m); }
+      const sm = L.el.querySelector('small'); if (sm) sm.style.opacity = 1 - m;
+    }
+    if (!(L.target && m > 0)) { const f = fitLabel(L, sx, sy, blocks); if (!f) { L.el.style.opacity = 0; continue; } sx = f.x; sy = f.y; }
+    L.el.style.opacity = op;
+    L.el.style.transform = `translate(${sx}px, ${sy}px) translate(-50%,-50%)`;
+  }
+  morphTerms.forEach(e => e.style.opacity = m >= 0.995 ? 1 : 0);
+}
+/* @end:labels */
+const K = tex;
+const th = v => clamp((v - 0.3) / 0.7, 0, 1);
+const axOp = S => th(S.floorOp) * (S.cam.dist > 9 ? 1 : 0);
+addLabel(`<b class="cb" style="font-size:15px">b</b> growth on an average day`, 'tag', () => v3(5.4, 0, 3.4), axOp);
+addLabel(`<b class="cw" style="font-size:15px">w</b> growth per unit of sunlight`, 'tag', () => v3(-7.9, 0, -3.0), S => axOp(S) * (S.arithOp > 0.1 ? 0 : 1));
+for (let b = -1; b <= 4; b++) addLabel(fmt(b, 0), '', () => v3(bx(b), 0, 2.75), S => axOp(S) * (S.cam.az < -0.55 && b >= 3 || S.chartOp > 0.3 && b === 4 || S.beat === BEATS.findIndex(x => x.codeOpen) && b >= 3 || S.startLab > 0.3 && innerWidth < 760 || S.arithOp > 0.3 || BEATS[S.beat].tweak ? 0 : 0.9));
+addLabel(`best line · <span class="cl">loss ${fmt(L_MIN)}</span>`, 'tag', S => v3(bx(B_STAR), L_MIN * HS * S.kL + 0.5, 0), S => th(S.minOp) * (S.kL < 1.01 ? 1 : 0));
+addLabel(`we start here · <span class="cl">loss ${fmt(P0.L, 0)}</span>`, 'tag', () => S0.clone().add(v3(0, 0.55, 0)), S => S.startLab);
+addLabel(`slope across <b class="cw">${fmt(Math.abs(P0.g[0]), 0)}</b>`, 'tag', S => S0.clone().add(v3(-0.85, 0, -compLen(S)[0] * 0.55)), S => th(S.compOp) * (S.norm < 0.05 ? 1 : 0));
+addLabel(`slope along <b class="cb">${fmt(Math.abs(P0.g[1]), 0)}</b>`, 'tag', S => S0.clone().add(v3(compLen(S)[1] + 0.75, 0, 0.12)), S => th(S.compOp) * (S.norm < 0.05 ? 1 : 0));
+addLabel(`<b class="cw">12</b> ÷ <b class="cr">12</b> = 1`.replaceAll('12', fmt(Math.abs(P0.g[0]), 0)), 'tag', S => S0.clone().add(v3(-0.9, 0, -compLen(S)[0] * 0.55)), S => th(S.compOp) * (S.norm > 0.9 ? 1 : 0));
+addLabel(`<b class="cb">4</b> ÷ <b class="cr">4</b> = 1`.replaceAll('4', fmt(Math.abs(P0.g[1]), 0)), 'tag', S => S0.clone().add(v3(compLen(S)[1] + 0.75, 0, 0.12)), S => th(S.compOp) * (S.norm > 0.9 ? 1 : 0));
+morphLab('\\beta v', 'var(--mem)', 'kept', () => S1.clone().lerp(memTip, 0.6).add(v3(-0.42, 0, 0)), 'eq-bv', S => th(S.memOp));
+morphLab('g', 'var(--grad)', 'slope here', () => memTip.clone().lerp(memTip.clone().add(move(PUSH[0], PUSH[1])), 0.45).add(v3(0.5, 0, 0)), 'eq-g', S => th(S.pushOp) * (S.arK === '1' ? 1 : 0));
+morphLab('v', '#ffffff', 'the step', () => S1.clone().add(move(M1.d[0], M1.d[1])).add(v3(0.1, 0, 0.45)), 'eq-v', S => th(S.sumOp));
+
+/* =====================================================================
+   6. [TOPIC] OVERLAYS: the seedlings, the loss chart, the cards
+   ===================================================================== */
+const dsvg = $('dataSvg'), DX = h => 34 + (h + 1.5) / 3 * 232, DY = y => 176 - (y + 0.8) / 5.2 * 166;
+for (let y = 0; y <= 4; y++) { svgEl('line', { x1: DX(-1.5), x2: DX(1.5), y1: DY(y), y2: DY(y), stroke: y ? '#20262e' : '#3a424d' }, dsvg); svgEl('text', { x: 27, y: DY(y) + 4, fill: '#8b95a3', 'font-size': 10, 'text-anchor': 'end' }, dsvg).textContent = y; }
+const xt = HOURS.map(h => svgEl('text', { x: DX(h), y: 192, fill: '#8b95a3', 'font-size': 10, 'text-anchor': 'middle' }, dsvg));
+const clipR = svgEl('clipPath', { id: 'dclip' }, svgEl('defs', {}, dsvg)); svgEl('rect', { x: DX(-1.5), y: DY(4.4), width: 232, height: 166 }, clipR);
+const fits = ['#ffffff', '#FF9F43', '#5CD0B3', '#C792EA'].map(c => svgEl('line', { stroke: c, 'stroke-width': 3, 'clip-path': 'url(#dclip)' }, dsvg));
+HOURS.forEach((h, i) => {     // each seedling is drawn as tall as it grew
+  const g = svgEl('g', { style: 'cursor:pointer' }, dsvg), x = DX(h), y0 = DY(0), y1 = DY(Y[i]);
+  svgEl('line', { x1: x, x2: x, y1: y0, y2: y1, stroke: '#83C167', 'stroke-width': 4, 'stroke-linecap': 'round' }, g);
+  if (Y[i]) for (const [yy, s] of [[0.45, 1], [0.7, -1]]) { const ly = lerp(y0, y1, yy); svgEl('path', { d: `M${x},${ly} q${s * 9},-13 ${s * 19},-9 q${-s * 5},12 ${-s * 19},9z`, fill: '#83C167' }, g); }
+  svgEl('circle', { cx: x, cy: y1, r: 6, fill: '#0b0d10', stroke: '#fff', 'stroke-width': 2.2 }, g);
+  g.addEventListener('pointerenter', e => showTip(`${fmt(h, 0)} h of sunlight against the average (${fmt(X[i], 0)} blocks)<br>grew ${Y[i]} cm`, e.clientX, e.clientY)); g.addEventListener('pointerleave', hideTip);
+});
+function drawData(S) {
+  const uR = Math.round(S.u); xt.forEach((t, i) => t.textContent = fmt(HOURS[i] * uR, 0) + (i === 2 ? (uR === 1 ? ' hour' : uR === 6 ? ' blocks' : '') : '')); xt[2].setAttribute('text-anchor', uR === 1 ? 'middle' : 'end'); xt[2].setAttribute('x', uR === 1 ? DX(1) : 278);
+  const rs = [runG, runM, runA].map(r => r.now), top = rs.reduce((a, r) => r.op > 0.3 && (!a || r.op >= a.op) ? r : a, null);
+  [{ w: P0.w, b: P0.b, op: top ? 0 : 1 }, ...rs].forEach((r, i) => { const l = fits[i]; attr(l, { x1: DX(-1.5), x2: DX(1.5), y1: DY(-1.5 * UNIT * r.w + r.b), y2: DY(1.5 * UNIT * r.w + r.b) }); l.style.opacity = r.op > 0.05 ? r.op : 0; });
+  const c = top || P0, L = loss(c.w, c.b) * S.kL;
+  $('readout').innerHTML = `<span class="cw">w ${fmt(c.w)}</span><span class="cb">b ${fmt(c.b)}</span><span class="cl">loss ${L > 999 ? Math.round(L) : fmt(L)}</span>`;
+}
+const lsvg = $('lossSvg'), RC = { gd: '#FF9F43', gdBig: '#FF9F43', gdSmall: '#FF9F43', mom: '#5CD0B3', user: '#5CD0B3', adam: '#C792EA' };
+const lAxis = svgEl('g', {}, lsvg), lLines = [0, 1, 2].map(() => svgEl('polyline', { fill: 'none', 'stroke-width': 3, 'stroke-linejoin': 'round' }, lsvg)), lDots = [0, 1, 2].map(() => svgEl('circle', { r: 4.5 }, lsvg));
+let lMax = 0;
+function drawChart(S) {
+  const keys = S.chart.split(','), N = keys.includes('adam') || keys.includes('user') ? 40 : 20, LX = k => 30 + k / N * 236, LY = L => 136 - Math.min(L, 6.4) / 6.4 * 122;
+  if (N !== lMax) { lMax = N; lAxis.innerHTML = '';
+    svgEl('path', { d: `M30,14 V136 H266`, fill: 'none', stroke: '#3a424d' }, lAxis); svgEl('line', { x1: 30, x2: 266, y1: LY(L_MIN), y2: LY(L_MIN), stroke: '#e6e8eb', 'stroke-dasharray': '3 4', opacity: 0.5 }, lAxis);
+    for (const [x, y, t, a] of [[266, 151, `step ${N}`, 'end'], [30, 151, '0', 'start'], [24, 139, '0', 'end'], [24, LY(6) + 4, '6', 'end']]) svgEl('text', { x, y, fill: '#8b95a3', 'font-size': 10, 'text-anchor': a }, lAxis).textContent = t; }
+  lLines.forEach((l, i) => { const key = keys[i], r = key && [runG, runM, runA].map(r => r.now).find(r => r.key === key), on = !!r; l.style.opacity = lDots[i].style.opacity = on ? 1 : 0; if (!on) return;
+    const pts = PATHS[key], n = Math.min(r.n, N, pts.length - 1), k = Math.floor(n), f = n - k, end = f ? lerp(pts[k].L, pts[k + 1].L, f) : pts[k].L;
+    attr(l, { points: [...pts.slice(0, k + 1).map(p => `${LX(p.t)},${LY(p.L)}`), `${LX(n)},${LY(end)}`].join(' '), stroke: RC[key] }); attr(lDots[i], { cx: LX(n), cy: LY(end), fill: RC[key] }); });
+}
+$('eqbody').innerHTML = K(String.raw`\begin{aligned}
+ v_{\text{new}} &= \htmlId{eq-bv}{\textcolor{#5CD0B3}{\beta v}} + \htmlId{eq-g}{\textcolor{#F4D345}{g}} \\[6pt]
+ \theta_{\text{new}} &= \theta - \textcolor{#FF9F43}{\eta}\,\htmlId{eq-v}{v_{\text{new}}}
+\end{aligned}`, { displayMode: true, trust: true, strict: false })
+  + `<div style="color:var(--dim);font-size:13px">θ: the parameters w and b · g: their slopes · v starts at 0<br>The arrows show moves: these terms times −η.</div>`;
+morphTerms = ['eq-bv', 'eq-g', 'eq-v'].map(id => document.getElementById(id)).filter(Boolean);
+$('arithbody').innerHTML = [
+  ['Along the floor: every push agrees', K(String.raw`\textcolor{#83C167}{1 + ${BETA} + ${fmt(BETA ** 2)} + ${fmt(BETA ** 3)} + \dots} = \dfrac{1}{1-\beta} = \textcolor{#83C167}{${fmt(PILE)}}`)],
+  ['Across: every push flips', K(String.raw`\textcolor{#58C4DD}{1 - ${BETA} + ${fmt(BETA ** 2)} - ${fmt(BETA ** 3)} + \dots} = \dfrac{1}{1+\beta} = \textcolor{#58C4DD}{${fmt(FLIP)}}`)],
+].map(([a, b], i) => `<div class="row" id="ar${i + 1}"><div style="color:var(--dim);font-size:13px">${a}</div>${b}</div>`).join('') + `<div style="color:var(--dim);font-size:12.5px;margin-top:6px">An idealised run: pushes of equal size, forever. Real ones shrink near the bottom.</div>`;
+
+/* =====================================================================
+   7. [ENGINE] PLAYER
+   ===================================================================== */
+/* @engine:player */
+/* ml-explainer engine: PLAYER. Timeline state, chapter map, transport + keys, pause-and-predict, captions, code panel.
+   Needs from the topic: BEATS, CHAPTERS, CODE. Optional (function declaration): rerunUser() for the tweak beat.
+   Edit here, then run scripts/sync-engine.mjs. */
+let t = 0, playing = false, speed = 1, lastBeat = -1, S_now = null;
+const answered = new Map();      // beat index → the learner's answer (option index, number, or 'said')
+let userAnimStart = performance.now();   // the tweak beat's own clock (the viewer's run animates while paused)
+
+// chapter map: one segment per chapter sized by duration, a tick per beat; click or drag to scrub
+const segs = $('segs'); const chDur = CHAPTERS.map(() => 0), chStart = CHAPTERS.map(() => Infinity);
+BEATS.forEach((b, i) => { chDur[b.ch] += b.dur; chStart[b.ch] = Math.min(chStart[b.ch], starts[i]); });
+const segEls = CHAPTERS.map((name, c) => {
+  const s = document.createElement('div'); s.className = 'seg'; s.style.flex = chDur[c];
+  s.innerHTML = `<i></i><span>${name}</span>`;
+  BEATS.forEach((b, i) => { if (b.ch === c && starts[i] > chStart[c]) { const tk = document.createElement('div'); tk.className = 'tick'; tk.style.left = ((starts[i] - chStart[c]) / chDur[c] * 100) + '%'; s.appendChild(tk); } });
+  segs.appendChild(s); return s;
+});
+function timeFromX(clientX) {
+  for (let c = 0; c < segEls.length; c++) {
+    const r = segEls[c].getBoundingClientRect();
+    if (clientX <= r.right + 2 || c === segEls.length - 1) return clamp(chStart[c] + clamp((clientX - r.left) / r.width, 0, 1) * chDur[c], 0, TOTAL - 0.01);
+  }
+}
+let scrubbing = false;
+$('track').addEventListener('pointerdown', e => { scrubbing = true; $('track').setPointerCapture(e.pointerId); seek(timeFromX(e.clientX)); });
+$('track').addEventListener('pointermove', e => { if (scrubbing) seek(timeFromX(e.clientX)); });
+$('track').addEventListener('pointerup', () => scrubbing = false);
+$('track').addEventListener('keydown', e => { if (e.key === 'Home') seek(0); else if (e.key === 'End') seek(TOTAL); });
+
+function seek(nt) { t = clamp(nt, 0, TOTAL - 0.01); holdVoice = false; if (typeof audio !== 'undefined') { audio.pause(); audioBeat = -1; } }   // the voice restarts from the new spot
+function setPlaying(p) {
+  playing = p; if (p) { holdVoice = false; const vs = $('voicestart'); if (vs) vs.classList.remove('show'); }
+  $('playicon').innerHTML = p ? '<path d="M3 2h4v12H3zM9 2h4v12H9z"/>' : '<path d="M4 2l10 6-10 6z"/>';
+  $('play').setAttribute('aria-label', p ? 'Pause' : 'Play');
+}
+function gotoBeat(i) { i = clamp(i, 0, BEATS.length - 1); seek(starts[i] + 0.001); }
+// waiting at an unanswered checkpoint: play / space goes to the question instead of running past it (→ still skips it)
+function atOpenQuestion() { const i = beatAt(t), b = BEATS[i]; return !!b.predict && !answered.has(i) && t >= starts[i] + b.T - 0.05; }
+$('play').onclick = () => {
+  if (!playing && atOpenQuestion()) { const f = $('predict').querySelector('.opt:not([disabled]), input:not([disabled]), textarea, button'); if (f) f.focus(); return; }
+  if (t >= TOTAL - 0.05) seek(0); setPlaying(!playing); };
+$('next').onclick = () => gotoBeat(beatAt(t) + 1);
+$('prev').onclick = () => { const i = beatAt(t); gotoBeat(t - starts[i] > 1.5 ? i : i - 1); };
+$('speed').onchange = e => speed = +e.target.value;
+// the code panel never covers the scene: on wide screens the stage narrows to the space beside it (phones: it overlays)
+function setCode(o) { $('code').classList.toggle('open', o); $('codebtn').classList.toggle('on', o); document.body.classList.toggle('codeopen', o); stageResize(); }
+let codeByViewer = false;   // once the viewer toggles the panel, beats stop opening/closing it
+$('codebtn').onclick = () => { codeByViewer = true; setCode(!$('code').classList.contains('open')); };
+$('viewbtn').onclick = () => resetView();
+// transcript on/off: remembered per viewer (storage can be blocked: then it just resets on reload)
+const store = { get(k) { try { return localStorage.getItem('mlx.' + k); } catch { return null; } }, set(k, v) { try { localStorage.setItem('mlx.' + k, v); } catch {} } };
+function setCaptions(on) {
+  document.body.classList.toggle('nocap', !on); const b = $('capbtn');
+  b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); b.title = on ? 'Hide transcript (T)' : 'Show transcript (T)';
+  store.set('captions', on ? '1' : '0');
+}
+$('capbtn').onclick = () => setCaptions(document.body.classList.contains('nocap'));
+setCaptions(store.get('captions') !== '0');
+
+// narration: one <audio> follows the timeline (seek, pause, speed). At a predict/tweak pause the sentence is allowed to finish.
+let holdVoice = false, voiceOn = !!VOICE && store.get('voice') !== '0', voiceStarting = false, voiceTried = false;
+const audio = new Audio(); audio.preload = 'auto';
+let audioBeat = -1;
+$('voicebtn').style.display = VOICE ? '' : 'none';
+function setVoice(on) {
+  voiceOn = on && !!VOICE; const b = $('voicebtn');
+  b.classList.toggle('on', voiceOn); b.setAttribute('aria-pressed', voiceOn); b.title = voiceOn ? 'Mute narration (V)' : 'Turn on narration (V)';
+  $('voiceicon').innerHTML = voiceOn ? '<path d="M2 6h3l4-3v10l-4-3H2zM11 5.2a4 4 0 0 1 0 5.6l-.9-.9a2.7 2.7 0 0 0 0-3.8zM12.8 3.4a6.5 6.5 0 0 1 0 9.2l-.9-.9a5.2 5.2 0 0 0 0-7.4z"/>'
+                                    : '<path d="M2 6h3l4-3v10l-4-3H2zM10.6 6.1l.9-.9L13 6.7l1.5-1.5.9.9L13.9 7.6l1.5 1.5-.9.9L13 8.5 11.5 10l-.9-.9 1.5-1.5z"/>';
+  if (VOICE) store.set('voice', voiceOn ? '1' : '0');
+  if (!voiceOn) audio.pause();
+}
+$('voicebtn').onclick = () => setVoice(!voiceOn);
+setVoice(voiceOn);
+$('voicestart').onclick = () => setPlaying(true);
+// test once at load whether this browser lets sound start before a click; if not, wait at the start with a big play button
+if (VOICE && voiceOn && !REDUCED) {
+  const probe = new Audio(VOICE.clips.find(Boolean).src); probe.volume = 0;
+  probe.play().then(() => { probe.pause(); voiceTried = true; }).catch(e => {
+    if (e.name !== 'NotAllowedError') return; voiceTried = true; seek(0); setPlaying(false); $('voicestart').classList.add('show'); });
+}
+// the narration's position on the timeline, when a clip of beat i is audibly playing (else null)
+function voiceClock(i) {
+  if (!voiceOn || voiceStarting || audioBeat !== i || !(audio.currentTime > 0) || (audio.paused && !audio.ended)) return null;
+  return starts[i] + audio.currentTime;
+}
+function voiceTick(S) {
+  const clip = VOICE && VOICE.clips[S.beat];
+  if (!voiceOn || !clip) { if (!audio.paused) audio.pause(); return; }
+  if (audioBeat !== S.beat) { audio.pause(); audio.src = clip.src; audioBeat = S.beat; voiceStarting = false; }
+  if (playing) {
+    audio.playbackRate = speed;
+    if (S.local >= clip.dur - 0.05 || audio.ended) return;   // a finished clip is never replayed
+    if (audio.paused) {
+      if (voiceStarting) return; voiceStarting = true;
+      const go = () => { try { audio.currentTime = S_now ? S_now.local : S.local; } catch {}
+        audio.play().then(() => { voiceStarting = false; voiceTried = true; }).catch(e => {
+          voiceStarting = false;
+          // the browser blocks sound until the viewer interacts: the first time, wait at the start with a big play button
+          if (e.name === 'NotAllowedError' && !voiceTried) { voiceTried = true; setPlaying(false); $('voicestart').classList.add('show'); }
+        }); };
+      audio.readyState >= 1 ? go() : audio.addEventListener('loadedmetadata', go, { once: true });
+    } else if (Math.abs(audio.currentTime - S.local) > 0.35 * Math.max(1, speed)) audio.currentTime = S.local;
+  } else if (!holdVoice && !audio.paused) audio.pause();
+}
+addEventListener('keydown', e => {
+  if (['INPUT', 'SELECT', 'TEXTAREA'].includes(e.target.tagName)) return;
+  if (e.ctrlKey || e.metaKey || e.altKey) return;                               // leave browser shortcuts alone
+  if (e.code === 'Space' && e.target.closest && e.target.closest('button, a')) return;   // a focused button or answer option is pressed, not the video
+  if (e.code === 'Space') { e.preventDefault(); $('play').click(); }
+  else if (e.code === 'ArrowRight') $('next').click();
+  else if (e.code === 'ArrowLeft') $('prev').click();
+  else if (e.key === 'c' || e.key === 'C') $('codebtn').click();
+  else if (e.key === 'r' || e.key === 'R') resetView();
+  else if (e.key === 't' || e.key === 'T') $('capbtn').click();
+  else if (e.key === 'v' || e.key === 'V') $('voicebtn').click();
+  else if (e.key === 'h' || e.key === 'H') toggleBar();
+  else if (e.key === 'p' || e.key === 'P') toggleResults();
+  else if (e.key === 'Escape') toggleResults(false);
+});
+// a mouse click on the bar doesn't keep the focus, so space afterwards still means play / pause
+$('bar').addEventListener('click', e => { if (e.detail && document.activeElement && document.activeElement.tagName === 'BUTTON') document.activeElement.blur(); });
+// hide / show the control bar (H): the caption drops into the freed space; remembered per viewer
+function toggleBar(hide = !document.body.classList.contains('nobar')) {
+  const inBar = document.activeElement && document.activeElement.closest && document.activeElement.closest('#bar, #barshow');
+  document.body.classList.toggle('nobar', hide);
+  try { localStorage.setItem('mlx-nobar', hide ? '1' : '0'); } catch (_) {}
+  if (inBar) (hide ? $('barshow') : $('barbtn')).focus({ preventScroll: true });   // keyboard focus follows the button; the H key leaves it alone
+}
+$('barbtn').onclick = () => toggleBar(true);
+$('barshow').onclick = () => toggleBar(false);
+try { if (localStorage.getItem('mlx-nobar') === '1') document.body.classList.add('nobar'); } catch (_) {}
+if ($('tnext')) $('tnext').onclick = () => { gotoBeat(beatAt(t) + 1); setPlaying(true); };
+
+// checkpoints (pause-and-predict): the beat with `predict` asks and the video waits; the next beat answers on the stage.
+// predict = { kind?, q, explain, … }. kind picks the question type (instructional-design.md § 8):
+//   'predict' (default) | 'concept' | 'apply' | 'error'   multiple choice: { options, correct, whys: [why per option], retry?: true }
+//       whys: each option's own reason (a wrong option names the misconception it holds); shown for the picked option, all on reveal
+//       retry: a first wrong pick shows its why and lets the learner think again before the answer is revealed
+//   'numeric'   the learner computes a value: { answer, tol?, unit?, hint?, show? }. One retry (with the hint), then the answer
+//       options are shown in a random order (the answer's place in the source gives nothing away); order: 'fixed' keeps a natural scale in order
+//   'explain'   the learner says it in their own words: { points: [what a good answer contains] }, then rates it. The text itself is never stored
+// tests: [1, 3] on the beat names the TEACH.objectives (1-based) the question tests; the saved results use it to find weak spots
+const tried = new Map();         // beat index → wrong answers already given (retry)
+const val = x => typeof x === 'function' ? x() : x;
+const KIND_LABEL = { predict: 'Predict', concept: 'Check the idea', apply: 'Apply it', error: 'Find the mistake', numeric: 'Work it out', explain: 'In your own words' };
+const orders = new Map();        // beat index → the order its options are shown in (stable until the page reloads)
+function optionOrder(i) {
+  if (orders.has(i)) return orders.get(i);
+  const p = BEATS[i].predict, o = p.options.map((_, j) => j);
+  if (p.order !== 'fixed') {
+    const last = o.length - 1, pin = /^(both|neither|none of|all (of|two|three|four))\b/i.test(plain(p.options[last]));   // "Both" reads right only at the end
+    for (let k = pin ? last - 1 : last; k > 0; k--) { const r = Math.floor(Math.random() * (k + 1)); [o[k], o[r]] = [o[r], o[k]]; }
+  }
+  orders.set(i, o); return o;
+}
+function renderPredict(i) {
+  const b = BEATS[i], p = b.predict, el = $('predict'), ans = answered.get(i), wrong = tried.get(i) || [], done = ans !== undefined;
+  const kind = p.kind || 'predict', head = `<div class="kind">${KIND_LABEL[kind] || kind}</div><div class="q">${val(p.q)}</div>`;
+  const cont = '<div style="margin-top:10px"><button class="btn primary" id="pcont">Show me ▸</button></div>';
+  if (kind === 'numeric') {
+    const target = +val(p.answer), tol = p.tol ?? 0.01, good = v => Math.abs(v - target) <= tol + 1e-9;
+    el.innerHTML = `${head}<div class="num"><input id="pnum" type="text" inputmode="decimal" autocomplete="off" aria-label="Your answer" ${done ? 'disabled' : ''} value="${done ? ans : wrong.length ? wrong[wrong.length - 1] : ''}">
+      ${p.unit ? `<span>${val(p.unit)}</span>` : ''}${done ? '' : '<button class="btn" id="pchk">Check</button>'}</div>
+      <div class="fb">${done ? (good(+ans) ? '✓ ' : `The answer is <b>${p.show ? val(p.show) : target}</b>. `) + val(p.explain)
+        : wrong.length ? 'Not quite. ' + (p.hint ? val(p.hint) : 'Go through it once more, then check again.') : 'Work it out, type it, press Enter. The video waits for you.'}</div>${done ? cont : ''}`;
+    const inp = $('pnum'), check = () => {
+      const v = parseFloat(inp.value.replace(',', '.').replace(/[−–]/g, '-')); if (!isFinite(v)) return;
+      if (good(v) || wrong.length >= 1) { answered.set(i, v); logAnswer(i, good(v) ? (wrong.length ? 1 : 2) : 0, String(v)); } else tried.set(i, [v]);
+      renderPredict(i); };
+    if (!done) { $('pchk').onclick = check; inp.addEventListener('keydown', e => { if (e.key === 'Enter') check(); }); }
+  } else if (kind === 'explain') {
+    el.innerHTML = head + (done
+      ? `<div class="fb">Compare with what you said. A good answer has:</div><ul class="pts">${(p.points || []).map(x => `<li>${val(x)}</li>`).join('')}</ul>${p.explain ? `<div class="fb">${val(p.explain)}</div>` : ''}
+         <div class="fb">How close were you?</div><div class="rate"><button class="btn" data-r="2">I had it</button><button class="btn" data-r="1">Partly</button><button class="btn" data-r="0">I missed it</button></div>${cont}`
+      : `<textarea id="ptxt" rows="3" aria-label="Your explanation" placeholder="Say it out loud, or type it here. Your text is not saved."></textarea>
+         <div class="fb">Answer before you look. The video waits for you.</div><div style="margin-top:10px"><button class="btn primary" id="pshow">I've answered. Compare ▸</button></div>`);
+    if (!done) $('pshow').onclick = () => { answered.set(i, 'said'); renderPredict(i); };
+    else el.querySelectorAll('.rate .btn').forEach(btn => { btn.classList.toggle('primary', rated.get(i) === +btn.dataset.r);
+      btn.onclick = () => { rated.set(i, +btn.dataset.r); logAnswer(i, +btn.dataset.r, 'self-rated'); renderPredict(i); }; });
+  } else {
+    const whys = p.whys ? p.whys.map(val) : null;
+    el.innerHTML = `${head}<div class="opts">${optionOrder(i).map(j => { const o = p.options[j];
+        const cls = done ? (j === p.correct ? 'right' : (j === ans || wrong.includes(j) ? 'wrong' : '')) : (wrong.includes(j) ? 'wrong' : '');
+        const why = whys && (done || wrong.includes(j)) ? `<span class="why">${whys[j]}</span>` : '';
+        return `<button class="opt ${cls}" data-j="${j}" ${done || wrong.includes(j) ? 'disabled' : ''}>${val(o)}${why}</button>`; }).join('')}</div>
+      <div class="fb">${done ? (ans === p.correct ? '✓ ' : 'The answer: ') + val(p.explain)
+        : wrong.length ? 'Not quite. Read why, then pick again.' : 'Pick one. The video waits for you.'}</div>${done ? cont : ''}`;
+    el.querySelectorAll('.opt:not([disabled])').forEach(btn => btn.onclick = () => {
+      const j = +btn.dataset.j;
+      if (j !== p.correct && p.retry && wrong.length === 0 && p.options.length > 2) { tried.set(i, [j]); renderPredict(i); return; }
+      answered.set(i, j); logAnswer(i, j === p.correct ? (wrong.length ? 1 : 2) : 0, plain(p.options[j])); renderPredict(i); });
+  }
+  const pc = $('pcont'); if (pc) pc.onclick = () => { gotoBeat(i + 1); setPlaying(true); };
+}
+
+// results: every answer is kept in this browser (localStorage), so weak spots survive a reload. "Save results file" downloads
+// <slug>.mlx-results.json, which scripts/review.mjs imports. Score: 2 = right first time, 1 = after a retry / partly, 0 = missed.
+const rated = new Map();
+const SLUG = decodeURIComponent(location.pathname.split('/').pop() || 'explainer').replace(/(\.offline)?\.html?$/, '');
+const objectives = () => (typeof TEACH !== 'undefined' && TEACH && TEACH.objectives) || [];
+function readLog() { try { const L = JSON.parse(store.get('log.' + SLUG)); if (L && Array.isArray(L.log)) return L; } catch {} return { v: 1, slug: SLUG, title: document.title, log: [] }; }
+let sessionLog = readLog();      // also works when storage is blocked: then it lasts until the page closes
+const sitting = new Date().toISOString();
+function logAnswer(i, score, picked) {
+  const b = BEATS[i], entry = { at: new Date().toISOString(), sitting, beat: i, kind: b.predict.kind || 'predict', q: plain(b.predict.q), picked, score, tests: [].concat(b.tests || []) };
+  sessionLog.log = sessionLog.log.filter(e => !(e.sitting === sitting && e.beat === i)).concat(entry).slice(-300);
+  store.set('log.' + SLUG, JSON.stringify(sessionLog)); renderResults();
+}
+function renderResults() {
+  const el = $('results'); if (!el) return;
+  const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  const latest = new Map(); for (const e of sessionLog.log) latest.set(e.q, e);
+  const rows = [...latest.values()].sort((a, b) => a.beat - b.beat), O = objectives(), nq = BEATS.filter(b => b.predict).length;
+  const weak = O.filter((_, k) => rows.some(e => e.tests.includes(k + 1) && e.score < 2));
+  const mark = ['✗ missed', '~ on the second try, or partly', '✓ right'];
+  el.innerHTML = `<h4>Your answers</h4>${rows.length
+    ? `<div>${rows.filter(e => e.score === 2).length} of ${nq} right first time.</div><ul>${rows.map(e => `<li class="s${e.score}"><span>${mark[e.score]}</span> ${esc(e.q)}</li>`).join('')}</ul>`
+      + (weak.length ? `<div class="fb">Worth another look: ${weak.map(esc).join('; ')}.</div>` : '')
+    : '<div class="fb">Nothing yet. Answer a checkpoint and it shows up here.</div>'}
+    <div class="fb">Kept in this browser only. Save the file to let your next explainer and your review sessions use it.</div>
+    <div class="rate"><button class="btn primary" id="ressave" ${rows.length ? '' : 'disabled'}>Save results file</button><button class="btn" id="resclear" ${rows.length ? '' : 'disabled'}>Clear</button><button class="btn" id="resclose">Close</button></div>`;
+  $('resclose').onclick = () => toggleResults(false);
+  $('resclear').onclick = () => { sessionLog = { ...sessionLog, log: [] }; store.set('log.' + SLUG, JSON.stringify(sessionLog)); renderResults(); };
+  $('ressave').onclick = () => { const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(resultsFile(), null, 1)], { type: 'application/json' })); a.download = SLUG + '.mlx-results.json';
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); };
+}
+function resultsFile() { return { ...sessionLog, title: document.title, objectives: objectives(), checkpoints: BEATS.filter(b => b.predict).length }; }
+function toggleResults(show) {
+  const el = $('results'); if (!el) return; const open = show ?? el.classList.contains('hidden');
+  if (open) { setPlaying(false); renderResults(); } setOp(el, open ? 1 : 0); $('resbtn').classList.toggle('on', open);
+}
+if ($('results')) { setOp($('results'), 0); $('resbtn').onclick = () => toggleResults(); $('resend').onclick = () => toggleResults(true); }
+
+// captions, chapter label and code follow the beat
+const capEl = $('captext'), chapEl = $('chapname');
+function onBeatChange(i) {
+  const b = BEATS[i];
+  const put = () => { capEl.innerHTML = typeof b.cap === 'function' ? b.cap() : b.cap; capEl.classList.remove('fade'); };
+  if (lastBeat === -1 || REDUCED) put(); else { capEl.classList.add('fade'); setTimeout(put, 220); }
+  chapEl.textContent = i === 0 ? '' : `${b.ch + 1} · ${CHAPTERS[b.ch]}`;
+  // code walkthrough: CODE[key] = [title, source, { kind: 'library' | 'educational' | 'pseudo', note }?]
+  // a beat can highlight lines (lines: 4 or [4, 6], 1-based), show variables (vars: () => ({ name: value })) and open/close the panel (codeOpen)
+  const code = CODE[b.code || codeFor(i)];
+  if (code) {
+    const meta = code[2] || {}, KIND = { library: 'real library', educational: 'educational implementation', pseudo: 'pseudocode' };
+    $('codenote').innerHTML = (meta.kind ? `<span class="kind">${KIND[meta.kind] || meta.kind}</span>` : '') + code[0] + (meta.note ? `<br><span style="font-size:12px">${meta.note}</span>` : '');
+    const hot = b.lines == null ? [] : Array.isArray(b.lines) ? b.lines : [b.lines], lo = hot[0], hi = hot.length > 1 ? hot[1] : hot[0];
+    $('codepre').innerHTML = hl(code[1]).split('\n').map((l, n) => `<span class="ln${lo && n + 1 >= lo && n + 1 <= hi ? ' hot' : ''}">${l || ' '}</span>`).join('');
+    const v = b.vars ? b.vars() : null;
+    $('codevars').innerHTML = v ? Object.entries(v).map(([k, x]) => `<div><b>${k}</b> = ${String(x).replace(/</g, '&lt;')}</div>`).join('') : '';
+  }
+  if (b.codeOpen !== undefined && !codeByViewer && innerWidth >= 900) setCode(!!b.codeOpen);
+  if (b.predict) renderPredict(i);
+  if (b.tweak) { userAnimStart = performance.now(); if (typeof rerunUser === 'function') rerunUser(); }
+  segEls.forEach((s, c) => s.classList.toggle('cur', c === b.ch));
+  const tr = $('track'); tr.setAttribute('aria-valuemin', 0); tr.setAttribute('aria-valuemax', BEATS.length - 1); tr.setAttribute('aria-valuenow', i); tr.setAttribute('aria-valuetext', `${CHAPTERS[b.ch]}, step ${i + 1} of ${BEATS.length}`);
+}
+function codeFor(i) { for (let j = i; j >= 0; j--) if (BEATS[j].code) return BEATS[j].code; return Object.keys(CODE)[0]; }
+function hl(src) {
+  const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  return src.split('\n').map(line => {
+    const ci = line.indexOf('#'); let code = ci >= 0 ? line.slice(0, ci) : line, cm = ci >= 0 ? line.slice(ci) : '';
+    code = esc(code).replace(/\b(import|from|as|def|return|for|in|if|else|print|range|lambda|class|while|not|and|or)\b/g, '<span class="kw">$1</span>')
+                    .replace(/(?<![\w.])(-?\d+\.?\d*(?:e-?\d+)?)/g, '<span class="nu">$1</span>');
+    return code + (cm ? `<span class="cm">${esc(cm)}</span>` : '');
+  }).join('\n');
+}
+
+// concept map (role: 'connect'): drawn from TEACH.connects = { needs: [...], next: [...] }, items 'name' or { name, why }.
+// The topic shows it with state mapOp 0→1 (add mapOp: 0 to DEFAULTS). Centre label: TEACH.name, else the page title.
+const TEACH_ = typeof TEACH !== 'undefined' ? TEACH : null;
+if (TEACH_ && TEACH_.connects && $('cmap')) {
+  const item = x => typeof x === 'string' ? `<div class="cn">${x}</div>` : `<div class="cn">${x.name}${x.why ? `<small>${x.why}</small>` : ''}</div>`;
+  const K = TEACH_.connects;
+  $('cmap').innerHTML = `<h4>How it connects</h4><div class="cgrid"><div class="ccol"><span class="cl">builds on</span>${(K.needs || []).map(item).join('')}</div>
+    <div class="carrow">→</div><div class="ccol"><div class="cn ccenter">${TEACH_.name || document.title}</div></div><div class="carrow">→</div>
+    <div class="ccol"><span class="cl">leads to</span>${(K.next || []).map(item).join('')}</div></div>`;
+}
+
+// series: <link rel="next" href="02-....html" title="..."> in <head> shows a "Next episode" button on the last beat
+const nextLink = document.querySelector('link[rel=next]');
+if (nextLink) { $('nextep').href = nextLink.getAttribute('href'); $('nextep').textContent = `Next: ${nextLink.title || 'next episode'} ▸`; }
+
+// everything the engine draws itself: predict/tweak cards, chapter progress, clock, next-episode button
+const fmtClock = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+function applyChrome(S) {
+  const beat = BEATS[S.beat];
+  setOp($('predict'), beat.predict && S.local >= beat.T - 0.2 ? 1 : 0);
+  if ($('cmap')) setOp($('cmap'), TEACH_ && TEACH_.connects ? clamp(S.mapOp ?? 0, 0, 1) : 0);
+  if ($('tweak')) setOp($('tweak'), beat.tweak && S.local >= beat.T * 0.6 ? 1 : 0);
+  segEls.forEach((s, c) => { s.firstChild.style.width = (clamp((t - chStart[c]) / chDur[c], 0, 1) * 100) + '%'; });
+  $('time').textContent = `${fmtClock(t)} / ${fmtClock(TOTAL)}`;
+  if ($('resend')) $('resend').classList.toggle('show', S.beat === BEATS.length - 1 && S.local > beat.T && sessionLog.log.length > 0);
+  if (nextLink) $('nextep').classList.toggle('show', S.beat === BEATS.length - 1 && S.local > beat.T);
+}
+/* @end:player */
+
+/* =====================================================================
+   8. [TOPIC] the tweak and hover/click picking
+   ===================================================================== */
+const beIn = $('be');
+function rerunUser() {
+  const beta = CONFIG.user.beta = +beIn.value; PATHS.user = run(CONFIG.user); userAnimStart = performance.now(); $('bev').textContent = beta.toFixed(2);
+  const pts = PATHS.user, n = settle(pts), p0 = pts[0], d0 = p0.b - B_STAR;
+  const past = Math.abs(d0) < 0.2 ? 0 : Math.max(...pts.map(p => -(p.b - B_STAR) / d0));                       // how far beyond the goal, as a share of the start distance
+  let flips = 0; for (let i = 1; i < 12; i++) if ((pts[i].w - W_STAR) * (pts[i - 1].w - W_STAR) < 0 && Math.abs(pts[i].w - W_STAR) > 0.03) flips++;
+  const verdict = n >= pts.length ? `<b class="cl">can't stop</b>: it keeps swinging past the bottom` : past > 0.25 ? `<b class="cg">overshoots</b> along the floor, then swings back`
+    : flips >= 8 ? `<b class="cs">still zig-zags</b>: too little memory` : `<b class="cb">glides</b> to the bottom`;
+  $('tres').innerHTML = `β = ${beta.toFixed(2)} → ${verdict}<br><span style="color:var(--dim)">${n >= pts.length ? `not settled after ${pts.length - 1} steps` : `settled after ${n} steps`} · a steady push piles up ${fmt(1 / (1 - beta), 1)}×</span>`;
+}
+beIn.addEventListener('input', rerunUser);
+$('trun').onclick = () => { userAnimStart = performance.now(); };
+rerunUser();
+let downXY = null;
+canvas.addEventListener('pointermove', e => {
+  if (e.buttons) { hideTip(); return; }
+  pick(e); if (!S_now) return;
+  const hd = ray.intersectObjects([runG, runM, runA].flatMap(r => r.now && r.now.op > 0.3 ? r.dots.filter(d => d.visible) : []));
+  if (hd.length) { const { id, i } = hd[0].object.userData, r = { g: runG, m: runM, a: runA }[id].now, p = PATHS[r.key][i];
+    showTip(`${{ g: 'plain descent', m: 'momentum', a: 'Adam' }[id]}, step ${i}<br><span class="cw">w = ${fmt(p.w, 3)}</span>  <span class="cb">b = ${fmt(p.b, 3)}</span><br><span class="cl">loss = ${fmt(p.L, 3)}</span><br><span class="cg">slopes (${fmt(p.g[0])}, ${fmt(p.g[1])})</span><br>${id === 'a' ? `<span class="cm">memory (${fmt(p.mh[0])}, ${fmt(p.mh[1])})</span><br><span class="cr">ruler (${fmt(p.rt[0])}, ${fmt(p.rt[1])})</span>` : `<span class="cm">velocity (${fmt(p.v[0])}, ${fmt(p.v[1])})</span>`}`, e.clientX, e.clientY); return; }
+  if (S_now.surfOp > 0.3 && S_now.u > 5.99) { const h = ray.intersectObject(surface);
+    if (h.length) { const w = zw(h[0].point.z), b = xb(h[0].point.x), g = grad(w, b).map(x => x * S_now.kL); showTip(`<span class="cw">w = ${fmt(w)}</span>  <span class="cb">b = ${fmt(b)}</span><br><span class="cl">loss = ${fmt(loss(w, b) * S_now.kL)}</span><br><span class="cg">slopes (${fmt(g[0])}, ${fmt(g[1])})</span>`, e.clientX, e.clientY); return; } }
+  hideTip();
+});
+canvas.addEventListener('pointerleave', hideTip);
+canvas.addEventListener('pointerdown', e => downXY = [e.clientX, e.clientY]);
+canvas.addEventListener('pointerup', e => {
+  if (!downXY || Math.hypot(e.clientX - downXY[0], e.clientY - downXY[1]) > 5 || !S_now || !BEATS[S_now.beat].tweak) return;
+  pick(e); const h = ray.intersectObject(surface); if (!h.length) return;
+  CONFIG.user.w0 = zw(h[0].point.z); CONFIG.user.b0 = xb(h[0].point.x); rerunUser();
+});
+
+/* =====================================================================
+   9. [TOPIC] APPLY STATE → SCREEN
+   ===================================================================== */
+const el = Object.fromEntries(['title', 'inset', 'losschart', 'eq', 'arith', 'recap'].map(i => [i, $(i)]));
+function scriptedCam(S) { const c = { ...S.cam }; if (innerWidth < innerHeight) { c.dist *= 1.35; c.az -= 0.35; c.ty -= 0.12 * c.dist * 0.35; } return c; }
+// a runner that changes to another run starts again from step 0
+function runnerN(S, n, key) { const i = S.beat, was = i ? ends[i - 1] : DEFAULTS; return was[key] === S[key] ? S[n] : ends[i][n] * clamp(S.local / BEATS[i].T, 0, 1); }
+function apply(S) {
+  const beat = BEATS[S.beat], k = S.kL;
+  setOp(el.title, S.titleOp); setOp(el.inset, S.insetOp); heroTransform(el.inset, S.insetHero); setOp(el.losschart, S.chartOp);
+  setOp(el.eq, S.eqOp); setOp(el.arith, S.arithOp); setOp(el.recap, S.recapOp);
+  $('ar1').style.opacity = clamp(S.arithN, 0, 1); $('ar2').style.opacity = clamp(S.arithN - 1, 0, 1);
+  updateSurface(S.u); surfGroup.scale.y = k;
+  setMatOp(surfMat, S.surfOp); surfMat.depthWrite = S.surfOp > 0.97; setMatOp(backMat, S.surfOp, 0.16); setMatOp(wireMat, S.surfOp, 0.14); setMatOp(contMat, S.u > 5.99 ? S.surfOp : 0, 0.4);
+  floor.visible = S.floorOp > 0.005; floorMat.opacity = S.floorOp; axB.mesh.material.opacity = axW.mesh.material.opacity = S.floorOp * clamp(S.cam.dist - 8, 0, 1);
+  minMark.position.set(bx(B_STAR), L_MIN * HS * k + 0.03, 0); setMatOp(minMark.material, Math.max(S.minOp, S.surfOp > 0.9 ? 0.6 : 0));
+  const mN = beat.tweak ? Math.min(PATHS.user.length - 1, (performance.now() - userAnimStart) / 1000 * 5) : runnerN(S, 'mN', 'mKey');
+  runG.draw(S.gKey, runnerN(S, 'gN', 'gKey'), S.gOp, k); runM.draw(S.mKey, mN, S.mOp, k); runA.draw(S.aKey, runnerN(S, 'aN', 'aKey'), S.aOp, k);
+  startBall.position.copy(world(P0.w, P0.b, k, 0.15)); setMatOp(startBall.material, S.ballOp * (1 - Math.max(S.gOp, S.mOp, S.aOp)));
+  // arrows
+  const one = S.arK === '1', from = one ? memTip : S0, d = one ? PUSH : P0.d;
+  arPush.set(from, from.clone().add(move(d[0], d[1]))); setMatOp(arPush.mat, S.pushOp); setMatOp(arMem.mat, S.memOp); setMatOp(arSum.mat, S.sumOp);
+  const [cw, cb] = compLen(S), eW = v3(0, 0, -1), eB = v3(1, 0, 0);
+  arCW.set(S0, S0.clone().addScaledVector(eW, cw)); arCB.set(S0, S0.clone().addScaledVector(eB, cb)); setMatOp(arCW.mat, S.compOp); setMatOp(arCB.mat, S.compOp);
+  const r0 = S0.clone().add(v3(-0.2, 0, 0)), r1 = S0.clone().add(v3(0, 0, 0.2)); rulW.set(r0, r0.clone().addScaledVector(eW, cw)); rulB.set(r1, r1.clone().addScaledVector(eB, cb));
+  rulTicks.forEach((t, i) => { const q = (i % 4) / 3, a = i < 4 ? r0.clone().addScaledVector(eW, cw * q) : r1.clone().addScaledVector(eB, cb * q); t.set(a, a.clone().add(i < 4 ? v3(-0.16, 0, 0) : v3(0, 0, 0.16))); });
+  [rulW, rulB, ...rulTicks].forEach(r => setMatOp(r.mesh.material, S.rulOp));
+  histA.forEach(p => p.forEach(a => setMatOp(a.mat, S.histOp)));
+  drawData(S); if (S.chartOp > 0.01) drawChart(S);
+}
+const TEST = { PATHS, CONFIG, SETTLE };
+
+/* ===================== 10. [ENGINE] FRAME LOOP. Keep last. ===================== */
+/* @engine:formula */
+/* ml-explainer engine: MATH FORMULA, the dedicated lab a central equation is taken apart in (references/math-formula-lab.md).
+   Optional. Inert unless the topic declares FORMULA (before this block) and its DEFAULTS hold fl, flFocus, flStep, flPad.
+   FORMULA = { sub, tex, terms: { id: { color, what, why? } }, steps: [ { tex, op, why } ], pad?(S, svg, f) }
+     tex/steps[].tex may use  \term{id}{…}  (a symbol linked to terms[id]),  \ev{…}  (the part being evaluated, yellow)
+     and  \res{…}  (the result just produced, orange). Every step needs `why`: the rule that makes the step valid.
+   Optional: sets: { name: steps } for variations (phase F: change the input, solve again); state flSet picks one ('' = steps).
+             terms[id].unit (units, dimensions or shape) and .effect (what changing it does), shown in the term's note.
+             mistakes: [ { tex, why, fix? } ] common wrong readings or calculations; state flMistake = k (1-based) shows the k-th:
+             the wrong line struck through, why it is wrong, and the corrected line.
+   State:  flEq 0→1 the formula itself (default 1; 0 lets phase A open on intuition, before any notation) ·
+           fl 0→1 enter, 1→0 exit (a wipe; the stage is hidden while fl = 1) · flFocus 'q' or 'q,k' (others dim) ·
+           flStep 0…steps.length (rows of the worked example; fractional = the row arriving) · flPad 0→1 the intuition pad.
+   Edit here, then run scripts/sync-engine.mjs. */
+const FL = typeof FORMULA !== 'undefined' && document.getElementById('mlab') ? FORMULA : null;
+const flTex = s => s.replace(/\\term\{(\w+)\}\{/g, '\\htmlClass{ft ft-$1}{').replace(/\\ev\{/g, '\\htmlClass{fev}{').replace(/\\res\{/g, '\\htmlClass{fres}{');
+const flRender = s => window.katex ? katex.renderToString(flTex(s), { throwOnError: false, trust: true, strict: 'ignore', displayMode: true }) : s;
+let flFocusNow = null, flRowsNow = -1, flSetNow = null, flMistakeNow = -1;
+if (FL) {
+  $('mlabsub').textContent = FL.sub || '';
+  $('mlabeq').innerHTML = flRender(FL.tex);
+  for (const id in FL.terms) document.querySelectorAll(`#mlab .ft-${id}`).forEach(e => e.style.setProperty('--tc', FL.terms[id].color || 'var(--grad)'));
+  renderFlSteps('');
+}
+function renderFlSteps(name) {
+  flSetNow = name; flRowsNow = -1;
+  const steps = (name && FL.sets && FL.sets[name]) || FL.steps || [];
+  $('mlabsteps').innerHTML = steps.map((s, k) =>
+    `<li data-k="${k}"><span class="n">${k + 1}</span><div class="ex">${flRender(typeof s.tex === 'function' ? s.tex() : s.tex)}</div><div class="op">${s.op || ''}</div><div class="why">${s.why || ''}</div></li>`).join('');
+  // the steps' own \term{} symbols keep their colours too
+  for (const id in FL.terms) document.querySelectorAll(`#mlabsteps .ft-${id}`).forEach(e => e.style.setProperty('--tc', FL.terms[id].color || 'var(--grad)'));
+}
+function applyFormula(S) {
+  if (!FL) return;
+  const el = $('mlab'), f = clamp(S.fl ?? 0, 0, 1), e = ease(f);
+  setOp(el, f > 0.001 ? 1 : 0);
+  // entering is a door: the lab wipes open from the centre line, then its contents settle
+  el.style.clipPath = `inset(${(1 - e) * 50}% 0 ${(1 - e) * 50}% 0)`;
+  el.style.setProperty('--in', clamp((f - 0.5) * 2, 0, 1));
+  if ((S.flSet || '') !== flSetNow) renderFlSteps(S.flSet || '');
+  $('mlabeq').style.visibility = (S.flEq ?? 1) > 0.01 ? '' : 'hidden'; $('mlabeq').style.opacity = clamp(S.flEq ?? 1, 0, 1) * clamp((f - 0.5) * 2, 0, 1);
+  const focus = S.flFocus || '';
+  if (focus !== flFocusNow) {
+    flFocusNow = focus; const on = new Set(focus.split(',').map(s => s.trim()).filter(Boolean));
+    el.classList.toggle('focusing', on.size > 0);
+    el.querySelectorAll('#mlabeq .ft').forEach(t => t.classList.toggle('on', [...on].some(id => t.classList.contains('ft-' + id))));
+    const notes = [...on].map(id => FL.terms[id]).filter(Boolean);
+    $('mlabnote').innerHTML = notes.map(n => `<div style="--tc:${n.color || 'var(--grad)'}"><b>${n.name ? flRender(n.name).replace('katex-display', 'katex-inline') : ''}</b>${n.what || ''}${n.unit ? ` <u>${n.unit}</u>` : ''}${n.why ? `<i>${n.why}</i>` : ''}${n.effect ? `<i><em>Change it:</em> ${n.effect}</i>` : ''}</div>`).join('');
+    setOp($('mlabnote'), notes.length ? 1 : 0);
+  }
+  // a common mistake: the wrong line, struck through, with the reason and the fix (it takes the notes' place under the formula)
+  const wr = $('mlabwrong'), mk = Math.round(S.flMistake ?? 0), M = wr && FL.mistakes && FL.mistakes[mk - 1];
+  if (wr) {
+    if (mk !== flMistakeNow) { flMistakeNow = mk;
+      wr.innerHTML = M ? `<h4>Common mistake</h4><div class="bad">${flRender(val(M.tex))}</div><p>${val(M.why)}</p>${M.fix ? `<div class="good">${flRender(val(M.fix))}</div>` : ''}` : ''; }
+    setOp(wr, M ? clamp((f - 0.5) * 2, 0, 1) : 0); if (M) setOp($('mlabnote'), 0);
+  }
+  // worked example: earlier rows stay up (dimmed) so every intermediate value is still visible; the newest row is lit
+  const st = clamp(S.flStep ?? 0, 0, $('mlabsteps').children.length), rows = $('mlabsteps').children, cur = Math.ceil(st - 0.001) - 1;
+  for (let k = 0; k < rows.length; k++) {
+    const o = clamp(st - k, 0, 1), r = rows[k];
+    r.style.opacity = o < 0.01 ? 0 : (k === cur ? o : 0.5);
+    r.style.transform = `translateY(${(1 - ease(o)) * 14}px)`;
+    if (rows.length !== flRowsNow || r.classList.contains('cur') !== (k === cur)) r.classList.toggle('cur', k === cur);
+  }
+  flRowsNow = rows.length;
+  $('mlabboard').classList.toggle('empty', st < 0.01);
+  const pad = $('mlabpad'), po = clamp(S.flPad ?? 0, 0, 1);
+  pad.style.opacity = po;
+  if (po > 0.001 && typeof FL.pad === 'function') FL.pad(S, pad, f);
+}
+/* @end:formula */
+/* @engine:loop */
+/* ml-explainer engine: FRAME LOOP + test hook. Must be the last block of the main script.
+   Needs from the topic: apply(S). Optional: scriptedCam(S) → camera to use instead of S.cam (e.g. a portrait layout),
+   TEST = { ... } extra data exposed on window.__gd for probe checks,
+   TEACH = { ... } the teaching map (instructional-design.md § 1), read by scripts/teach.mjs; the player itself ignores it. applyFormula(S) comes from the optional formula region.
+   Edit here, then run scripts/sync-engine.mjs. */
+addEventListener('resize', stageResize); stageResize();
+let prevNow = performance.now();
+function frame(now) {
+  const dt = Math.min(0.1, (now - prevNow) / 1000); prevNow = now;
+  if (playing) {
+    const i = beatAt(t), b = BEATS[i], pauseAt = starts[i] + b.T;
+    // while a narration clip is playing it is the clock: slow frames then drop pictures instead of stalling the voice
+    const vc = typeof voiceClock === 'function' ? voiceClock(i) : null;
+    const nt = vc !== null && vc > t && vc - t < 5 ? vc : t + dt * speed;
+    // the video waits at pause-and-predict and tweak beats
+    if (((b.predict && !answered.has(i)) || b.tweak) && t < pauseAt && nt >= pauseAt) { t = pauseAt; setPlaying(false); holdVoice = true; }
+    else t = nt;
+    if (t >= TOTAL - 0.01) { t = TOTAL - 0.01; setPlaying(false); }
+  }
+  const S = stateAt(t); S_now = S;
+  if (S.beat !== lastBeat) { onBeatChange(S.beat); lastBeat = S.beat; }
+  apply(S);
+  applyCam(typeof scriptedCam === 'function' ? scriptedCam(S) : { ...S.cam });
+  updateLabels(S);
+  if (typeof applyFormula === 'function') applyFormula(S);   // the Math Formula lab, when the file has it
+  applyChrome(S);
+  voiceTick(S);
+  stageRender();
+  requestAnimationFrame(frame);
+}
+window.__gd = { stateAt, BEATS, CHAPTERS, DEFAULTS, CODE, starts, TOTAL, answered, seek: v => seek(v), gotoBeat,
+  get t() { return t; }, setPlaying, VOICE, get voice() { return { on: voiceOn, paused: audio.paused, time: audio.currentTime, beat: audioBeat, hold: holdVoice }; }, setVoice,
+  FORMULA: typeof FORMULA !== 'undefined' ? FORMULA : null, TEACH: typeof TEACH !== 'undefined' ? TEACH : null, ...(typeof TEST !== 'undefined' ? TEST : {}) };
+requestAnimationFrame(frame);
+if (!REDUCED) setPlaying(true);   // with reduced motion the viewer starts it
+/* @end:loop */
+</script>
+<script>
+addEventListener('error', e => { if (window.__noWebGL) return; const el = document.getElementById('err'); el.style.display = 'block'; el.textContent = 'Error: ' + e.message; });
+</script>
+</body>
+</html>

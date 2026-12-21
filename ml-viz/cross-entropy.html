@@ -1,0 +1,1760 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cross-Entropy</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+<script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
+<style>
+/* @engine:core */
+/* ml-explainer engine CSS: player chrome shared by every explainer. Edit here, then run scripts/sync-engine.mjs. */
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);
+  font:15px/1.45 Inter,system-ui,sans-serif;overflow:hidden;-webkit-font-smoothing:antialiased}
+#app{position:fixed;inset:0}
+svg text{font-family:Inter,sans-serif}
+svg .mono{font-family:"JetBrains Mono",monospace}
+
+/* stage-anchored HTML labels (also the morph into the equation) */
+#labels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.lab{position:absolute;left:0;top:0;white-space:nowrap;font-size:12px;color:var(--dim);
+  transform:translate(-50%,-50%);will-change:transform,opacity;text-shadow:0 1px 3px #000}
+.lab.big{font-size:19px;font-weight:600}
+.lab.tag{background:rgba(11,13,16,.75);border:1px solid var(--line);padding:3px 8px;border-radius:6px;color:var(--fg)}
+.lab .katex{font-size:1.15em}
+.lab small{display:block;text-align:center;font-size:11px;opacity:.9}
+
+/* panels and cards */
+.panel,.card{position:absolute;background:var(--panel);border:1px solid var(--line);border-radius:12px;
+  backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.card{top:16px;left:16px;max-width:min(470px,calc(100vw - 32px));padding:14px 18px;pointer-events:auto}
+.card h4{margin:0 0 6px;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--dim);font-weight:600}
+.card .row{margin:5px 0}
+#recap{left:50%;top:44%;transform:translate(-50%,-50%);max-width:min(620px,calc(100vw - 32px));padding:22px 26px}
+#recap ol{margin:0;padding-left:22px} #recap li{margin:8px 0;font-size:17px}
+#title{position:absolute;left:50%;top:42%;transform:translate(-50%,-50%);text-align:center;pointer-events:none;width:calc(100% - 32px)}
+#title h1{font-size:clamp(30px,5vw,54px);margin:0;font-weight:700;letter-spacing:-.02em}
+#title p{color:var(--dim);font-size:clamp(15px,2vw,19px);margin:10px 0 0}
+
+/* concept map (TEACH.connects, state mapOp) */
+#cmap{left:50%;top:42%;transform:translate(-50%,-50%);max-width:min(880px,calc(100vw - 32px));width:max-content;padding:18px 22px}
+#cmap .cgrid{display:flex;align-items:center;gap:14px}
+#cmap .ccol{display:flex;flex-direction:column;gap:8px;min-width:0}
+#cmap .cl{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--dim)}
+#cmap .cn{border:1px solid var(--line);background:rgba(255,255,255,.04);border-radius:8px;padding:7px 11px;font-size:15px;min-width:150px;max-width:240px}
+#cmap .cn small{display:block;color:var(--dim);font-size:12.5px;margin-top:2px;line-height:1.35}
+#cmap .ccenter{border-color:var(--grad);color:var(--grad);font-weight:700;font-size:18px;padding:12px 16px;box-shadow:0 0 24px rgba(244,211,69,.18)}
+#cmap .carrow{color:var(--dim);font-size:22px}
+@media (max-width:760px){ #cmap{top:40%;width:calc(100vw - 32px);padding:12px 14px} #cmap .cgrid{flex-direction:column;gap:6px;align-items:stretch}
+  #cmap .carrow{transform:rotate(90deg);text-align:center;line-height:1} #cmap .cn{max-width:none;font-size:13.5px;padding:5px 9px} #cmap .cn small{font-size:11.5px} }
+
+/* predict + tweak */
+#predict{width:100%;max-width:min(540px,calc(100vw - 32px))}
+#predict .q{font-weight:600;margin-bottom:10px}
+#predict .kind{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--grad);font-weight:600;margin-bottom:6px}
+#predict .num{display:flex;gap:8px;align-items:center}
+#pnum{width:120px;background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:8px;padding:8px 10px;color:inherit;font:600 16px "JetBrains Mono",monospace}
+#ptxt{width:100%;box-sizing:border-box;background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:8px;padding:8px 10px;color:inherit;font:inherit;resize:vertical}
+#pnum:focus,#ptxt:focus{outline:none;border-color:var(--grad)}
+#predict .pts{margin:6px 0 0;padding-left:20px} #predict .pts li{margin:4px 0}
+.opts{display:flex;flex-direction:column;gap:8px}
+button{font:inherit;color:inherit}
+.opt{background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:8px;padding:9px 12px;text-align:left;cursor:pointer}
+.opt:hover:not(:disabled){border-color:var(--grad)}
+.opt.right{border-color:#83C167;background:rgba(131,193,103,.12)}
+.opt.wrong{border-color:var(--loss);background:rgba(252,98,85,.10)}
+.opt:disabled{cursor:default}
+.opt .why{display:block;margin-top:5px;font-size:13px;color:var(--dim);line-height:1.4}
+.fb{margin-top:10px;color:var(--dim);min-height:1em}
+.btn{background:rgba(255,255,255,.07);border:1px solid var(--line);border-radius:8px;padding:7px 12px;cursor:pointer}
+.btn:hover{background:rgba(255,255,255,.13)}
+.btn.primary{border-color:var(--grad);color:var(--grad)}
+.rate{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.btn:disabled{opacity:.4;cursor:default}
+.opt:focus-visible,.btn:focus-visible,.ib:focus-visible{outline:2px solid var(--grad);outline-offset:2px}
+#tweak{width:340px}
+#tweak label{display:flex;justify-content:space-between;font-size:13px;color:var(--dim)}
+#tweak input[type=range]{width:100%;accent-color:var(--step)}
+#tweak .res{font-size:13px;margin:8px 0 10px;min-height:2.8em}
+#tweak .row{display:flex;gap:8px}
+
+/* caption */
+#caption{position:absolute;left:50%;bottom:78px;transform:translateX(-50%);width:min(880px,calc(100% - 32px));
+  text-align:center;pointer-events:none}
+#chapname{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--dim);margin-bottom:4px}
+#captext{display:inline-block;font-size:clamp(15px,1.7vw,19px);line-height:1.5;background:rgba(11,13,16,.75);
+  padding:8px 16px;border-radius:10px;transition:opacity .35s}
+#captext.fade{opacity:0}
+#captext:empty{display:none}
+body.nocap #caption{opacity:0}
+#voicestart{position:absolute;left:50%;top:58%;transform:translate(-50%,-50%);font-size:17px;padding:12px 22px;display:none;z-index:5;background:var(--panel)}
+#voicestart.show{display:block}   /* transcript hidden: the chapter map still names the chapter */
+
+/* control bar + chapter map */
+#bar{transition:transform .3s,opacity .3s}
+body.nobar #bar{transform:translateY(100%);opacity:0;pointer-events:none}
+body.nobar #caption{bottom:20px}
+body.nobar #nextep,body.nobar #resend{bottom:24px}
+body.nobar #code{bottom:24px}
+body.nobar #hint{opacity:0}
+#barshow{position:absolute;right:12px;bottom:12px;z-index:6;display:none;opacity:.35;transition:opacity .2s}
+#barshow:hover,#barshow:focus-visible{opacity:1}
+body.nobar #barshow{display:flex}
+#bar{position:absolute;left:0;right:0;bottom:0;height:66px;display:flex;align-items:center;gap:10px;padding:0 16px;
+  background:linear-gradient(transparent,rgba(0,0,0,.75))}
+.ib{width:36px;height:36px;border-radius:50%;border:1px solid var(--line);background:rgba(255,255,255,.06);
+  display:grid;place-items:center;cursor:pointer;flex:none}
+.ib:hover{background:rgba(255,255,255,.14)}
+.ib svg{width:16px;height:16px;fill:currentColor}
+.ib.on{color:var(--grad);border-color:var(--grad)}
+#track{flex:1;position:relative;height:44px;cursor:pointer;min-width:80px}
+#segs{position:absolute;left:0;right:0;bottom:12px;height:6px;display:flex;gap:4px}
+.seg{position:relative;height:100%;background:rgba(255,255,255,.14);border-radius:3px}
+.seg i{position:absolute;inset:0;width:0;background:var(--fg);border-radius:3px}
+.seg .tick{position:absolute;top:0;bottom:0;width:1px;background:rgba(0,0,0,.6)}
+.seg span{position:absolute;bottom:12px;left:0;font-size:11px;color:var(--dim);white-space:nowrap;pointer-events:none;
+  overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.seg.cur span{color:var(--fg)}
+#time{font:12px "JetBrains Mono",monospace;color:var(--dim);flex:none;min-width:84px;text-align:right}
+#speed{background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:8px;color:var(--fg);padding:5px;font:12px Inter;flex:none}
+
+/* series: next-episode button on the last beat */
+#nextep{position:absolute;right:16px;bottom:84px;z-index:4;text-decoration:none;color:var(--grad);display:none}
+#nextep.show{display:inline-block}
+/* saved answers: the card (P) and its button on the last beat */
+#results{left:50%;top:46%;transform:translate(-50%,-50%);width:min(560px,calc(100vw - 32px));max-width:none;max-height:calc(100vh - 190px);overflow:auto;z-index:7;background:#0f1217}
+#results ul{list-style:none;margin:10px 0 0;padding:0} #results li{padding:6px 0;border-top:1px solid var(--line);font-size:14px}
+#results li span{display:block;font-size:12px;color:var(--dim)} #results .s2 span{color:var(--b,#83C167)} #results .s0 span{color:var(--loss)}
+#resend{position:absolute;left:16px;bottom:100px;z-index:4;display:none} #resend.show{display:inline-block}
+
+/* code panel */
+#code{position:absolute;top:16px;right:16px;bottom:84px;width:min(460px,calc(100vw - 32px));z-index:5;
+  background:rgba(10,12,16,.95);border:1px solid var(--line);border-radius:12px;padding:16px;
+  transform:translateX(calc(100% + 24px));transition:transform .35s ease;overflow:auto}
+#code.open{transform:none}
+@media (min-width:900px){ #code{width:min(460px,calc(40vw - 32px))}
+  body.codeopen #stage{width:calc(100% - min(492px,40vw)) !important}
+  body.codeopen #caption{left:calc((100% - min(492px,40vw)) / 2);width:min(880px,calc(100% - min(492px,40vw) - 32px))}
+  body.codeopen .card:not(#predict):not(#cmap){max-width:min(420px,calc(100vw - min(492px,40vw) - 32px))} }
+#code h4{margin:0 0 4px;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--dim)}
+#code p{color:var(--dim);font-size:13px;margin:0 0 10px}
+#code pre{margin:0;font:13px/1.6 "JetBrains Mono",monospace;white-space:pre;color:#d7dae0}
+#code .ln{display:block;padding:0 6px;margin:0 -6px;border-radius:4px}
+#code .ln.hot{background:rgba(244,211,69,.13);box-shadow:inset 3px 0 0 var(--grad)}
+#code .kind{display:inline-block;font-size:10px;letter-spacing:.08em;text-transform:uppercase;border:1px solid var(--line);border-radius:4px;padding:1px 6px;margin-right:6px;color:var(--fg)}
+#codevars{margin-top:12px;border-top:1px solid var(--line);padding-top:8px;font:12.5px/1.6 "JetBrains Mono",monospace}
+#codevars:empty{display:none}
+#codevars b{color:var(--grad);font-weight:500}
+#code .cm{color:#6b7480} #code .kw{color:#c792ea} #code .nu{color:#f78c6c}
+
+#tooltip{position:fixed;pointer-events:none;background:rgba(10,12,16,.95);border:1px solid var(--line);border-radius:8px;
+  padding:7px 10px;font:12px/1.5 "JetBrains Mono",monospace;opacity:0;transition:opacity .12s;z-index:10;white-space:nowrap}
+#hint{position:absolute;left:16px;bottom:74px;font-size:12px;color:var(--dim);pointer-events:none;transition:opacity .4s}
+#err{position:absolute;inset:auto 16px 90px 16px;color:var(--loss);font:13px monospace;display:none}
+.hidden{visibility:hidden}
+
+@media (max-width:760px){
+  .card{max-width:calc(100vw - 20px);left:10px;top:10px;padding:10px 12px;font-size:13px}
+  .seg span{display:none}
+  #time{display:none} #speed{display:none}
+  #caption{bottom:70px}
+  #tweak{width:calc(100vw - 20px)}
+  #bar{gap:6px;padding:0 10px}
+  #hint{display:none}
+  #resend,body.nobar #resend{bottom:188px}
+  #resbtn{display:none}   /* phones: the last beat has the button */
+  #recap{padding:14px 16px} #recap li{font-size:14px;margin:5px 0}
+}
+@media (prefers-reduced-motion:reduce){
+  #captext,#code,#tooltip,#hint{transition:none}
+}
+/* @end:core */
+/* @engine:formula-css */
+/* ml-explainer engine CSS: the Math Formula lab (formula.js). Edit here, then run scripts/sync-engine.mjs. */
+#mlab{position:absolute;inset:0;--in:0;--chalk:#f1ede4;--rule:rgba(241,237,228,.07);color:var(--chalk);pointer-events:none;
+  background:linear-gradient(var(--rule) 1px,transparent 1px) 0 0/36px 36px,linear-gradient(90deg,var(--rule) 1px,transparent 1px) 0 0/36px 36px,
+    radial-gradient(ellipse at 50% 30%,#181a24 0%,#0e0f15 60%,#090a0d 100%);
+  box-shadow:inset 0 0 0 1px rgba(241,237,228,.10)}
+#mlab>header{position:absolute;top:18px;left:0;right:0;display:flex;justify-content:center;align-items:baseline;gap:14px;opacity:var(--in)}
+#mlab .badge{font-size:12px;font-weight:700;letter-spacing:.22em;text-transform:uppercase;padding:5px 12px;border:1px solid rgba(241,237,228,.45);border-radius:4px}
+#mlabsub{font-size:13px;color:#a7adbd;letter-spacing:.02em}
+#mlabeq{position:absolute;left:50%;top:15%;transform:translate(-50%,calc((1 - var(--in)) * 18px)) scale(calc(.94 + .06 * var(--in)));
+  font-size:clamp(22px,3.3vw,46px);white-space:nowrap;max-width:calc(100vw - 24px);opacity:var(--in)}
+#mlabeq .katex-display{margin:0}
+#mlab .ft{color:var(--tc);transition:none}
+#mlab.focusing #mlabeq .ft{opacity:.22}
+#mlab.focusing #mlabeq .ft.on{opacity:1;text-shadow:0 0 18px var(--tc),0 0 2px var(--tc)}
+#mlab.focusing #mlabeq .ft.on .ft{opacity:1}
+#mlabnote{position:absolute;left:50%;top:calc(15% + clamp(90px,11vw,165px));transform:translateX(-50%);display:flex;gap:10px;
+  max-width:min(900px,calc(100vw - 32px));justify-content:center}
+#mlabnote>div{border-left:3px solid var(--tc);background:rgba(241,237,228,.05);padding:7px 12px;border-radius:0 8px 8px 0;font-size:14px;max-width:420px}
+#mlabnote b{color:var(--tc);margin-right:8px}
+#mlabnote b .katex-display,#mlabnote b .katex-inline{display:inline;margin:0}
+#mlabnote i{display:block;font-style:normal;color:#a7adbd;font-size:13px;margin-top:2px}
+#mlabnote u{text-decoration:none;font:500 12px "JetBrains Mono",monospace;color:#a7adbd;border:1px solid rgba(241,237,228,.2);border-radius:4px;padding:0 5px;margin-left:4px}
+#mlabnote em{font-style:normal;color:var(--step)}
+#mlabwrong{position:absolute;left:50%;top:calc(15% + clamp(90px,11vw,165px));transform:translateX(-50%);width:min(720px,calc(100vw - 32px));box-sizing:border-box;
+  border:1px solid rgba(252,98,85,.55);background:rgba(30,14,14,.92);border-radius:10px;padding:10px 16px;z-index:2}
+#mlabwrong h4{margin:0 0 4px;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--loss);font-weight:700}
+#mlabwrong .katex-display{margin:2px 0;text-align:left} #mlabwrong .katex-display>.katex{text-align:left}
+#mlabwrong .bad{color:var(--loss);position:relative;display:inline-block;font-size:clamp(15px,1.7vw,22px)}
+#mlabwrong .bad::after{content:"";position:absolute;left:-4px;right:-4px;top:52%;border-top:2px solid var(--loss);transform:rotate(-2deg)}
+#mlabwrong p{margin:4px 0;font-size:14px;color:var(--chalk)}
+#mlabwrong .good{color:#83C167;font-size:clamp(15px,1.7vw,22px)}
+#mlabbody{position:absolute;left:4%;right:4%;top:max(40%,calc(15% + clamp(90px,11vw,165px) + 100px));bottom:170px;display:flex;gap:3%;opacity:var(--in)}
+#mlabpad{flex:1 1 58%;min-width:0;height:100%}
+#mlabpad text:not([fill]){fill:var(--chalk)} #mlabpad text:not([font-size]){font-size:15px}
+#mlabboard{flex:1 1 40%;min-width:0;overflow:hidden}
+#mlabboard h4{margin:0 0 8px;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#a7adbd;font-weight:600}
+#mlabboard.empty h4{opacity:0}
+#mlabsteps{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}
+#mlabsteps li{display:grid;grid-template-columns:24px 1fr;column-gap:10px;align-items:center;padding:4px 8px;border-radius:8px}
+#mlabsteps li .n{grid-row:span 2;font:600 12px "JetBrains Mono",monospace;color:#a7adbd}
+#mlabsteps li .ex{font-size:clamp(15px,1.6vw,21px);overflow:hidden}
+#mlabsteps li .ex .katex-display{margin:0;text-align:left}
+#mlabsteps li .ex .katex-display>.katex{text-align:left}
+#mlabsteps li .op,#mlabsteps li .why{display:none;font-size:13px;color:#a7adbd}
+#mlabsteps li.cur{background:rgba(241,237,228,.05);outline:1px solid rgba(241,237,228,.14)}
+#mlabsteps li.cur .why{display:block;grid-column:2}
+#mlabsteps li.cur .fev{color:var(--grad);text-shadow:0 0 12px rgba(244,211,69,.55)}
+#mlabsteps li.cur .fres{color:var(--step);text-shadow:0 0 12px rgba(255,159,67,.55)}
+@media (max-width:760px){
+  #mlabeq{top:9%;font-size:clamp(17px,5.4vw,26px)} #mlabnote{top:calc(9% + 84px);flex-direction:column;align-items:stretch;width:calc(100vw - 32px)}
+  #mlabnote>div{max-width:none;font-size:13px;padding:5px 10px} #mlabwrong{top:calc(9% + 84px)}
+  #mlabbody{flex-direction:column;top:max(33%,calc(9% + 84px + 130px));bottom:200px;gap:8px} #mlabpad{flex:0 0 38%} #mlabboard{flex:1 1 auto}
+  #mlabsteps li .ex{font-size:13px;overflow-x:auto} #mlabpad text{font-size:20px}
+}
+/* @end:formula-css */
+/* ---------- [TOPIC] CSS: colour tokens, stage, this topic's panels and card positions ---------- */
+:root{
+  --bg:#0b0d10; --fg:#e6e8eb; --dim:#8b95a3; --faint:#454d58;
+  --panel:rgba(15,18,23,.88); --line:rgba(255,255,255,.09);
+  /* one meaning per colour: cat, dog, fox (the three classes), loss, gradient, step */
+  --w:#58C4DD; --b:#83C167; --fox:#c792ea; --loss:#FC6255; --grad:#F4D345; --step:#FF9F43;
+}
+#gl{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none}
+.cw{color:var(--w)} .cb{color:var(--b)} .cf{color:var(--fox)} .cl{color:var(--loss)} .cg{color:var(--grad)} .cs{color:var(--step)}
+b.cw,b.cb,b.cf,b.cl,b.cg,b.cs{font-weight:600}
+#side{position:absolute;top:16px;right:16px;width:270px;display:flex;flex-direction:column;gap:10px;pointer-events:none}
+#side .panel{position:relative;pointer-events:auto;transform-origin:0 0;will-change:transform}
+.ptitle{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--dim);padding:10px 12px 0}
+#inset svg,#losschart svg{display:block;width:100%;height:auto}
+.card{max-width:min(520px,calc(100vw - 340px))}
+#eq .katex-display{margin:.3em 0}
+#eq .katex{font-size:1.25em}
+#derv .katex{font-size:1.08em}
+#derv .row{margin:9px 0;transition:none} #derv .row small{display:block;color:var(--dim);font-size:13px;margin-top:2px}
+#mlabeq{font-size:clamp(20px,2.5vw,36px)}
+#predict{left:50%;top:auto;bottom:178px;transform:translateX(-50%)}
+#tweak{top:auto;bottom:178px;width:340px}
+@media (max-width:760px){
+  #side{width:170px;top:10px;right:10px}
+  .card{max-width:calc(100vw - 20px)}
+  #eq .katex{font-size:1.05em} #derv .katex{font-size:.86em}
+  #eq,#derv{z-index:2} #recap{width:calc(100vw - 40px);max-width:none;box-sizing:border-box}
+  #predict,#tweak{top:10px;bottom:auto;left:10px;transform:none;z-index:3}
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <canvas id="gl" tabindex="0" aria-label="3D view of the loss landscape over two scores. Drag to orbit, scroll or pinch to zoom."></canvas>
+  <div id="labels"></div>
+
+  <div id="title"><h1>Cross-entropy</h1><p>Why a model learns from its own surprise</p></div>
+
+  <div id="side">
+    <div id="inset" class="panel">
+      <div class="ptitle" id="insettitle">The photo and the model's scores</div>
+      <svg id="dataSvg" viewBox="0 0 280 236" aria-label="A drawing of a dog, and the model's score and probability for cat, dog and fox"></svg>
+    </div>
+    <div id="losschart" class="panel">
+      <div class="ptitle"><span class="cb">p(dog)</span> after each step</div>
+      <svg id="lossSvg" viewBox="0 0 280 150"></svg>
+    </div>
+  </div>
+
+  <div id="eq" class="card"><h4>The slope for every score</h4><div id="eqbody"></div></div>
+  <div id="derv" class="card"><h4>Where the slopes come from</h4><div id="dervbody"></div></div>
+  <div id="recap" class="card">
+    <h4>Recap</h4>
+    <ol>
+      <li><b>Softmax</b> turns any scores into shares of one whole: exponentiate, then divide by the total. Only the gaps between scores matter.</li>
+      <li><b class="cl">Cross-entropy</b> is the surprise at the truth, −ln p(true class): 0 when the model was sure and right, unlimited when it was sure and wrong.</li>
+      <li>Its slope is <b class="cg">p − y</b>, what the model said minus what was true. The more wrong the model is, the harder the push, and it never goes dead on a confident mistake.</li>
+    </ol>
+  </div>
+
+  <div id="tweak" class="card">
+    <h4>Your turn</h4>
+    <label><span>starting score for <b class="cw">cat</b></span><b id="lrv" class="cw">4.0</b></label>
+    <input id="lr" type="range" min="0" max="4" step="0.1" value="3" aria-label="starting score for cat">
+    <div style="font-size:12px;color:var(--dim)">Educational knob: how confidently wrong the model starts. Or click the surface to start anywhere.</div>
+    <div class="res" id="tres"></div>
+    <div class="row"><button class="btn" id="trun">↻ Replay</button><button class="btn primary" id="tnext">Continue ▸</button></div>
+  </div>
+
+  <div id="hint">drag to orbit · scroll / pinch to zoom · right-drag to pan</div>
+<!-- @engine:formula-html -->
+  <!-- ml-explainer engine HTML: the Math Formula lab (formula.js). Inert unless the topic declares FORMULA. Edit here, then run scripts/sync-engine.mjs. -->
+  <section id="mlab" class="hidden" aria-label="Math Formula" style="opacity:0">
+    <header><span class="badge">Math Formula</span><span id="mlabsub"></span></header>
+    <div id="mlabeq"></div>
+    <div id="mlabnote" class="hidden" style="opacity:0"></div>
+    <div id="mlabwrong" class="hidden" style="opacity:0"></div>
+    <div id="mlabbody"><svg id="mlabpad" viewBox="0 0 640 360" aria-label="Intuition pad"></svg><div id="mlabboard" class="empty"><h4>Worked example</h4><ol id="mlabsteps"></ol></div></div>
+  </section>
+<!-- @end:formula-html -->
+<!-- @engine:chrome -->
+  <!-- ml-explainer engine HTML: caption, code panel, control bar. Edit here, then run scripts/sync-engine.mjs. -->
+  <div id="predict" class="card" role="group" aria-label="Checkpoint"></div>
+  <div id="cmap" class="card" aria-label="Concept map" style="opacity:0"></div>
+  <aside id="code" aria-label="Code for this scene"><h4>The code for this scene</h4><p id="codenote"></p><pre id="codepre"></pre><div id="codevars" aria-label="Variables at this step"></div></aside>
+  <div id="caption" aria-live="polite"><div id="chapname"></div><div id="captext"></div></div>
+  <div id="results" class="card hidden" role="dialog" aria-label="Your answers"></div>
+  <button id="resend" class="btn">Your answers ▸</button>
+  <a id="nextep" class="btn primary" href="#">Next episode ▸</a>
+  <div id="err"></div>
+  <button id="voicestart" class="btn primary">▶ Play with narration</button>
+  <div id="bar">
+    <button class="ib" id="prev" title="Previous beat (←)" aria-label="Previous beat"><svg viewBox="0 0 16 16"><path d="M3 2h2v12H3zM14 2v12L6 8z"/></svg></button>
+    <button class="ib" id="play" title="Play / pause (space)" aria-label="Play"><svg viewBox="0 0 16 16" id="playicon"><path d="M4 2l10 6-10 6z"/></svg></button>
+    <button class="ib" id="next" title="Next beat (→)" aria-label="Next beat"><svg viewBox="0 0 16 16"><path d="M11 2h2v12h-2zM2 2v12l8-6z"/></svg></button>
+    <div id="track" role="slider" aria-label="Timeline" tabindex="0"><div id="segs"></div></div>
+    <div id="time">0:00 / 0:00</div>
+    <select id="speed" aria-label="Playback speed"><option value="0.75">0.75×</option><option value="1" selected>1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="2">2×</option></select>
+    <button class="ib" id="voicebtn" title="Turn on narration (V)" aria-label="Narration" aria-pressed="false"><svg viewBox="0 0 16 16" id="voiceicon"></svg></button>
+    <button class="ib on" id="capbtn" title="Hide transcript (T)" aria-label="Transcript" aria-pressed="true"><svg viewBox="0 0 16 16"><path d="M2 3h12a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H2a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zm.5 1.5v7h11v-7zM7 6.6l-.9.6A1.2 1.2 0 0 0 5 6.6a1.4 1.4 0 0 0 0 2.8 1.2 1.2 0 0 0 1.1-.6l.9.6A2.3 2.3 0 0 1 5 10.5a2.5 2.5 0 0 1 0-5 2.3 2.3 0 0 1 2 1.1zm5 0l-.9.6a1.2 1.2 0 0 0-1.1-.6 1.4 1.4 0 0 0 0 2.8 1.2 1.2 0 0 0 1.1-.6l.9.6a2.3 2.3 0 0 1-2 1.1 2.5 2.5 0 0 1 0-5 2.3 2.3 0 0 1 2 1.1z"/></svg></button>
+    <button class="ib" id="codebtn" title="Show code (C)" aria-label="Show code"><svg viewBox="0 0 16 16"><path d="M5.5 3.5L1 8l4.5 4.5 1.1-1.1L2.2 8l3.4-3.4zM10.5 3.5L9.4 4.6 12.8 8l-3.4 3.4 1.1 1.1L15 8z"/></svg></button>
+    <button class="ib" id="resbtn" title="Your answers (P)" aria-label="Your answers"><svg viewBox="0 0 16 16"><path d="M6 11.2L2.8 8l-1.2 1.2L6 13.6 14.4 5.2 13.2 4z"/></svg></button>
+    <button class="ib" id="viewbtn" title="Reset view to the script (R)" aria-label="Reset view"><svg viewBox="0 0 16 16"><path d="M8 2a6 6 0 1 0 6 6h-2a4 4 0 1 1-1.2-2.8L8.5 7.5H14V2l-1.8 1.8A6 6 0 0 0 8 2z"/></svg></button>
+    <button class="ib" id="barbtn" title="Hide controls (H)" aria-label="Hide controls"><svg viewBox="0 0 16 16"><path d="M8 3C4.4 3 1.7 5.4.6 8c1.1 2.6 3.8 5 7.4 5s6.3-2.4 7.4-5C14.3 5.4 11.6 3 8 3zm0 8.2A3.2 3.2 0 1 1 8 4.8a3.2 3.2 0 0 1 0 6.4zM8 6.4a1.6 1.6 0 1 0 0 3.2 1.6 1.6 0 0 0 0-3.2z"/></svg></button>
+  </div>
+  <button class="ib" id="barshow" title="Show controls (H)" aria-label="Show controls"><svg viewBox="0 0 16 16"><path d="M8 3C4.4 3 1.7 5.4.6 8c1.1 2.6 3.8 5 7.4 5s6.3-2.4 7.4-5C14.3 5.4 11.6 3 8 3zm0 8.2A3.2 3.2 0 1 1 8 4.8a3.2 3.2 0 0 1 0 6.4zM8 6.4a1.6 1.6 0 1 0 0 3.2 1.6 1.6 0 0 0 0-3.2z"/></svg></button>
+  <div id="tooltip"></div>
+<!-- @end:chrome -->
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+/* =====================================================================
+   1. [TOPIC] THE RUNNING EXAMPLE: one photo of a dog, three scores (cat, dog, fox).
+      The fox score is pinned at 0. Softmax only sees differences between scores, so pinning
+      one loses nothing: the loss over (cat, dog) is the exact loss, not a slice of it.
+   ===================================================================== */
+const softmax = z => { const m = Math.max(...z), e = z.map(v => Math.exp(v - m)), s = e.reduce((a, b) => a + b, 0); return e.map(v => v / s); };
+const NAMES = ['cat', 'dog', 'fox'], Yd = [0, 1, 0], Yc = [1, 0, 0], EPS = 0.1;
+const Ys = Yd.map(y => (1 - EPS) * y + EPS / 3);                      // label smoothing, as in PyTorch
+const probs = (c, d) => softmax([c, d, 0]);
+const lse = (c, d) => Math.log(Math.exp(c) + Math.exp(d) + 1);
+const ceWith = y => (c, d) => lse(c, d) - y[0] * c - y[1] * d;        // −Σ yₖ ln pₖ
+const gceWith = y => (c, d) => { const p = probs(c, d); return [p[0] - y[0], p[1] - y[1]]; };
+const LOSS = {
+  ce: ceWith(Yd), cat: ceWith(Yc), ls: ceWith(Ys),
+  acc: (c, d) => d > c && d > 0 ? 0 : 1,                              // count of mistakes: 1 wrong, 0 right
+  mse: (c, d) => probs(c, d).reduce((a, p, i) => a + (p - Yd[i]) ** 2, 0),
+};
+const GRAD = {
+  ce: gceWith(Yd), cat: gceWith(Yc), ls: gceWith(Ys), acc: () => [0, 0],
+  mse: (c, d) => { const p = probs(c, d), r = p.map((v, i) => v - Yd[i]), m = r.reduce((a, v, i) => a + v * p[i], 0); return [0, 1].map(k => 2 * p[k] * (r[k] - m)); },
+};
+const loss = LOSS.ce, grad = GRAD.ce;
+const Z0 = { c: 2, d: -1 }, ZR = { c: 4, d: -2 }, ETA = 1;
+const CONFIG = {
+  main:  { ...Z0, n: 12, loss: 'ce' },
+  long:  { ...Z0, n: 40, loss: 'ce' },
+  raceC: { ...ZR, n: 30, loss: 'ce' },
+  raceM: { ...ZR, n: 30, loss: 'mse' },
+  user:  { c: 3, d: -2, n: 40, loss: 'ce' },
+  userM: { c: 3, d: -2, n: 40, loss: 'mse' },
+};
+function run(cf) {
+  const pts = []; let { c, d } = cf;
+  for (let k = 0; k <= cf.n; k++) {
+    const [gc, gd] = GRAD[cf.loss](c, d);
+    pts.push({ k, c, d, L: LOSS[cf.loss](c, d), p: probs(c, d), gc, gd });
+    c -= ETA * gc; d -= ETA * gd;
+  }
+  return pts;
+}
+const PATHS = {}; for (const k in CONFIG) PATHS[k] = run(CONFIG[k]);
+{ const e = PATHS.long[PATHS.long.length - 1]; CONFIG.ls = { c: e.c, d: e.d, n: 60, loss: 'ls' }; PATHS.ls = run(CONFIG.ls); }   // smoothing picks up where the long run stopped
+const firstRight = pts => pts.findIndex(q => q.d > q.c && q.d > 0);     // first step where dog has the top score
+const RC = firstRight(PATHS.raceC), RM = firstRight(PATHS.raceM);
+
+const fmt = (v, d = 2) => (v < 0 && +Math.abs(v).toFixed(d) !== 0 ? '−' : '') + Math.abs(v).toFixed(d);
+const tx = (v, d = 2) => fmt(v, d).replace('−', '-');
+const pct = v => `${(v * 100).toFixed(0)}%`;
+const P0 = PATHS.main[0], P1 = PATHS.main[1], p0 = P0.p, PM = PATHS.main[12], PL = PATHS.long[40], PS = PATHS.ls[60];
+const z0 = [Z0.c, Z0.d, 0], e0 = z0.map(Math.exp), T0 = e0.reduce((a, b) => a + b, 0);
+const z1 = [P1.c, P1.d, 0], e1 = z1.map(Math.exp), T1 = e1.reduce((a, b) => a + b, 0);
+const pp = softmax(p0), LPP = -Math.log(pp[1]);                         // the double-softmax bug
+const FLOOR2 = -Math.log(softmax([0, 1, 0])[1]);                        // ...and the best loss it can ever reach
+const R0 = PATHS.raceC[0], RM0 = PATHS.raceM[0];
+const LC = LOSS.cat(Z0.c, Z0.d), LS_D = Math.log(Ys[1] / Ys[0]), LS_MIN = LOSS.ls(0, LS_D);
+const QE = [6, 3, 1], QS = QE.reduce((a, b) => a + b, 0), QP = [0.2, 0.7, 0.1];   // two checkpoint cases
+const LN2 = Math.log(2), VOCAB = 50257;
+
+/* World mapping: cat score → x, dog score → z (towards the default camera), loss → height.
+   Each loss has its own height scale so the SHAPES can be compared; exact values are in the tooltips. */
+const SC = 0.75, wx = c => c * SC, wz = d => (d - 1) * SC, xc = x => x / SC, zd = z => z / SC + 1;
+const DOM = { c: [-4, 4], d: [-3, 5] };
+const KINDS = {
+  ce:   { f: LOSS.ce,  s: 0.5, t: L => Math.log1p(L) / Math.log1p(7) },
+  acc:  { f: LOSS.acc, s: 1.9, t: L => 0.12 + 0.85 * L },
+  mse:  { f: LOSS.mse, s: 1.3, t: L => L / 2 },
+  ls:   { f: LOSS.ls,  s: 0.5, t: L => Math.log1p(Math.max(0, L - LS_MIN) * 1.6) / Math.log1p(9) },
+  cat:  { f: LOSS.cat, s: 0.4, t: L => Math.log1p(L) / Math.log1p(9) },
+  pull: { f: (c, d) => 5 - d, s: 0.42, t: L => L / 8 },                  // the −z_dog part of the loss (raised by 5 to fit)
+  push: { f: lse,      s: 0.5, t: L => Math.log1p(L) / Math.log1p(6) },  // the ln Σ part
+};
+const MIXK = { acc: 'kAcc', mse: 'kMse', ls: 'kLs', cat: 'kCat', pull: 'kPull', push: 'kPush' };
+function mixOf(S) { const m = { ce: 1 }; for (const k in MIXK) { const v = clamp(S[MIXK[k]], 0, 1); m[k] = v; m.ce -= v; } m.ce = Math.max(0, m.ce); return m; }
+function hAt(c, d, m) { let h = 0; for (const k in m) if (m[k] > 1e-4) h += m[k] * KINDS[k].f(c, d) * KINDS[k].s; return h; }
+
+/* =====================================================================
+   2. [TOPIC] THE SCRIPT
+   ===================================================================== */
+const V = {
+  start:  { az: 0.55, el: 0.40, dist: 11,  tx: 0,   ty: 1.0, tz: 0 },
+  floor:  { az: 0.25, el: 0.95, dist: 11.5, tx: 0,   ty: 0,   tz: 1.0 },
+  terr:   { az: 0.62, el: 0.42, dist: 10,  tx: 0,   ty: 0.8, tz: 0 },
+  terrC:  { az: 0.20, el: 0.40, dist: 7,   tx: 0.9, ty: 1.5, tz: -1.1 },
+  pillA:  { az: 0.22, el: 0.16, dist: 7.4, tx: 0,   ty: 0.1, tz: -0.6 },
+  pillE:  { az: 0.22, el: 0.2,  dist: 9.4, tx: 0.3, ty: 1.0, tz: -0.6 },
+  pillB:  { az: -0.3, el: 0.24, dist: 7.6, tx: 0,   ty: 0.1, tz: -0.6 },
+  bar:    { az: 0.12, el: 0.42, dist: 7.0, tx: 0,   ty: 0.3, tz: 1.3 },
+  barC:   { az: 0.5,  el: 0.5,  dist: 4.6, tx: 1.6, ty: 0.4, tz: 1.3 },
+  both:   { az: 0.28, el: 0.42, dist: 10.2, tx: 0,   ty: 0.6, tz: 0.6 },
+  slideR: { az: 0.5, el: 0.3, dist: 8.0, tx: 0.8, ty: 0.6, tz: 0 },
+  slide:  { az: 0.14, el: 0.2,  dist: 8.8, tx: 0,   ty: 0.8, tz: 0 },
+  slideL: { az: 0.42, el: 0.24, dist: 7.2, tx: -1.3, ty: 1.3, tz: 0 },
+  rise:   { az: 0.85, el: 0.42, dist: 11,  tx: 0,   ty: 1.0, tz: 0 },
+  ball:   { az: 0.35, el: 0.42, dist: 7.6, tx: 0.7, ty: 1.2, tz: -0.9 },
+  sliceC: { az: 0,    el: 0.16, dist: 8.8, tx: 0,   ty: 1.5, tz: -1.5 },
+  sliceD: { az: Math.PI / 2, el: 0.16, dist: 8.8, tx: 1.5, ty: 1.4, tz: 0 },
+  grad:   { az: 0.25, el: 1.05, dist: 4.5, tx: 1.5, ty: 0.2, tz: -1.5 },
+  gradB:  { az: -0.2, el: 0.85, dist: 5.0, tx: 1.0, ty: 0.4, tz: -1.4 },
+  derA:   { az: 0.9,  el: 0.38, dist: 9.5, tx: -0.4, ty: 1.1, tz: 0 },
+  derB:   { az: 0.35, el: 0.45, dist: 9.5, tx: -0.8, ty: 1.0, tz: 0 },
+  descent:{ az: 0.80, el: 0.62, dist: 9.2, tx: 0,   ty: 0.7, tz: 0 },
+  flatL:  { az: 1.0,  el: 0.55, dist: 7.0, tx: -0.8, ty: 0.3, tz: 1.4 },
+  plat:   { az: 0.15, el: 0.42, dist: 7.4, tx: 1.6, ty: 1.8, tz: -1.2 },
+  top:    { az: 0.4,  el: 1.1,  dist: 9.5, tx: 0,   ty: 0.3, tz: 0 },
+  bowl:   { az: 1.15, el: 0.55, dist: 9.0, tx: 0,   ty: 0.7, tz: 0.4 },
+  catT:   { az: 0.95, el: 0.55, dist: 10, tx: 0.2,  ty: 1.0, tz: 0 },
+  pushA:  { az: 0.785, el: 0.85, dist: 9.5, tx: -0.6, ty: 0.9, tz: -0.2 },
+  pushB:  { az: 0.1, el: 0.78, dist: 8.6, tx: -0.4, ty: 0.9, tz: -0.4 },
+  near0:  { az: 0.6,  el: 0.6,  dist: 6.5, tx: 0,   ty: 0.6, tz: -0.6 },
+};
+const CHAPTERS = ['The question', 'Count mistakes', 'Scores to shares', 'Surprise', 'The landscape', 'The formula', 'Why p − y', 'Learning', 'Zoom out'];
+const CAT = '<b class="cw">cat</b>', DOG = '<b class="cb">dog</b>', FOX = '<b class="cf">fox</b>';
+
+const BEATS = [
+  { ch: 0, dur: 4.5, T: 1, set: { titleOp: 1, surfOp: 1, rise: 1, cam: V.start }, cap: '' },
+  { ch: 0, T: 1.5, set: { titleOp: 0, surfOp: 0, insetOp: 1, insetHero: 1 }, code: 'data',
+    cap: () => `Here's a photo of a ${DOG}. A model looks at it and gives each animal a score: ${CAT} ${fmt(Z0.c, 0)}, ${DOG} ${fmt(Z0.d, 0)}, ${FOX} 0. The highest score wins, so it says cat, and it isn't even close.` },
+  { ch: 0, T: 2.5, set: { insetHero: 0, pillOp: 1, cam: V.pillA },
+    cap: `Each pillar is one score. To learn, the model needs one number that says how wrong it is, and which way to move each pillar. “You're wrong” isn't enough. So what should that number be?` },
+
+  { ch: 1, T: 2.5, set: { pillOp: 0, floorOp: 1, ballOp: 1, ballLabOp: 1, rise: 0, kAcc: 1, surfOp: 0.55, cam: V.floor },
+    cap: `To compare ideas, lay every possible answer on one map. Left to right is the ${CAT} score, back to front is the ${DOG} score, and ${FOX} stays at 0. The white ball is our model.` },
+  { ch: 1, T: 3, set: { rise: 1, surfOp: 1, ballLabOp: 0, cam: V.terr }, code: 'count',
+    cap: `The obvious number: count mistakes. 1 if the top score is wrong, 0 if it's right. Used as a height, that gives a high shelf where the model is wrong, a low floor where it's right, and a cliff between.` },
+  { ch: 1, T: 2.5, set: { cam: V.terrC, nudge: 1 }, role: 'limit',
+    cap: `Now stand where the ball is. Raise the ${DOG} score a little: still wrong, still 1. The shelf is perfectly flat, so its slope is zero in every direction. A model that learns from slopes has nothing to follow.` },
+
+  { ch: 2, T: 2, set: { floorOp: 0, surfOp: 0, ballOp: 0, nudge: 0, pillOp: 1, cam: V.pillB }, code: 'softmax', lines: 1,
+    cap: `Counting only sees who won. We want something that moves whenever a score moves: how much the model believes in each animal. But scores can be negative, and a belief can't.` },
+  { ch: 2, T: 3, set: { pillN: 1, cam: V.pillE }, lines: 2, role: 'bridge', vars: () => ({ exp: `[${e0.map(v => fmt(v)).join(', ')}]` }),
+    cap: () => `So raise e to each score. Every result is positive, the order stays the same, and each extra point of score multiplies the pillar by about ${fmt(Math.E, 1)}. Gaps between scores become ratios.` },
+  { ch: 2, T: 3, set: { barOp: 1, barN: 1, pillOp: 0, cam: V.bar }, lines: 3, vars: () => ({ total: fmt(T0) }),
+    cap: `Then divide each one by their total. Laid end to end, they fill one whole bar: these are probabilities, and they always add up to 1. This recipe is called softmax.` },
+  { ch: 2, T: 2, set: { cam: V.barC }, lines: 3, vars: () => ({ p_dog: fmt(p0[1], 3) }),
+    cap: () => `Look at the thin ${DOG} slice. The model gives the truth ${pct(p0[1])}, and gives cat ${pct(p0[0])}. Nudge any score now and every slice moves. That's the sensitivity counting didn't have.` },
+  { ch: 2, set: { insetOp: 0, barOp: 0.0, pillOp: 1, pillN: 0, cam: V.pillB }, cap: `Before going on, run the last step yourself on a different photo.`,
+    tests: [1], predict: { kind: 'numeric', q: () => `After exponentiating, cat is ${QE[0]}, dog is ${QE[1]} and fox is ${QE[2]}. What probability does softmax give dog?`,
+      answer: () => QE[1] / QS, tol: 0.006, hint: 'Divide the dog value by the total of all three.', show: v => fmt(v, 1),
+      explain: () => `${QE[1]} / (${QE.join(' + ')}) = ${QE[1]} / ${QS} = ${fmt(QE[1] / QS, 1)}.` } },
+  { ch: 2, T: 3, set: { insetOp: 0, barOp: 1, barN: 1, pillN: 0, shift: 1, cam: V.both },
+    cap: `One useful fact. Add 1 to all three scores: every pillar rises, and the bar in front doesn't move at all. Softmax only sees gaps between scores. That's why we could pin fox at 0 without losing anything.` },
+
+  { ch: 3, T: 2.5, set: { pillOp: 0, barOp: 0, shift: 0, slideOp: 1, slideP: 1, slideBall: 1, cam: V.slideR }, code: 'nll', lines: 1, role: 'analogy',
+    cap: `We have a belief in the truth. How bad is a small one? Think of a weather forecaster. If they said 100% rain and it rains, you feel no surprise. The ball sits at the bottom: surprise 0.` },
+  { ch: 3, T: 4, set: { slideP: () => p0[1], cam: V.slideL }, lines: 1, vars: () => ({ p_dog: fmt(p0[1], 3), L: fmt(P0.L) }),
+    cap: () => `If they said ${pct(p0[1])} and it pours, that's a shock. Height here is surprise, −ln p, where p is what was given to the truth. Our model gave ${DOG} ${pct(p0[1])}, so its surprise is <b class="cl">${fmt(P0.L)}</b>.`,
+    say: () => `If they said ${pct(p0[1])} and it pours, that's a shock. Height here is surprise: minus the log of p, where p is what was given to the truth. Our model gave dog ${pct(p0[1])}, so its surprise is ${fmt(P0.L)}.` },
+  { ch: 3, T: 2, set: { slideP: 0.8, cam: V.slide },
+    cap: `The comparison stops there: a model feels nothing. It's a number we compute because we know the answer. But why this curve, −ln p, and not some other one that falls?`,
+    say: `The comparison stops there: a model feels nothing. It's a number we compute because we know the answer. But why this curve, minus log p, and not some other one that falls?`,
+    tests: [3], predict: { q: 'Model A drops its belief in the truth from 0.8 to 0.4. Model B drops from 0.04 to 0.02. Whose surprise grows more?',
+      options: ['A: it lost much more probability', 'B: it is closer to zero', 'The same amount for both'], correct: 2, retry: true,
+      whys: ['It lost more probability, but −ln p doesn’t measure lost probability. It measures by what factor the belief shrank.',
+             'The curve is steeper there, but the move is also much smaller, and the two cancel exactly.',
+             'Right: both beliefs were halved, and halving always adds ln 2 to the surprise.'],
+      explain: () => `The same: each was halved, and every halving adds ln 2 ≈ ${fmt(LN2)}.` } },
+  { ch: 3, T: 5, set: { halfOp: 1, slideP: 0.125, cam: V.slide }, role: 'bridge',
+    cap: () => `Walk it: 1, a half, a quarter, an eighth. Each halving climbs exactly ${fmt(LN2)}. That's what a logarithm does: it turns multiplying into adding, equal factors into equal steps.` },
+  { ch: 3, T: 2.5, set: { slideP: 0.25, cam: V.slideR },
+    cap: () => `And that's why we want it. Two independent photos, each given a half: together the probability is a half times a half. Probabilities multiply, but surprises add, ${fmt(LN2)} + ${fmt(LN2)}, so a whole dataset is just a sum.` },
+  { ch: 3, T: 2.5, set: { halfOp: 0, slideP: () => p0[1], cam: V.slideL }, code: 'nll', lines: [3, 5],
+    cap: `This number has a name: <b class="cl">cross-entropy</b>. In full it's −Σ y ln p, summed over the classes. Here y is 1 for the true class and 0 for the others, so only the truth's surprise survives.`,
+    say: `This number has a name: cross-entropy. In full, it's a sum over the classes: minus y, times the log of p. Here y is 1 for the true class and 0 for the others, so only the truth's surprise survives.` },
+
+  { ch: 4, T: 3.5, set: { slideOp: 0, slideBall: 0, insetOp: 1, barsOp: 1, surfOp: 1, floorOp: 1, ballOp: 1, kAcc: 1, rise: 1, cam: V.terr },
+    cap: `Now the real test: does it give the ball something to follow? Back to the map, with the dead shelf still standing. Swap the height from counting mistakes to surprise…` },
+  { ch: 4, T: 4, set: { kAcc: 0, cam: V.rise }, code: 'loss',
+    cap: `…and the shelf tilts into a slope. The cliff is gone. Every spot now leans towards a better answer, and the worst corner, very sure of cat, is the highest and among the steepest.` },
+  { ch: 4, T: 2.5, set: { sliceCOp: 1, surfOp: 0.2, floorOp: 0.6, insetOp: 0, cam: V.sliceC }, role: 'bridge', code: 'grad', lines: 2,
+    cap: () => `How steep, exactly? Freeze ${DOG} and vary only the ${CAT} score. That cuts the surface along one curve, and its slope at the ball is <b class="cw">${fmt(P0.gc)}</b>. A slope with the other scores frozen is a partial derivative.` },
+  { ch: 4, T: 2, set: { insetOp: 1, sliceCOp: 1, cam: V.ball }, lines: 2,
+    cap: () => `Now look at the panel. The model's probability for ${CAT} is ${fmt(p0[0])}: the same number. The slope is the belief we gave to a wrong answer.` },
+  { ch: 4, T: 2.5, set: { sliceCOp: 0, sliceDOp: 1, cam: V.sliceD }, lines: 2,
+    cap: () => `Freeze ${CAT} and vary ${DOG}. The slope is <b class="cb">${fmt(P0.gd)}</b>: downhill means raising it. And that's ${fmt(p0[1])} − 1, the belief in dog minus the 1 it should have had.` },
+  { ch: 4, T: 2.5, set: { sliceDOp: 0, compOp: 1, gradOp: 1, surfOp: 0.28, floorOp: 0.7, insetOp: 0, barsOp: 0, cam: V.grad },
+    cap: `Put the two slopes head to tail: the <b class="cg">gradient</b>, the steepest way up. Both parts follow the same pattern: what the model said, minus what was true.` },
+  { ch: 4, set: { cam: V.gradB }, cap: `If the pattern holds, you can predict a slope without any calculus.`,
+    tests: [2], predict: { kind: 'numeric', q: () => `Another photo of a dog. The model says cat ${fmt(QP[0], 1)}, dog ${fmt(QP[1], 1)}, fox ${fmt(QP[2], 1)}. What is the slope for the dog score?`,
+      answer: () => QP[1] - 1, tol: 0.006, show: v => fmt(v, 1), hint: 'What the model said, minus what was true. The truth for dog is 1.',
+      explain: () => `${fmt(QP[1], 1)} − 1 = ${fmt(QP[1] - 1, 1)}. Negative: raising the dog score lowers the loss, but less urgently than before, because the model is already mostly right.` } },
+
+  { ch: 5, T: 2.5, set: { fl: 1, flFocus: '', flStep: 0, flPad: 0, compOp: 0, gradOp: 0 }, code: 'loss', lines: 2,
+    cap: `Two slopes, two matches. Is that luck, or is it built in? To find out we need the loss in one line. Here it is: from raw scores straight to surprise.` },
+  { ch: 5, set: { flFocus: 'top', flPad: 1 }, cap: `On top, e to the score of the true class. z<sub>y</sub> just means “the score of the right answer”: here, ${DOG}. Raise it and the loss falls.`,
+    say: `On top, e to the score of the true class. The little y just means: the right answer. Here, dog. Raise it and the loss falls.` },
+  { ch: 5, set: { flFocus: 'sum' }, cap: `Below, the total over every class, the true one included. This is where the competition lives: a big score for ${CAT} makes the total bigger, so dog's share gets smaller.` },
+  { ch: 5, set: { flFocus: 'top,sum' }, cap: `Together, the fraction is softmax: the truth's share of the whole. Dividing by the total is what makes it a probability instead of just a big number.` },
+  { ch: 5, set: { flFocus: 'ln' }, cap: `And the minus log turns that share into surprise. The log of a number below 1 is negative, so the minus sign makes the loss positive.` },
+  { ch: 5, T: 2, set: { flFocus: '', flStep: 1 }, lines: 2, cap: `Now with our photo. Exponentiate the three scores.` },
+  { ch: 5, T: 2, set: { flStep: 2 }, lines: 2, cap: () => `Add them up. Nearly all of the total comes from ${CAT}.` },
+  { ch: 5, T: 2, set: { flStep: 3 }, lines: 2, cap: () => `Divide: the truth's share is about ${pct(p0[1])}.` },
+  { ch: 5, T: 2, set: { flStep: 4 }, lines: 2, vars: () => ({ L: fmt(P0.L) }), cap: () => `And take minus the log: <b class="cl">${fmt(P0.L)}</b>, exactly the height of our ball. For scale, a blind guess between three animals would cost ln 3, which is ${fmt(Math.log(3))}. We're worse than guessing.`,
+    say: () => `And take minus the log: ${fmt(P0.L)}, exactly the height of our ball. For scale, a blind guess between three animals would cost the log of 3, about ${fmt(Math.log(3), 1)}. We're worse than guessing.` },
+  { ch: 5, T: 2, set: { flStep: 0, flSet: 'after' }, cap: () => `Change the input: ${CAT} a little lower, ${DOG} a little higher. These are the scores after one learning step, which we'll take in a moment.` },
+  { ch: 5, T: 2, set: { flStep: 1 }, cap: `The total shrinks because cat shrank, and dog's own part grew. Both changes push in the same direction.` },
+  { ch: 5, T: 2, set: { flStep: 2 }, cap: () => `Dog's share goes from ${pct(p0[1])} to ${pct(P1.p[1])}, and the surprise from ${fmt(P0.L)} to ${fmt(P1.L)}: almost half gone in one step.` },
+  { ch: 5, set: {}, code: 'torch', lines: 5, cap: `One trap before we leave. In PyTorch, F.cross_entropy expects the raw scores, called logits.`,
+    say: `One trap before we leave. PyTorch's cross entropy function expects the raw scores, called logits.`,
+    tests: [4], predict: { kind: 'error', q: 'A model ends with softmax, and its output goes into F.cross_entropy. What happens?',
+      options: ['Nothing: probabilities are what it needs', 'It crashes with a shape error', 'It trains, but softmax is applied twice'], correct: 2, retry: true,
+      whys: ['It sounds right, but F.cross_entropy applies log-softmax itself, so it treats your probabilities as scores.',
+             'The shapes are identical, so nothing complains. That is what makes this bug hard to find.',
+             'Right: it runs silently, on squashed beliefs, and the loss can never get near 0.'],
+      explain: () => `Softmax runs twice. Even a perfect prediction would score ${fmt(FLOOR2)} instead of 0.` } },
+  { ch: 5, T: 2, set: { flMistake: 1, flStep: 0, flSet: '' }, role: 'misconception',
+    cap: () => `Softmax twice flattens everything. Our confident mistake now looks mild, ${fmt(LPP)} instead of ${fmt(P0.L)}, and even a perfect answer is stuck at ${fmt(FLOOR2)}. If your loss refuses to go near zero, check for this.` },
+
+  { ch: 6, T: 3, set: { fl: 0, flPad: 0, flMistake: 0, floorOp: 0.6, surfOp: 1, ballOp: 1, dervN: 1, dervOp: 1, cam: V.derA }, code: 'grad', role: 'derive',
+    cap: `Back on the surface, with the formula in hand. First move: the log of a fraction is a difference of logs, and ln undoes e. So the whole landscape is just two simpler ones added together.`,
+    say: `Back on the surface, with the formula in hand. First move: the log of a fraction is a difference of logs, and the log undoes the exponential. So the whole landscape is just two simpler ones added together.` },
+  { ch: 6, T: 3, set: { kPull: 1, dervN: 2, cam: V.derB }, role: 'derive',
+    cap: `The first is −z<sub>y</sub>: a flat ramp that only cares about ${DOG}. Its slope is −1 for the true class and 0 for the others. That's −y: always pull the truth up, equally hard, everywhere.`,
+    say: `The first is minus the true class's score: a flat ramp that only cares about dog. Its slope is minus 1 for the true class and 0 for the others. That's minus y: always pull the truth up, equally hard, everywhere.` },
+  { ch: 6, T: 3, set: { kPull: 0, kPush: 1, dervN: 3, cam: V.pushA }, role: 'derive',
+    cap: `The second is the log of the total. The chain rule says: the slope of ln is one over what's inside, times how the inside changes, e to z<sub>k</sub>. That's one class's part over the total. That's softmax: p<sub>k</sub>.`,
+    say: `The second is the log of the total. The chain rule says: the slope of a log is one over what's inside, times how the inside changes. That gives one class's part, over the total. And that's softmax.` },
+  { ch: 6, T: 2, set: { cam: V.pushB }, role: 'derive',
+    cap: `Say it the other way round: pushing up any score raises the total, and a score that already owns most of the total raises it most. So each class is pushed down in proportion to its own share.` },
+  { ch: 6, T: 3, set: { kPush: 0, dervOp: 0, compOp: 1, gradOp: 1, surfOp: 0.28, eqOp: 1, morph: 0, cam: V.gradB },
+    cap: `Add the two landscapes back and their slopes add too. A push down by p, a pull up by y…` },
+  { ch: 6, T: 3, set: { morph: 1, negOp: 0 }, code: 'grad', lines: 2,
+    cap: `…and the slopes drop into place: <b class="cg">p − y</b>. What the model said, minus what was true. The exponential and the log cancel, and nothing complicated is left. It wasn't luck.` },
+
+  { ch: 7, T: 2, set: { eqOp: 0, compOp: 0, gradOp: 0, negOp: 1, morph: 0, cam: V.grad }, code: 'step', lines: 2,
+    cap: `We know which way is up, so step the other way: the <b class="cs">orange arrow</b>, new score = old score − (p − y). To keep it visible we move the scores directly; a real network changes the weights that produce them.`,
+    say: `We know which way is up, so step the other way, along the orange arrow: subtract p minus y from the scores. To keep it visible we move the scores directly; a real network changes the weights that produce them.` },
+  { ch: 7, T: 2.5, set: { negOp: 0, surfOp: 1, floorOp: 1, pathOp: 1, pathN: 1, insetOp: 1, barsOp: 1, cam: V.descent }, lines: [2, 3],
+    cap: () => `One step. The ${CAT} score comes down, ${DOG} goes up, and the surprise falls from ${fmt(P0.L)} to ${fmt(P1.L)}. Watch the bars in the corner while we repeat it.` },
+  { ch: 7, T: 7, set: { pathN: 12, lossChartOp: 1 }, code: 'loop',
+    cap: () => `By step ${firstRight(PATHS.main)}, ${DOG} is on top. After 12 steps the model gives it ${pct(PM.p[1])}. The steps get shorter by themselves, because p − y shrinks: the model corrects itself only as much as it is still wrong.` },
+  { ch: 7, T: 3.5, set: { pathOp: 0, pathKey: 'raceM', pathN: 0, lossChartOp: 0, insetOp: 0, kMse: 1, cam: V.plat }, code: 'mse',
+    cap: `Fair question: we have probabilities now, so why not use squared error, Σ (p − y)²? This is its landscape. The ball starts very sure of cat.`,
+    say: `Fair question: we have probabilities now, so why not use squared error, the squared gap between p and y? This is its landscape. The ball starts very sure of cat.`,
+    tests: [3], predict: { kind: 'concept', q: 'With squared error, what happens to a model that is confidently wrong?',
+      options: ['It learns fastest: the error is at its largest', 'It barely moves: the surface is nearly flat there', 'It behaves just like cross-entropy'], correct: 1, retry: true,
+      whys: ['The error is large, but learning follows the slope, not the height. High up here, the ground is nearly level.',
+             'Right: softmax is saturated, so changing a score barely changes p, and squared error barely notices.',
+             'Both have their lowest values for the right answer, but their slopes far away from it are completely different.'],
+      explain: 'It barely moves. Height is not slope: this is another shelf.' } },
+  { ch: 7, T: 8, set: { ballOp: 0, ghostOp: 1, ghostN: 30, lossChartOp: 1, cam: V.terr }, role: 'limit',
+    cap: () => `It crawls. Another shelf, softer than the first one. When softmax is this sure, nudging a score hardly changes p, so the slope for ${CAT} is only ${fmt(RM0.gc)}. It needs ${RM} steps to put dog on top.` },
+  { ch: 7, T: 5, set: { kMse: 0, pathKey: 'raceC', pathN: 30, pathOp: 1, ballOp: 1, cam: V.descent }, code: 'loop',
+    cap: () => `Same start, same step size, cross-entropy in <b class="cs">orange</b>, squared error in grey. Here the slope for ${CAT} is ${fmt(R0.gc)}, almost the maximum. Dog is on top after ${RC} steps instead of ${RM}. Being very wrong is when it learns fastest.` },
+  { ch: 7, T: 2, set: { pathKey: 'user', pathN: 0, ghostN: 0, cam: V.top }, tests: [3], tweak: true,
+    cap: `Your turn. Choose how confidently wrong the model starts. Watch squared error's step count explode as cat's score grows, while cross-entropy's grows by a step or two.` },
+  { ch: 7, T: 7, set: { pathKey: 'long', pathN: 40, ghostOp: 0, insetOp: 1, cam: V.flatL }, role: 'limit',
+    cap: () => `Now the weak spot. This valley has no bottom. After 40 steps dog has ${(PL.p[1] * 100).toFixed(0)}%, and the slope still says: more. A probability of exactly 1 needs an infinite score, so training keeps rewarding overconfidence.` },
+  { ch: 7, T: 6, set: { kLs: 1, pathKey: 'ls', pathN: 60, cam: V.bowl }, code: 'smooth', role: 'limit',
+    cap: () => `A common fix is label smoothing: ask for ${pct(Ys[1])} instead of 100%. Now the far side curls up, the valley gets a real bottom, and the overconfident ball is pulled back towards it.` },
+
+  { ch: 8, T: 3, set: { kLs: 0, pathOp: 0, pathKey: 'main', pathN: 0, lossChartOp: 0, insetOp: 0, cam: V.ball }, code: 'torch', codeOpen: true, lines: [5, 6], role: 'apply',
+    cap: () => `So far, by hand. Here is the real library on the same photo: F.cross_entropy takes the raw scores and returns ${fmt(P0.L)}. After backward(), the gradient it stores is exactly p − y.`,
+    say: () => `So far, by hand. Here is the real library on the same photo. PyTorch's cross entropy takes the raw scores and returns ${fmt(P0.L)}. After the backward call, the gradient it stores is exactly p minus y.` },
+  { ch: 8, T: 3, set: { pathKey: 'zero', surfOp: 1, cam: V.near0 }, code: 'vocab', lines: [1, 3], role: 'apply',
+    cap: () => `A language model does this for every next word. GPT-2 picks from ${VOCAB.toLocaleString('en-US')} tokens, so knowing nothing costs ln of that, about ${fmt(Math.log(VOCAB), 1)}. With three animals it's ${fmt(Math.log(3))}, where the ball is. Start far above that, and you likely have a bug.`,
+    say: () => `A language model does this for every next word. GPT-2 picks from about fifty thousand tokens, so knowing nothing costs the log of that, about ${fmt(Math.log(VOCAB), 1)}. With three animals it's ${fmt(Math.log(3), 1)}, where the ball is. Start far above that, and you likely have a bug.` },
+  { ch: 8, T: 4, set: { pathKey: 'main', kCat: 1, barsOp: 1, insetOp: 0, cam: V.catT }, codeOpen: false, role: 'transfer',
+    cap: () => `Now change the truth. Same scores, but the photo really is a ${CAT}. The landscape turns around, and the ball that was high is near the floor: ${fmt(LC)}. The scores didn't change. What counts as surprising did.` },
+  { ch: 8, T: 1.5, set: { mapOp: 1, kCat: 0, surfOp: 0.15, floorOp: 0.1, ballOp: 0 }, role: 'connect',
+    cap: `Where it sits: softmax and the logarithm feed in. p − y feeds out: it's the first gradient backpropagation receives. And contrastive learning, which trains search embeddings, usually uses this same formula.` },
+  { ch: 8, T: 2.5, set: { mapOp: 0, surfOp: 1, floorOp: 0.6, ballOp: 1, pathKey: 'raceC', pathN: 0, cam: V.plat }, role: 'check', cap: `Before the recap, say it yourself.`,
+    tests: [3], predict: { kind: 'explain', q: 'Explain to a friend why classifiers are trained with cross-entropy rather than by counting mistakes or with squared error.',
+      points: ['learning needs a slope, and counting mistakes is flat almost everywhere',
+               'squared error on softmax probabilities goes nearly flat exactly when the model is confidently wrong',
+               'cross-entropy’s slope is p − y, so the push is strongest when the model is most wrong and fades as it gets it right'] } },
+  { ch: 8, T: 5, set: { pathOp: 1, pathN: 12, cam: V.rise },
+    cap: `That's the whole story in one roll: a steep push while it's badly wrong, a gentle one as it gets it right. The slope is the mistake itself.` },
+  { ch: 8, dur: 16, T: 1.5, set: { recapOp: 1, surfOp: 0, floorOp: 0, ballOp: 0, pathOp: 0, barsOp: 0 }, cap: `That's cross-entropy: learning from surprise.` },
+];
+CONFIG.zero = { c: 0, d: 0, n: 1, loss: 'ce' }; PATHS.zero = run(CONFIG.zero);
+for (const b of BEATS) for (const k in b.set) if (typeof b.set[k] === 'function') b.set[k] = b.set[k]();
+
+const DEFAULTS = {
+  cam: V.start, titleOp: 0, insetOp: 0, insetHero: 0, barsOp: 0, floorOp: 0, surfOp: 0, rise: 0,
+  kAcc: 0, kMse: 0, kLs: 0, kCat: 0, kPull: 0, kPush: 0,                // which loss the surface shows (0 everywhere = cross-entropy)
+  ballOp: 0, ballLabOp: 0, nudge: 0, sliceCOp: 0, sliceDOp: 0, compOp: 0, gradOp: 0, negOp: 0,
+  pathOp: 0, pathN: 0, pathKey: 'main', ghostOp: 0, ghostN: 0,
+  pillOp: 0, pillN: 0, barOp: 0, barN: 0, shift: 0, slideOp: 0, slideP: 1, slideBall: 0, halfOp: 0,
+  eqOp: 0, morph: 0, dervOp: 0, dervN: 0, lossChartOp: 0, recapOp: 0,
+  fl: 0, flFocus: '', flStep: 0, flPad: 0, flSet: '', flMistake: 0, mapOp: 0,
+};
+const LINEAR = new Set(['ghostN']);
+
+const EDU = { kind: 'educational' };
+const CODE = {
+  data: ['The running example', `import numpy as np
+#             cat  dog  fox
+z = np.array([ 2., -1.,  0.])   # the model's scores (logits)
+y = np.array([ 0.,  1.,  0.])   # the truth: it's a dog`, EDU],
+  count: ['Counting mistakes', `def mistakes(z, y):
+    return int(z.argmax() != y.argmax())
+
+mistakes(z, y)                      # 1
+mistakes(z + [0, 0.1, 0], y)        # 1: no change, no slope`, EDU],
+  softmax: ['Softmax', `def softmax(z):
+    e = np.exp(z)        # [${e0.map(v => tx(v)).join(', ')}]
+    return e / e.sum()   # [${p0.map(v => tx(v)).join(', ')}]`, EDU],
+  nll: ['Surprise at the truth', `L = -np.log(p[1])       # ${tx(P0.L)}   (1 = dog)
+
+# the same thing, written for any y:
+L = -(y * np.log(p)).sum()
+# y is 0 except at dog, so one term survives`, EDU],
+  loss: ['Cross-entropy, from the scores', `def cross_entropy(z, y):
+    p = np.exp(z) / np.exp(z).sum()
+    return -(y * np.log(p)).sum()
+
+cross_entropy(z, y)     # ${tx(P0.L)}`, EDU],
+  grad: ['The gradient', `def grad(z, y):
+    return softmax(z) - y   # p - y
+
+grad(z, y)   # [${[P0.gc, P0.gd, p0[2]].map(v => tx(v)).join(', ')}]`, EDU],
+  step: ['One step on the two movable scores', `lr, move = 1.0, np.array([1, 1, 0])   # fox pinned
+z = z - lr * move * grad(z, y)
+# [2, -1, 0] -> [${tx(P1.c)}, ${tx(P1.d)}, 0]   loss ${tx(P0.L)} -> ${tx(P1.L)}`, EDU],
+  loop: ['The whole loop', `for step in range(12):
+    z = z - lr * move * grad(z, y)
+    print(step, cross_entropy(z, y))
+# ${PATHS.main.slice(1, 5).map(q => tx(q.L)).join(', ')}, ... -> ${tx(PM.L)}`, EDU],
+  mse: ['Squared error on the probabilities', `def grad_mse(z, y):
+    p = softmax(z)
+    r = p - y
+    return 2 * p * (r - (r * p).sum())
+
+grad_mse(np.array([4., -2., 0.]), y)  # cat ${tx(RM0.gc)}, dog ${tx(RM0.gd)}`, EDU],
+  smooth: ['Label smoothing', `eps, K = 0.1, 3
+y_s = (1 - eps) * y + eps / K   # [${Ys.map(v => tx(v)).join(', ')}]
+grad = softmax(z) - y_s         # still p - y`, EDU],
+  torch: ['The same thing in PyTorch', `import torch, torch.nn.functional as F
+z = torch.tensor([[2., -1., 0.]], requires_grad=True)
+target = torch.tensor([1])          # class index: dog
+
+loss = F.cross_entropy(z, target)   # ${tx(P0.L)}
+loss.backward()                     # z.grad = p - y
+# z.grad = [[${[P0.gc, P0.gd, p0[2]].map(v => tx(v)).join(', ')}]]`, { kind: 'library', note: 'applies log-softmax itself: never softmax first' }],
+  vocab: ['The loss of knowing nothing', `np.log(3)        # ${tx(Math.log(3))}   three animals
+np.log(50257)    # ${tx(Math.log(VOCAB))}  GPT-2's vocabulary
+# expected loss before training: ~ln(K)`, EDU],
+};
+
+const TEACH = {
+  name: 'Cross-entropy',
+  subject: 'ml',
+  objectives: [
+    'compute softmax probabilities and the cross-entropy loss by hand from three scores',
+    'derive the gradient at the scores, p − y, and compute it for a new prediction',
+    'explain why −ln p gives a useful slope where counting mistakes and squared error go flat',
+    'spot the softmax-applied-twice bug and say what it does to the loss',
+  ],
+  testedIn: {},
+  why: 'A classifier learns by following slopes, and the obvious measure of error, counting mistakes, has no slope at all.',
+  what: 'The loss −ln p(true class), where p is the softmax of the scores: the surprise at the truth.',
+  how: 'Exponentiate the scores, divide by the total, take minus the log of the true class; its slope at each score is p − y.',
+  stages: ['hook', 'problem', ['intuition', 'build'], ['build', 'intuition'], 'example', 'formal', ['formal', 'mechanism'], ['mechanism', 'limits'], ['apply', 'consolidate']],
+  skip: {},
+  examples: {
+    worked: 'a dog photo scored cat 2, dog −1, fox 0: probabilities, loss, both slopes and 12 learning steps',
+    contrast: 'squared error from the same confident mistake, with the same step size',
+    edge: 'a loss with no bottom: 40 steps in, the slope still asks for more confidence',
+    transfer: 'the same scores when the photo is really a cat',
+  },
+  misconceptions: [
+    { belief: 'a big error always means fast learning', fix: 'the squared-error checkpoint and the crawl on its plateau' },
+    { belief: 'losing more probability always costs more', fix: 'the halving checkpoint: 0.8→0.4 costs the same as 0.04→0.02' },
+    { belief: 'cross-entropy needs probabilities, so apply softmax first', fix: 'the find-the-mistake checkpoint and the struck-through line' },
+    { belief: 'the loss reaches 0 when the model is right', fix: 'the long run down a valley with no bottom' },
+  ],
+  analogy: { is: 'a weather forecaster surprised by the rain', maps: 'forecast = predicted probability, rain = the true class, shock = the loss',
+             breaks: 'the model feels nothing; it is a number we compute because we already know the answer' },
+  simplified: ['the scores are chosen by hand and the photo is a drawing: no real network made them', 'the scores are moved directly instead of through network weights', 'fox is pinned at 0, which changes nothing about the probabilities', 'each loss surface has its own height scale'],
+  connects: {
+    needs: [{ name: 'Softmax', why: 'turns scores into shares' }, { name: 'Logarithm', why: 'turns products into sums' }, { name: 'Gradient descent', why: 'follows the slope' }],
+    next: [{ name: 'Backpropagation', why: 'starts from p − y' }, { name: 'Contrastive learning', why: 'the same formula, picking the right passage' }, { name: 'Language models', why: 'the same loss on every next token' }],
+  },
+};
+
+const FORMULA = {
+  sub: 'cross-entropy, straight from the scores',
+  tex: 'L = \\term{ln}{-\\ln}\\left(\\dfrac{\\term{top}{e^{z_y}}}{\\term{sum}{\\sum_j e^{z_j}}}\\right)',
+  terms: {
+    top: { color: '#83C167', name: 'e^{z_y}', what: 'e to the score of the true class (y = dog).', unit: 'one positive number',
+           why: 'it is the only part that is good news: the truth’s own weight', effect: 'one more point of score makes it about 2.7 times bigger' },
+    sum: { color: '#58C4DD', name: '\\sum_j e^{z_j}', what: 'the same thing for every class, added up.', unit: 'sum over K = 3 classes',
+           why: 'without it, the model could win by raising every score at once', effect: 'any rival’s score going up makes the truth’s share smaller' },
+    ln:  { color: '#FC6255', name: '-\\ln', what: 'turns the truth’s share into surprise.', unit: 'share in (0, 1] → loss ≥ 0',
+           why: 'multiplied probabilities become added losses, and a share near 0 costs without limit', effect: 'halving the share always adds ln 2' },
+  },
+  steps: [
+    { op: 'Exponentiate', tex: `\\ev{e^{${z0[0]}}} = \\res{${tx(e0[0])}} \\quad \\ev{e^{${z0[1]}}} = \\res{${tx(e0[1])}} \\quad \\ev{e^{${z0[2]}}} = \\res{${tx(e0[2])}}`, why: 'eᶻ is positive and increasing, so the order is kept (cat, dog, fox)' },
+    { op: 'Add', tex: `\\term{sum}{\\textstyle\\sum} = \\ev{${e0.map(v => tx(v)).join(' + ')}} = \\res{${tx(T0)}}`, why: 'the total is the “whole” every class gets a share of' },
+    { op: 'Divide', tex: `p_{\\text{dog}} = \\ev{\\dfrac{${tx(e0[1])}}{${tx(T0)}}} = \\res{${tx(p0[1], 3)}}`, why: 'the true class’s part of the whole: this is softmax' },
+    { op: 'Minus log', tex: `L = \\ev{-\\ln ${tx(p0[1], 3)}} = \\res{${tx(P0.L)}}`, why: 'a small share is a big surprise (computed before rounding)' },
+  ],
+  sets: { after: [
+    { op: 'Exponentiate, add', tex: `\\ev{${e1.map(v => tx(v)).join(' + ')}} = \\res{${tx(T1)}}`, why: `scores are now cat ${tx(P1.c)}, dog ${tx(P1.d)}, fox 0` },
+    { op: 'Divide, minus log', tex: `L = -\\ln \\ev{\\dfrac{${tx(e1[1])}}{${tx(T1)}}} = \\res{${tx(P1.L)}}`, why: `the truth’s share rose to ${tx(P1.p[1])}, so the surprise fell` },
+  ] },
+  mistakes: [
+    { tex: `-\\ln\\,\\mathrm{softmax}(\\mathrm{softmax}(z))_{y} = ${tx(LPP)}`,
+      why: `Probabilities all lie between 0 and 1, so the second softmax sees almost equal “scores” and flattens them. A perfect prediction would still cost ${fmt(FLOOR2)}.`,
+      fix: `-\\ln\\,\\mathrm{softmax}(z)_{y} = ${tx(P0.L)}` },
+  ],
+  pad(S, svg) {
+    svg.textContent = '';
+    const st = Math.ceil((S.flStep || 0) - 0.001), foc = S.flFocus || '', mk = Math.round(S.flMistake || 0), after = S.flSet === 'after';
+    const C = ['#58C4DD', '#83C167', '#c792ea'], bad = '#FC6255', dim = '#a7adbd';
+    const sup = (v, d) => fmt(v, d).replace(/./g, ch => ({ '−': '⁻', '.': '·' })[ch] ?? '⁰¹²³⁴⁵⁶⁷⁸⁹'[+ch]);
+    const T = (x, y, t, a = {}) => { const e = svgEl('text', { x, y, 'text-anchor': 'middle', ...a }, svg); e.textContent = t; return e; };
+    const bar = (y, h, p, label) => { let x = 40; p.forEach((v, i) => { const w = v * 560; svgEl('rect', { x, y, width: Math.max(w - 2, 1), height: h, fill: C[i], rx: 3 }, svg);
+      if (w > 50) T(x + w / 2, y + h / 2 + 5, w > 90 ? `${NAMES[i]} ${fmt(v)}` : fmt(v), { fill: '#0b0d10', 'font-size': 16, 'font-weight': 700 }); x += w; }); T(40, y - 10, label, { fill: dim, 'text-anchor': 'start', 'font-size': 15 }); };
+    if (mk) { bar(190, 56, p0, 'softmax once: what the model believes'); bar(286, 56, pp, 'softmax twice: what the loss sees'); return; }
+    const e = after ? e1 : e0, z = after ? z1 : z0, tot = after ? T1 : T0, p = after ? P1.p : p0;
+    const showCurve = foc === 'ln' || (!after && st >= 4) || (after && st >= 2), showBar = foc === 'top,sum' || (!after && st === 3);
+    if (showCurve) {
+      const X = v => 50 + v * 550, Y = L => 320 - L / 4.6 * 280, N = 120, xs = Array.from({ length: N + 1 }, (_, i) => 0.0102 + (1 - 0.0102) * i / N);
+      svgEl('path', { d: `M${X(xs[0])},320 ` + xs.map(v => `L${X(v).toFixed(1)},${Y(-Math.log(v)).toFixed(1)}`).join(' ') + ' Z', fill: 'rgba(252,98,85,.28)' }, svg);
+      svgEl('path', { d: xs.map((v, i) => `${i ? 'L' : 'M'}${X(v).toFixed(1)},${Y(-Math.log(v)).toFixed(1)}`).join(' '), fill: 'none', stroke: bad, 'stroke-width': 5 }, svg);
+      svgEl('line', { x1: 50, y1: 320, x2: 610, y2: 320, stroke: dim }, svg);
+      for (const v of [0, 0.5, 1]) T(X(v), 342, String(v), { fill: dim, 'font-size': 14 });
+      T(330, 356, 'the truth’s share p', { fill: dim, 'font-size': 14 });
+      const q = p[1], L = -Math.log(q);
+      svgEl('line', { x1: X(q), y1: 320, x2: X(q), y2: Y(L), stroke: C[1], 'stroke-width': 3, 'stroke-dasharray': '5 5' }, svg);
+      svgEl('circle', { cx: X(q), cy: Y(L), r: 10, fill: '#fff' }, svg);
+      T(X(q) + 20, Y(L) + 5, `−ln ${fmt(q, 3)} = ${fmt(L)}`, { fill: '#fff', 'text-anchor': 'start', 'font-size': 19 }); return;
+    }
+    if (showBar) { bar(130, 120, p, 'the whole = 1'); const x = 40 + (p[0] + p[1] / 2) * 560;
+      svgEl('line', { x1: x, y1: 254, x2: x, y2: 288, stroke: C[1], 'stroke-width': 3 }, svg); T(x - 6, 310, `dog’s share: ${fmt(p[1], 3)}`, { fill: C[1], 'font-size': 18 }); return; }
+    e.forEach((v, i) => { const h = Math.max(v / 7.6 * 230, 3), x = 70 + i * 185, on = foc === 'top' ? i === 1 : true;
+      svgEl('rect', { x, y: 310 - h, width: 130, height: h, rx: 4, fill: C[i], opacity: on ? 1 : 0.25 }, svg);
+      if (on) T(x + 65, 298 - h, `e${sup(z[i], after && i < 2 ? 2 : 0)} = ${fmt(v)}`, { fill: C[i], 'font-size': 18 });
+      T(x + 65, 334, NAMES[i], { fill: C[i], 'font-size': 16 }); });
+    svgEl('line', { x1: 50, y1: 311, x2: 610, y2: 311, stroke: dim }, svg);
+    if (foc === 'sum' || (!after && st === 2) || (after && st >= 1)) T(420, 120, `total = ${fmt(tot)}`, { fill: '#fff', 'font-size': 24 });
+  },
+};
+
+/* =====================================================================
+   3. [ENGINE] TIMELINE, DOM HELPERS, 3D STAGE. Shared by every explainer: edit assets/engine/*, then sync.
+   ===================================================================== */
+/* @engine:timeline */
+/* ml-explainer engine: TIMELINE MATHS. The scene is a pure function of time.
+   Needs from the topic (declared earlier): BEATS, DEFAULTS. Optional: LINEAR (Set of keys that advance linearly).
+   Edit here, then run scripts/sync-engine.mjs. */
+const plain = c => String(typeof c === 'function' ? c() : c).replace(/<[^>]+>/g, '');
+// narration: per-beat audio baked in by scripts/voice.mjs (a JSON script element with id mlx-voice). Optional.
+const VOICE = (() => { try { const v = document.getElementById('mlx-voice'); return v ? JSON.parse(v.textContent) : null; } catch { return null; } })();
+const starts = []; let TOTAL = 0;
+// dur defaults to reading time: max(T + 2.5, characters / 16 + 1.5). With narration, a beat also lasts its clip + 0.9 s.
+BEATS.forEach((b, i) => {
+  b.T = b.T ?? 1.5; b.dur = b.dur ?? Math.round(Math.max(b.T + 2.5, plain(b.cap).length / 16 + 1.5));
+  const vd = VOICE && VOICE.clips[i] && VOICE.clips[i].dur; if (vd) b.dur = Math.max(b.dur, Math.ceil((vd + 0.9) * 2) / 2);
+  starts.push(TOTAL); TOTAL += b.dur;
+});
+const ends = []; {
+  let prev = { ...DEFAULTS };
+  BEATS.forEach((b, i) => { const e = { ...prev, ...b.set }; ends.push(e); prev = e; });
+}
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const ease = t => t < .5 ? 4*t*t*t : 1 - Math.pow(-2*t + 2, 3) / 2;
+const lerp = (a, b, t) => a + (b - a) * t;
+const LINEAR_KEYS = typeof LINEAR !== 'undefined' ? LINEAR : new Set();
+function beatAt(t) { let i = 0; while (i < BEATS.length - 1 && t >= starts[i + 1]) i++; return i; }
+
+// cameras are objects of numbers; 'z' (2D zoom) and 'dist' (3D distance) interpolate in log space so zooms feel even
+function lerpCam(a, b, q) {
+  const c = {};
+  for (const k in b) c[k] = (k === 'z' || k === 'dist') && a[k] > 0 && b[k] > 0 ? Math.exp(lerp(Math.log(a[k]), Math.log(b[k]), q)) : lerp(a[k] ?? b[k], b[k], q);
+  return c;
+}
+function stateAt(t) {
+  const i = beatAt(t), beat = BEATS[i], local = t - starts[i];
+  const from = i === 0 ? DEFAULTS : ends[i - 1], to = ends[i];
+  const ql = clamp(local / beat.T, 0, 1), q = ease(ql);
+  const S = { beat: i, local };
+  for (const k in to) {
+    const a = from[k], b = to[k];
+    if (k === 'cam') S.cam = lerpCam(a, b, q);
+    else if (typeof b === 'string' || typeof b === 'boolean') S[k] = b;
+    else if (k === 'pathN') S.pathN = lerp(from.pathKey === to.pathKey ? a : 0, b, ql);   // steps advance at a steady rate; a new path starts at 0
+    else if (LINEAR_KEYS.has(k)) S[k] = lerp(a, b, ql);
+    else S[k] = lerp(a, b, q);
+  }
+  return S;
+}
+/* @end:timeline */
+/* @engine:dom */
+/* ml-explainer engine: DOM + SVG helpers, tooltip, KaTeX, hero transform.
+   Edit here, then run scripts/sync-engine.mjs. */
+const $ = id => document.getElementById(id);
+const NS = 'http://www.w3.org/2000/svg';
+const svgEl = (tag, attrs, parent) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); parent && parent.appendChild(e); return e; };
+const attr = (e, a) => { for (const k in a) e.setAttribute(k, a[k]); return e; };
+function setOp(el, v) { el.style.opacity = v; el.classList.toggle('hidden', v < 0.01); }
+const tex = (src, opt = {}) => window.katex ? katex.renderToString(src, { throwOnError: false, ...opt }) : src;
+const REDUCED = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+
+const tooltip = $('tooltip');
+function showTip(html, x, y) {
+  tooltip.innerHTML = html; tooltip.style.opacity = 1;
+  tooltip.style.left = Math.max(8, Math.min(x + 14, innerWidth - tooltip.offsetWidth - 8)) + 'px';
+  tooltip.style.top = Math.min(y + 14, innerHeight - tooltip.offsetHeight - 8) + 'px';
+}
+function hideTip() { tooltip.style.opacity = 0; }
+
+/* a panel can fly to the centre of the screen and back (h: 0 → 1) */
+function heroTransform(el, h) {
+  if (h < 0.001) { el.style.transform = ''; return; }
+  const W = innerWidth, Hh = innerHeight, w = el.offsetWidth, hh = el.offsetHeight, r = el.getBoundingClientRect();
+  const cur = new DOMMatrixReadOnly(getComputedStyle(el).transform === 'none' ? undefined : getComputedStyle(el).transform);
+  const left = r.left - cur.e, top = r.top - cur.f;   // untransformed position
+  const s = Math.min(2.3, (W * 0.72) / w, (Hh * 0.52) / hh);
+  const dx = W / 2 - s * w / 2 - left, dy = Hh * 0.40 - s * hh / 2 - top;
+  const e = ease(h); el.style.transform = `translate(${dx * e}px, ${dy * e}px) scale(${1 + (s - 1) * e})`;
+}
+/* @end:dom */
+/* @engine:stage3d */
+/* ml-explainer engine: 3D STAGE (Three.js). Renderer with a no-WebGL fallback, camera + OrbitControls hand-off,
+   lights, thick rods/arrows, label projection, resize. Needs: <canvas id="gl">, THREE and OrbitControls imported.
+   Cameras are { az, el, dist, tx, ty, tz } (spherical around a target). Edit here, then run scripts/sync-engine.mjs. */
+const canvas = $('gl');
+let renderer;
+try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true }); }
+catch (e) {
+  window.__noWebGL = true;
+  $('app').innerHTML = `<div style="position:absolute;inset:0;display:grid;place-items:center;padding:24px;text-align:center">
+    <div><h2 style="margin:0 0 8px">This explainer needs WebGL (3D graphics)</h2>
+    <p style="color:#8b95a3;max-width:520px">Your browser has WebGL turned off or unavailable. Open this file in an up-to-date Chrome, Firefox or Edge with hardware acceleration turned on.</p></div></div>`;
+  throw e;
+}
+renderer.setPixelRatio(Math.min(2, devicePixelRatio));
+renderer.setClearColor(0x0b0d10);
+const scene = new THREE.Scene();
+scene.fog = new THREE.Fog(0x0b0d10, 30, 60);
+const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 200);
+const controls = new OrbitControls(camera, canvas);
+controls.enableDamping = true; controls.dampingFactor = 0.08;
+controls.minDistance = 2.5; controls.maxDistance = 60; controls.maxPolarAngle = Math.PI * 0.495;
+scene.add(new THREE.AmbientLight(0xffffff, 0.55));
+{ const sun = new THREE.DirectionalLight(0xffffff, 1.0); sun.position.set(4, 10, 6); scene.add(sun);
+  const rim = new THREE.DirectionalLight(0x88aaff, 0.35); rim.position.set(-6, 4, -6); scene.add(rim); }
+
+const basic = (color, op = 1) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity: op });
+function setMatOp(mat, op, base = 1) { mat.opacity = op * base; mat.visible = op > 0.005; }
+const v3 = (x, y, z) => new THREE.Vector3(x, y, z);
+
+/* rods & arrows: thick lines that work everywhere (WebGL lines are 1px) */
+const CYL = new THREE.CylinderGeometry(1, 1, 1, 10, 1).translate(0, 0.5, 0);
+const CONE = new THREE.ConeGeometry(1, 1, 16).translate(0, 0.5, 0);
+const UP = new THREE.Vector3(0, 1, 0), tmpV = new THREE.Vector3();
+function makeRod(color, r = 0.02, mat) {
+  const mesh = new THREE.Mesh(CYL, mat || basic(color));
+  return { mesh, set(a, b, rr = r) {
+    tmpV.subVectors(b, a); const len = tmpV.length();
+    mesh.position.copy(a); mesh.scale.set(rr, Math.max(len, 1e-4), rr);
+    if (len > 1e-6) mesh.quaternion.setFromUnitVectors(UP, tmpV.divideScalar(len));
+  } };
+}
+function makeArrow(color, r = 0.035) {
+  const mat = basic(color), group = new THREE.Group();
+  const shaft = new THREE.Mesh(CYL, mat), head = new THREE.Mesh(CONE, mat); group.add(shaft, head);
+  return { group, mat, set(a, b) {
+    tmpV.subVectors(b, a); const len = tmpV.length(), hl = Math.min(0.28, len * 0.4);
+    group.position.copy(a); if (len > 1e-6) group.quaternion.setFromUnitVectors(UP, tmpV.clone().divideScalar(len));
+    shaft.scale.set(r, Math.max(len - hl, 1e-4), r); head.position.y = len - hl; head.scale.set(r * 2.6, hl, r * 2.6);
+  } };
+}
+
+/* camera: scripted until the viewer grabs it; reset (button or R) blends back over 0.9 s */
+let userCam = false, camBlend = null;
+controls.addEventListener('start', () => { userCam = true; camBlend = null; $('viewbtn').classList.add('on'); const h = $('hint'); if (h) h.style.opacity = 0; });
+function camPose() {
+  const tg = controls.target, d = camera.position.clone().sub(tg), dist = d.length();
+  return { az: Math.atan2(d.x, d.z), el: Math.asin(clamp(d.y / dist, -1, 1)), dist, tx: tg.x, ty: tg.y, tz: tg.z };
+}
+function resetView() { if (!userCam) return; camBlend = REDUCED ? null : { from: camPose(), t0: performance.now() }; userCam = false; $('viewbtn').classList.remove('on'); }
+function applyCam(c) {
+  if (userCam) { controls.update(); return; }
+  if (camBlend) {
+    const k = ease(clamp((performance.now() - camBlend.t0) / 900, 0, 1)), f = camBlend.from;
+    let daz = c.az - f.az; daz = Math.atan2(Math.sin(daz), Math.cos(daz));
+    c = { az: f.az + daz * k, el: lerp(f.el, c.el, k), dist: lerp(f.dist, c.dist, k), tx: lerp(f.tx, c.tx, k), ty: lerp(f.ty, c.ty, k), tz: lerp(f.tz, c.tz, k) };
+    if (k >= 1) camBlend = null;
+  }
+  controls.target.set(c.tx, c.ty, c.tz);
+  camera.position.set(c.tx + c.dist * Math.cos(c.el) * Math.sin(c.az), c.ty + c.dist * Math.sin(c.el), c.tz + c.dist * Math.cos(c.el) * Math.cos(c.az));
+  camera.lookAt(controls.target);
+}
+
+/* labels: posFn returns a THREE.Vector3 in world space */
+const projV = new THREE.Vector3();
+function labelScreen(p) {
+  projV.copy(p).project(camera);
+  if (projV.z > 1) return null;
+  const w = canvas.clientWidth || innerWidth;   // the canvas narrows while the code panel is open
+  return { x: (projV.x + 1) / 2 * w, y: (1 - projV.y) / 2 * innerHeight };
+}
+
+/* picking: ray from a pointer event */
+const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+function pick(e) {
+  const r = canvas.getBoundingClientRect(); ndc.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1);
+  ray.setFromCamera(ndc, camera);
+}
+
+function stageResize() {
+  const w = canvas.clientWidth || innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h;
+  camera.fov = w < h ? 58 : 42; camera.updateProjectionMatrix();
+}
+function stageRender() { renderer.render(scene, camera); }
+/* @end:stage3d */
+
+/* =====================================================================
+   4. [TOPIC] THE SCENE OBJECTS
+   ===================================================================== */
+const COL = { w: 0x58C4DD, b: 0x83C167, fox: 0xc792ea, loss: 0xFC6255, grad: 0xF4D345, step: 0xFF9F43, ghost: 0xaeb6c2 };
+const CLS = [COL.w, COL.b, COL.fox];
+// value colour map: dark teal (good) → violet → pink (bad)
+const STOPS = [[0, '#0f3a48'], [0.3, '#256f86'], [0.62, '#7d5aa6'], [1, '#FC6255']].map(([t, c]) => [t, new THREE.Color(c)]);
+function rampColor(t, out = new THREE.Color()) {
+  t = clamp(t, 0, 1);
+  for (let i = 1; i < STOPS.length; i++) if (t <= STOPS[i][0]) { const [t0, c0] = STOPS[i - 1], [t1, c1] = STOPS[i]; return out.copy(c0).lerp(c1, (t - t0) / (t1 - t0)); }
+  return out.copy(STOPS[STOPS.length - 1][1]);
+}
+
+/* floor grid + axes: cat score along x, dog score along z */
+const floor = new THREE.Group(); scene.add(floor);
+{
+  const pts = []; for (let i = -4; i <= 4; i++) { const u = i * SC; pts.push(u, 0, -3, u, 0, 3, -3, 0, u, 3, 0, u); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+  floor.add(new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0x2b323c, transparent: true })));
+}
+const floorPlate = new THREE.Mesh(new THREE.PlaneGeometry(6, 6).rotateX(-Math.PI / 2), basic(0x123644)); floorPlate.position.y = -0.012; scene.add(floorPlate);
+const axisMats = [];
+function axisRod(a, b, color) { const r = makeRod(color, 0.022); r.set(a, b); floor.add(r.mesh); axisMats.push(r.mesh.material); }
+axisRod(v3(-3, 0, 3), v3(3.3, 0, 3), COL.w);
+axisRod(v3(-3, 0, -3), v3(-3, 0, 3.3), COL.b);
+
+/* the loss surface: one mesh, its height and colour blended between the losses in KINDS (all sampled from the exact functions) */
+const N = 96, NV = (N + 1) ** 2, surfGroup = new THREE.Group(); scene.add(surfGroup);
+const surfGeo = new THREE.BufferGeometry(), surfPos = new Float32Array(NV * 3), surfCol = new Float32Array(NV * 3), SAMPLE = {};
+{
+  const idx = [];
+  for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) { const v = j * (N + 1) + i; surfPos[v * 3] = -3 + 6 * i / N; surfPos[v * 3 + 2] = -3 + 6 * j / N;
+    if (i < N && j < N) idx.push(v, v + N + 1, v + N + 2, v, v + N + 2, v + 1); }          // diagonals run along cat = dog, so the cliff is a clean line
+  surfGeo.setIndex(idx); surfGeo.setAttribute('position', new THREE.BufferAttribute(surfPos, 3)); surfGeo.setAttribute('color', new THREE.BufferAttribute(surfCol, 3));
+  for (const k in KINDS) { const h = new Float32Array(NV), col = new Float32Array(NV * 3), c = new THREE.Color(), K0 = KINDS[k];
+    for (let v = 0; v < NV; v++) { const i = v % (N + 1), j = (v - i) / (N + 1), L = K0.f(-4 + 8 * i / N, -3 + 8 * j / N); h[v] = L * K0.s; rampColor(K0.t(L), c); col.set([c.r, c.g, c.b], v * 3); }
+    SAMPLE[k] = { h, col }; }
+}
+const surfMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.72, metalness: 0, side: THREE.DoubleSide, transparent: true });
+const surface = new THREE.Mesh(surfGeo, surfMat); surface.renderOrder = 1; surfGroup.add(surface);
+const wireMat = new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true }), wireIdx = [];
+for (let a = 0; a <= N; a += 6) for (let t = 0; t < N; t++) wireIdx.push(t * (N + 1) + a, (t + 1) * (N + 1) + a, a * (N + 1) + t, a * (N + 1) + t + 1);
+const wireGeo = new THREE.BufferGeometry(), wirePos = new Float32Array(NV * 3); wireGeo.setIndex(wireIdx); wireGeo.setAttribute('position', new THREE.BufferAttribute(wirePos, 3));
+wireMat.depthWrite = false; { const wl = new THREE.LineSegments(wireGeo, wireMat); wl.renderOrder = 2; surfGroup.add(wl); }
+let mixKey = '';
+function updateSurface(m) {
+  const key = Object.keys(m).map(k => m[k].toFixed(4)).join(); if (key === mixKey) return; mixKey = key;
+  const on = Object.keys(m).filter(k => m[k] > 1e-4);
+  for (let v = 0; v < NV; v++) { let h = 0, r = 0, g = 0, b = 0; for (const k of on) { const w = m[k], s = SAMPLE[k]; h += w * s.h[v]; r += w * s.col[v * 3]; g += w * s.col[v * 3 + 1]; b += w * s.col[v * 3 + 2]; }
+    surfPos[v * 3 + 1] = h; surfCol[v * 3] = r; surfCol[v * 3 + 1] = g; surfCol[v * 3 + 2] = b;
+    wirePos[v * 3] = surfPos[v * 3]; wirePos[v * 3 + 1] = h + 0.012; wirePos[v * 3 + 2] = surfPos[v * 3 + 2]; }
+  for (const a of [surfGeo.attributes.position, surfGeo.attributes.color, wireGeo.attributes.position]) a.needsUpdate = true;
+  surfGeo.computeVertexNormals(); surfGeo.computeBoundingSphere();
+}
+
+/* the ball, its shadow and drop line */
+const ball = new THREE.Mesh(new THREE.SphereGeometry(0.14, 24, 16), new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 0.35, transparent: true })); scene.add(ball);
+const shadow = new THREE.Mesh(new THREE.CircleGeometry(0.09, 20).rotateX(-Math.PI / 2), basic(0xffffff)); scene.add(shadow);
+const drop = makeRod(0xffffff, 0.01); scene.add(drop.mesh);
+
+/* slices through the ball, on the cross-entropy surface */
+const X0 = wx(Z0.c), W0 = wz(Z0.d), Y0 = P0.L * KINDS.ce.s, F0 = v3(X0, 0.03, W0), S0 = v3(X0, Y0, W0);
+const front = (m, o) => { m.material.depthTest = false; m.renderOrder = o; return m; };
+function slice(fn, planeGeo, planePos, dir, color) {
+  const g = new THREE.Group(); scene.add(g);
+  const pl = new THREE.Mesh(planeGeo, new THREE.MeshBasicMaterial({ color, transparent: true, side: THREE.DoubleSide, depthWrite: false })); pl.position.copy(planePos); g.add(pl);
+  const pts = Array.from({ length: 81 }, (_, i) => fn(i / 80));
+  g.add(front(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 200, 0.045, 8), basic(color)), 5));
+  // the area under the curve, so the cut reads as a solid section
+  const gp = [], ix = []; pts.forEach((q, i) => { gp.push(q.x, 0, q.z, q.x, q.y, q.z); if (i < 80) { const a = i * 2; ix.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } });
+  const ag = new THREE.BufferGeometry(); ag.setAttribute('position', new THREE.Float32BufferAttribute(gp, 3)); ag.setIndex(ix);
+  g.add(new THREE.Mesh(ag, new THREE.MeshBasicMaterial({ color, transparent: true, side: THREE.DoubleSide, depthWrite: false })));
+  const d = dir.normalize().multiplyScalar(1.25), t = makeRod(COL.grad, 0.028); t.set(S0.clone().sub(d), S0.clone().add(d)); g.add(front(t.mesh, 6));
+  return g;
+}
+const yce = (c, d) => loss(c, d) * KINDS.ce.s;
+const sliceC = slice(u => { const c = lerp(-4, 4, u); return v3(wx(c), yce(c, Z0.d), W0); }, new THREE.PlaneGeometry(6, 3.6), v3(0, 1.8, W0), v3(SC, P0.gc * KINDS.ce.s, 0), COL.w);
+const sliceD = slice(u => { const d = lerp(-3, 5, u); return v3(X0, yce(Z0.c, d), wz(d)); }, new THREE.PlaneGeometry(6, 3.6).rotateY(Math.PI / 2), v3(X0, 1.8, 0), v3(0, P0.gd * KINDS.ce.s, SC), COL.b);
+
+/* gradient arrows on the floor, at their true length in score units (η = 1, so the orange one lands on the next point) */
+const tipC = v3(wx(Z0.c + P0.gc), 0.03, W0), tipG = v3(tipC.x, 0.03, wz(Z0.d + P0.gd)), tipN = v3(wx(P1.c), 0.03, wz(P1.d));
+const arrC = makeArrow(COL.w, 0.04), arrD = makeArrow(COL.b, 0.04), arrG = makeArrow(COL.grad, 0.05), arrN = makeArrow(COL.step, 0.055);
+arrC.set(F0, tipC); arrD.set(tipC, tipG); arrG.set(F0, tipG); arrN.set(F0, tipN);
+[arrC, arrD, arrG, arrN].forEach((a, i) => { a.mat.depthTest = false; a.group.children.forEach(m => m.renderOrder = 10 + i); scene.add(a.group); });
+
+/* learning paths: the current one (orange) and a ghost for comparison (grey), both drawn on the surface that is showing */
+const POOL = 62;
+function makeTrail(color, r) {
+  const dm = basic(color), rm = basic(color), dots = [], rods = [];
+  for (let i = 0; i < POOL; i++) { const d = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 10), dm); d.userData.k = i; scene.add(d); dots.push(d); const q = makeRod(0, r * 0.4, rm); scene.add(q.mesh); rods.push(q); }
+  return { dm, rm, dots, rods };
+}
+const trail = makeTrail(COL.step, 0.07), ghost = makeTrail(COL.ghost, 0.07);
+const ghostBall = new THREE.Mesh(new THREE.SphereGeometry(0.12, 20, 14), new THREE.MeshStandardMaterial({ color: COL.ghost, transparent: true })); scene.add(ghostBall);
+const onSurf = (c, d, m, rise, lift) => v3(wx(c), hAt(c, d, m) * rise + lift, wz(d));
+function pathPos(key, n, m, rise = 1) {
+  const pts = PATHS[key]; n = clamp(n, 0, pts.length - 1);
+  const k = Math.floor(n), f = n - k, A = pts[k], B = pts[Math.min(k + 1, pts.length - 1)], c = lerp(A.c, B.c, f), d = lerp(A.d, B.d, f);
+  const a = onSurf(A.c, A.d, m, rise, 0.14), b = onSurf(B.c, B.d, m, rise, 0.14), len = a.distanceTo(b);
+  const p = a.lerp(b, ease(f)); p.y += Math.sin(Math.PI * f) * Math.min(0.3, len * 0.4);      // a step is a jump, not a slide
+  return { c, d, p, k, f };
+}
+function drawTrail(T, key, bp, op, m, rise) {
+  const pts = PATHS[key]; setMatOp(T.dm, op); setMatOp(T.rm, op, 0.9);
+  for (let i = 0; i < POOL; i++) {
+    const on = op > 0.01 && i < pts.length && i <= bp.k; T.dots[i].visible = on;
+    if (on) T.dots[i].position.copy(onSurf(pts[i].c, pts[i].d, m, rise, 0.03));
+    const seg = op > 0.01 && i < pts.length - 1 && (i < bp.k || (i === bp.k && bp.f > 0)); T.rods[i].mesh.visible = seg;
+    if (seg) T.rods[i].set(onSurf(pts[i].c, pts[i].d, m, rise, 0.03), i < bp.k ? onSurf(pts[i + 1].c, pts[i + 1].d, m, rise, 0.03) : bp.p.clone().setY(bp.p.y - 0.1));
+  }
+}
+
+/* score pillars → exponentials → one bar of shares */
+const box = (color) => { const m = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ color, roughness: 0.55, transparent: true })); scene.add(m); return m; };
+const pills = CLS.map(box), shares = CLS.map(box);
+const pillFloor = new THREE.Mesh(new THREE.BoxGeometry(7.2, 0.05, 2.4), new THREE.MeshStandardMaterial({ color: 0x17404e, transparent: true })); pillFloor.position.set(0, -0.03, -0.6); scene.add(pillFloor);
+const PX = i => -2.25 + i * 2.25, PZ = -0.6, SCORE_H = 1.0, EXP_H = 0.48;
+const pillH = (i, n, sh) => lerp((z0[i] + sh) * SCORE_H, e0[i] * EXP_H, n);
+const BAR = { len: 6.4, z: 1.5, h: 0.75, depth: 1.5 };
+const shareX = i => { let x = -BAR.len / 2; for (let k = 0; k < i; k++) x += p0[k] * BAR.len; return x + p0[i] * BAR.len / 2; };
+
+/* the surprise curve −ln p as a solid slide */
+const SLP = 0.0135, sX = p => lerp(-3.3, 3.3, p), sY = p => -Math.log(p) * 0.78, slideGroup = new THREE.Group(); scene.add(slideGroup);
+const slideMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, transparent: true, side: THREE.DoubleSide });
+{
+  const M = 160, pos = [], col = [], ix = [], c = new THREE.Color(), D = 1.0;
+  const ps = Array.from({ length: M + 1 }, (_, i) => Math.exp(lerp(Math.log(SLP), 0, i / M)));
+  const strip = (fa, fb) => { const s = pos.length / 3; ps.forEach((p, i) => { pos.push(...fa(p), ...fb(p)); rampColor(-Math.log(p) / 3.6, c); col.push(c.r, c.g, c.b, c.r, c.g, c.b); if (i < M) { const a = s + i * 2; ix.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } }); };
+  strip(p => [sX(p), sY(p), -D], p => [sX(p), sY(p), D]);
+  strip(p => [sX(p), sY(p), D], p => [sX(p), -0.12, D]);
+  strip(p => [sX(p), -0.12, -D], p => [sX(p), sY(p), -D]);
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(ix); g.computeVertexNormals();
+  slideGroup.add(new THREE.Mesh(g, slideMat));
+}
+const HALVES = [1, 0.5, 0.25, 0.125], halfMat = basic(COL.grad);
+HALVES.forEach((p, i) => { const y = sY(p), r = makeRod(0, 0.03, halfMat); r.set(v3(sX(p), y, 1.03), v3(sX(p), -0.12, 1.03)); scene.add(r.mesh); r.mesh.userData.half = 1;
+  if (i) { const q = makeRod(0, 0.045, halfMat), xp = sX(p) + 0.16; q.set(v3(xp, sY(HALVES[i - 1]), 1.06), v3(xp, y, 1.06)); scene.add(q.mesh); q.mesh.userData.half = 1; } });
+
+/* =====================================================================
+   5. LABELS
+   ===================================================================== */
+/* @engine:labels */
+/* ml-explainer engine: LABELS anchored to stage points, and the morph into the equation.
+   Needs from the stage block: labelScreen(pos) → { x, y } in screen px, or null when off-screen/behind the camera.
+   addLabel(html, cls, posFn(S), opFn(S), { target: 'eq-id' }) — a label with a target flies into that DOM element as S.morph goes 0 → 1.
+   Edit here, then run scripts/sync-engine.mjs. */
+const labelsEl = $('labels');
+const labels = [];
+function addLabel(html, cls, pos, op, extra = {}) {
+  const el = document.createElement('div'); el.className = 'lab ' + (cls || ''); el.innerHTML = html; labelsEl.appendChild(el);
+  const L = { el, pos, op, ...extra }; labels.push(L); return L;
+}
+// a label that takes part in the morph: KaTeX symbol in its colour, optional value underneath (fades during flight)
+const morphLab = (src, color, val, pos, target, op) =>
+  addLabel(`<span style="color:${color}">${tex(src)}</span>${val ? `<small style="color:${color}">${val}</small>` : ''}`, 'big', pos, op, { target });
+let morphTerms = [];   // set by the topic: the equation elements (\htmlId) that appear when the morph lands
+// a label never sits half off the screen, under the control bar or under an open question/tweak card: a boxed tag is nudged
+// back inside; a plain one (an axis tick) hides
+function fitLabel(L, x, y, blocks) {
+  const w = L.el.offsetWidth / 2, h = L.el.offsetHeight / 2, W = innerWidth, H = innerHeight - (document.body.classList.contains('nobar') ? 0 : 68);
+  if (x < 0 || y < 0 || x > W || y > H) return null;
+  if (x - w < 2 || x + w > W - 2 || y - h < 2 || y + h > H) {
+    if (!L.el.classList.contains('tag') || 2 * w > W - 8) return null;
+    x = clamp(x, w + 4, W - w - 4); y = clamp(y, h + 4, H - h - 2);
+  }
+  for (const r of blocks) if (x + w > r.left && x - w < r.right && y + h > r.top && y - h < r.bottom) return null;
+  return { x, y };
+}
+function updateLabels(S) {
+  const blocks = ['predict', 'tweak'].map($).filter(e => e && !e.classList.contains('hidden') && +e.style.opacity > 0.3).map(e => e.getBoundingClientRect());
+  const m = ease(clamp(S.morph ?? 0, 0, 1));
+  for (const L of labels) {
+    let op = clamp(L.op(S), 0, 1);
+    if (L.target && m >= 0.995) op = 0;                       // the equation term has taken over
+    if (op < 0.01) { L.el.style.opacity = 0; continue; }
+    const p = labelScreen(L.pos(S));
+    if (!p) { L.el.style.opacity = 0; continue; }
+    let sx = p.x, sy = p.y;
+    if (L.target && m > 0) {
+      const el = document.getElementById(L.target);
+      if (el) { const r = el.getBoundingClientRect(); sx = lerp(sx, r.left + r.width / 2, m); sy = lerp(sy, r.top + r.height / 2, m); }
+      const sm = L.el.querySelector('small'); if (sm) sm.style.opacity = 1 - m;
+    }
+    if (!(L.target && m > 0)) { const f = fitLabel(L, sx, sy, blocks); if (!f) { L.el.style.opacity = 0; continue; } sx = f.x; sy = f.y; }
+    L.el.style.opacity = op;
+    L.el.style.transform = `translate(${sx}px, ${sy}px) translate(-50%,-50%)`;
+  }
+  morphTerms.forEach(e => e.style.opacity = m >= 0.995 ? 1 : 0);
+}
+/* @end:labels */
+const K = tex;
+const th = v => clamp((v - 0.3) / 0.7, 0, 1);
+const floorLabOp = S => th(S.floorOp * (1 - 0.55 * S.surfOp * S.rise)) * clamp((10.8 - S.cam.dist) / 0.6 + 0.4, 0, 1);
+addLabel('<b class="cw" style="font-size:15px">cat</b> score →', '', () => v3(1.2, 0, 3.75), S => th(S.floorOp));
+addLabel('<b class="cb" style="font-size:15px">dog</b> score →', '', () => v3(-3.95, 0, 1.5), S => th(S.floorOp));
+for (const c of [-4, -2, 0, 2, 4]) addLabel(fmt(c, 0), '', () => v3(wx(c), 0, 3.28), S => th(S.floorOp) * 0.9);
+for (const d of [-2, 0, 2, 4]) addLabel(fmt(d, 0), '', () => v3(-3.28, 0, wz(d)), S => th(S.floorOp) * 0.9);
+addLabel(`our model: cat ${fmt(Z0.c, 0)}, dog ${fmt(Z0.d, 0)}`, 'tag', () => F0.clone().add(v3(0, 0.55, 0)), S => th(S.ballLabOp));
+addLabel('wrong = 1', 'tag', () => v3(0.6, 2.35, 0.1), S => S.cam.dist > 8 ? th(S.kAcc * S.rise * S.surfOp) : 0);
+addLabel('right = 0', 'tag', () => v3(-1.6, 0.55, 1.9), S => S.cam.dist > 8 ? th(S.kAcc * S.rise * S.surfOp) : 0);
+addLabel('slope = 0', 'tag', () => v3(X0, 2.65, W0), S => th(S.nudge));
+// pillars, exponentials, shares
+NAMES.forEach((n, i) => {
+  const k = ['cw', 'cb', 'cf'][i], top = S => v3(PX(i), Math.max(pillH(i, S.pillN, S.shift), 0) + 0.32, PZ + 0.3), low = S => v3(PX(i), -0.38, PZ + 1.0);
+  addLabel(`<b class="${k}">${n}</b> ${fmt(z0[i], 0)}`, 'tag', top, S => th(S.pillOp * (1 - 2 * S.pillN) * (1 - 2 * S.shift)));
+  addLabel(`<b class="${k}">${n}</b> ${fmt(z0[i] + 1, 0)}`, 'tag', top, S => th(S.pillOp * (1 - S.pillN) * (2 * S.shift - 1)));
+  addLabel(`<b class="${k}">${n}</b> ${K(`e^{${z0[i]}}`)} = ${fmt(e0[i])}`, 'tag', top, S => th(S.pillOp * (2 * S.pillN - 1)));
+  addLabel(`<b class="${k}">${n}</b> ${fmt(p0[i])}`, 'tag', () => v3(shareX(i), BAR.h + (i === 1 ? 0.62 : 0.3), BAR.z), S => th(S.barOp * (2 * S.barN - 1)));
+});
+addLabel('the whole = 1', '', () => v3(0, -0.12, BAR.z + 1.0), S => th(S.barOp * (2 * S.barN - 1)) * (S.shift > 0.5 ? 0 : 1));
+// the surprise curve
+for (const p of [0, 0.25, 0.5, 0.75, 1]) addLabel(String(p), '', () => v3(sX(p), -0.36, 1.05), S => th(S.slideOp));
+addLabel('p: belief in the truth →', '', () => v3(0.2, -0.75, 1.05), S => th(S.slideOp));
+const surLab = addLabel('', 'tag', S => v3(sX(S.slideP) + 0.95, sY(S.slideP) + 0.42, 0.3), S => th(S.slideBall * S.slideOp));
+HALVES.forEach((p, i) => { if (i) addLabel(`+${fmt(LN2)}`, 'tag', () => v3(sX(p) + 0.62, (sY(p) + sY(HALVES[i - 1])) / 2 + 0.06, 1.1), S => th(S.halfOp) * (S.slideP <= p * 1.02 ? 1 : 0)); });
+// slices and gradient
+addLabel(`slope along cat = <b class="cw">${fmt(P0.gc)}</b>`, 'tag', () => S0.clone().add(v3(-1.5, 0.75, 0)), S => th(S.sliceCOp));
+addLabel(`slope along dog = <b class="cb">${fmt(P0.gd)}</b>`, 'tag', () => S0.clone().add(v3(0, 0.75, 1.3)), S => th(S.sliceDOp));
+morphLab('p_{\\text{cat}}', 'var(--w)', fmt(P0.gc), () => F0.clone().lerp(tipC, 0.5).add(v3(0, 0, 0.27)), 'eq-c', S => S.compOp);
+morphLab('p_{\\text{dog}} - 1', 'var(--b)', fmt(P0.gd), () => tipC.clone().lerp(tipG, 0.5).add(v3(0.5, 0, 0)), 'eq-d', S => S.compOp);
+addLabel(`<span class="cg">${K('\\nabla L')}</span>`, 'big', () => F0.clone().lerp(tipG, 0.6).add(v3(-0.28, 0, -0.1)), S => S.gradOp * (1 - S.morph));
+addLabel(`<span class="cs">${K('-(p - y)')}</span>`, 'big', () => F0.clone().lerp(tipN, 0.6).add(v3(0.55, 0, 0.15)), S => S.negOp);
+// landscapes with a name
+addLabel('−z<sub>dog</sub> <span style="color:var(--dim)">(raised to fit)</span>', 'tag', () => v3(0, KINDS.pull.s * 5.2, -1.2), S => th(S.kPull * S.surfOp));
+addLabel('ln Σ e<sup>z</sup>', 'tag', () => v3(1.4, 2.5, 0.4), S => th(S.kPush * S.surfOp));
+addLabel('squared error', 'tag', () => v3(-1.2, 1.7, -1.6), S => th(S.kMse * S.surfOp));
+addLabel(`bottom: dog ${pct(Ys[1])}`, 'tag', () => v3(wx(0), 0.75, wz(LS_D)), S => th(S.kLs * S.surfOp));
+addLabel('truth: <b class="cw">cat</b>', 'tag', () => v3(2.2, 0.7, -2.2), S => th(S.kCat * S.surfOp));
+addLabel(`all scores 0 · <span class="cl">L = ln 3 = ${fmt(Math.log(3))}</span>`, 'tag', () => v3(0, yce(0, 0) + 0.6, wz(0)), S => S.pathKey === 'zero' ? th(S.ballOp) : 0);
+
+/* =====================================================================
+   6. [TOPIC] 2D OVERLAYS: the photo with its scores, the p(dog) chart, the cards
+   ===================================================================== */
+const dsvg = $('dataSvg');
+{ // a drawing of a dog (an illustration: the scores beside it are chosen by hand)
+  svgEl('rect', { x: 12, y: 10, width: 256, height: 126, rx: 10, fill: '#2a5d78' }, dsvg);
+  const cp = svgEl('clipPath', { id: 'photoClip' }, svgEl('defs', {}, dsvg)); svgEl('rect', { x: 12, y: 10, width: 256, height: 126, rx: 10 }, cp);
+  const g = svgEl('g', { 'clip-path': 'url(#photoClip)' }, dsvg);
+  svgEl('circle', { cx: 222, cy: 40, r: 17, fill: '#f6c56b' }, g);
+  svgEl('path', { d: 'M12 104 Q80 80 150 100 T268 92 V136 H12Z', fill: '#3f8a55' }, g);
+  svgEl('path', { d: 'M96 136 C92 112 112 100 140 100 C168 100 188 112 184 136Z', fill: '#c98544' }, g);
+  svgEl('ellipse', { cx: 140, cy: 72, rx: 37, ry: 35, fill: '#d99a58' }, g);
+  svgEl('path', { d: 'M108 52 C90 46 84 66 88 90 C92 102 106 98 110 78Z', fill: '#8a5528' }, g);
+  svgEl('path', { d: 'M172 52 C190 46 196 66 192 90 C188 102 174 98 170 78Z', fill: '#8a5528' }, g);
+  svgEl('ellipse', { cx: 140, cy: 86, rx: 19, ry: 16, fill: '#f3dfc4' }, g);
+  svgEl('ellipse', { cx: 140, cy: 78, rx: 7.5, ry: 5.5, fill: '#2b1d14' }, g);
+  for (const x of [125, 155]) { svgEl('circle', { cx: x, cy: 64, r: 4.6, fill: '#2b1d14' }, g); svgEl('circle', { cx: x + 1.5, cy: 62.5, r: 1.4, fill: '#fff' }, g); }
+  svgEl('path', { d: 'M140 83 V90 M140 90 Q133 96 128 91 M140 90 Q147 96 152 91', fill: 'none', stroke: '#2b1d14', 'stroke-width': 2, 'stroke-linecap': 'round' }, g);
+  svgEl('path', { d: 'M136 94 Q140 108 144 94Z', fill: '#e8707a' }, g);
+}
+const CC = ['#58C4DD', '#83C167', '#c792ea'];
+const rows = NAMES.map((n, i) => { const y = 160 + i * 27;
+  svgEl('text', { x: 14, y: y + 4, fill: CC[i], 'font-size': 14, 'font-weight': 600 }, dsvg).textContent = n;
+  const track = svgEl('rect', { x: 92, y: y - 7, width: 130, height: 14, rx: 4, fill: '#20262e' }, dsvg), b = svgEl('rect', { x: 92, y: y - 7, height: 14, rx: 4, fill: CC[i] }, dsvg);
+  const mk = o => svgEl('text', { y: y + 4, fill: '#e6e8eb', 'font-size': 13, 'font-family': 'JetBrains Mono, monospace', 'text-anchor': 'end', ...o }, dsvg);
+  return { track, b, score: mk({ x: 84 }), p: mk({ x: 268 }) }; });
+function drawInset(c, d, S) {
+  const p = probs(c, d), z = [c, d, 0], bars = S.barsOp > 0.5;
+  $('insettitle').textContent = bars ? 'Score → probability' : "The photo and the model's scores";
+  rows.forEach((r, i) => { const s = clamp(Math.abs(z[i]) / 3, 0, 1);
+    r.score.textContent = fmt(z[i], bars ? 1 : 0); r.p.textContent = bars ? fmt(p[i]) : '';
+    if (bars) { r.b.setAttribute('x', 92); r.b.setAttribute('width', p[i] * 130); } else { const w = s * 90; r.b.setAttribute('x', z[i] < 0 ? 132 - w : 132); r.b.setAttribute('width', w); } });
+}
+const lsvg = $('lossSvg'), cAxis = svgEl('g', {}, lsvg);
+for (const [v, t] of [[0, '0'], [0.5, '0.5'], [1, '1']]) { svgEl('line', { x1: 34, x2: 268, y1: 130 - v * 114, y2: 130 - v * 114, stroke: v ? '#20262e' : '#3a424d' }, cAxis); svgEl('text', { x: 28, y: 134 - v * 114, fill: '#8b95a3', 'font-size': 10, 'text-anchor': 'end' }, cAxis).textContent = t; }
+const cN = svgEl('text', { x: 268, y: 146, fill: '#8b95a3', 'font-size': 10, 'text-anchor': 'end' }, cAxis);
+const cGhost = svgEl('polyline', { fill: 'none', stroke: '#aeb6c2', 'stroke-width': 3 }, lsvg), cLine = svgEl('polyline', { fill: 'none', stroke: '#FF9F43', 'stroke-width': 3 }, lsvg);
+const gLab = svgEl('text', { fill: '#aeb6c2', 'font-size': 11, x: 264, y: 122, 'text-anchor': 'end' }, lsvg); gLab.textContent = 'squared error';
+function drawChart(key, n, gkey, gn, gop, op) {
+  const NN = PATHS[key].length - 1, pt = (k, p) => `${34 + k / NN * 234},${130 - p * 114}`; cN.textContent = `step ${NN}`;
+  const poly = (ky, m) => { const pts = PATHS[ky], k = Math.floor(clamp(m, 0, pts.length - 1)), out = pts.slice(0, k + 1).map(q => pt(q.k, q.p[1])); const f = m - k; if (f > 0 && pts[k + 1]) out.push(pt(m, lerp(pts[k].p[1], pts[k + 1].p[1], f))); return out.join(' '); };
+  cLine.setAttribute('points', op > 0.01 ? poly(key, n) : ''); cGhost.setAttribute('points', gop > 0.01 ? poly(gkey, gn) : ''); gLab.style.opacity = gop;
+}
+
+$('eqbody').innerHTML = K(String.raw`\begin{aligned}
+ \frac{\partial L}{\partial z_{\text{cat}}} &= \htmlId{eq-c}{\textcolor{#58C4DD}{p_{\text{cat}}}} - 0 \\[5pt]
+ \frac{\partial L}{\partial z_{\text{dog}}} &= \htmlId{eq-d}{\textcolor{#83C167}{p_{\text{dog}} - 1}} \\[7pt]
+ \textcolor{#F4D345}{\nabla_{\!z} L} &= \textcolor{#F4D345}{p - y}
+\end{aligned}`, { displayMode: true, trust: true, strict: false });
+morphTerms = ['eq-c', 'eq-d'].map(id => document.getElementById(id)).filter(Boolean);
+$('dervbody').innerHTML = [
+  [String.raw`L = -\ln\frac{e^{z_y}}{\sum_j e^{z_j}} = -z_y + \ln\textstyle\sum_j e^{z_j}`, 'log of a fraction = difference of logs; ln undoes e'],
+  [String.raw`\frac{\partial(-z_y)}{\partial z_k} = \textcolor{#83C167}{-y_k}`, '−1 for the true class, 0 for the rest'],
+  [String.raw`\frac{\partial}{\partial z_k}\ln\textstyle\sum_j e^{z_j} = \frac{1}{\sum_j e^{z_j}}\, e^{z_k} = \textcolor{#58C4DD}{p_k}`, 'chain rule: 1/inside × slope of the inside'],
+].map(([t, s]) => `<div class="row">${K(t)}<small>${s}</small></div>`).join('');
+const dervRows = [...document.querySelectorAll('#dervbody .row')];
+
+/* =====================================================================
+   7. [ENGINE] PLAYER: timeline, chapter map, keys, predict, captions, code panel
+   ===================================================================== */
+/* @engine:player */
+/* ml-explainer engine: PLAYER. Timeline state, chapter map, transport + keys, pause-and-predict, captions, code panel.
+   Needs from the topic: BEATS, CHAPTERS, CODE. Optional (function declaration): rerunUser() for the tweak beat.
+   Edit here, then run scripts/sync-engine.mjs. */
+let t = 0, playing = false, speed = 1, lastBeat = -1, S_now = null;
+const answered = new Map();      // beat index → the learner's answer (option index, number, or 'said')
+let userAnimStart = performance.now();   // the tweak beat's own clock (the viewer's run animates while paused)
+
+// chapter map: one segment per chapter sized by duration, a tick per beat; click or drag to scrub
+const segs = $('segs'); const chDur = CHAPTERS.map(() => 0), chStart = CHAPTERS.map(() => Infinity);
+BEATS.forEach((b, i) => { chDur[b.ch] += b.dur; chStart[b.ch] = Math.min(chStart[b.ch], starts[i]); });
+const segEls = CHAPTERS.map((name, c) => {
+  const s = document.createElement('div'); s.className = 'seg'; s.style.flex = chDur[c];
+  s.innerHTML = `<i></i><span>${name}</span>`;
+  BEATS.forEach((b, i) => { if (b.ch === c && starts[i] > chStart[c]) { const tk = document.createElement('div'); tk.className = 'tick'; tk.style.left = ((starts[i] - chStart[c]) / chDur[c] * 100) + '%'; s.appendChild(tk); } });
+  segs.appendChild(s); return s;
+});
+function timeFromX(clientX) {
+  for (let c = 0; c < segEls.length; c++) {
+    const r = segEls[c].getBoundingClientRect();
+    if (clientX <= r.right + 2 || c === segEls.length - 1) return clamp(chStart[c] + clamp((clientX - r.left) / r.width, 0, 1) * chDur[c], 0, TOTAL - 0.01);
+  }
+}
+let scrubbing = false;
+$('track').addEventListener('pointerdown', e => { scrubbing = true; $('track').setPointerCapture(e.pointerId); seek(timeFromX(e.clientX)); });
+$('track').addEventListener('pointermove', e => { if (scrubbing) seek(timeFromX(e.clientX)); });
+$('track').addEventListener('pointerup', () => scrubbing = false);
+$('track').addEventListener('keydown', e => { if (e.key === 'Home') seek(0); else if (e.key === 'End') seek(TOTAL); });
+
+function seek(nt) { t = clamp(nt, 0, TOTAL - 0.01); holdVoice = false; if (typeof audio !== 'undefined') { audio.pause(); audioBeat = -1; } }   // the voice restarts from the new spot
+function setPlaying(p) {
+  playing = p; if (p) { holdVoice = false; const vs = $('voicestart'); if (vs) vs.classList.remove('show'); }
+  $('playicon').innerHTML = p ? '<path d="M3 2h4v12H3zM9 2h4v12H9z"/>' : '<path d="M4 2l10 6-10 6z"/>';
+  $('play').setAttribute('aria-label', p ? 'Pause' : 'Play');
+}
+function gotoBeat(i) { i = clamp(i, 0, BEATS.length - 1); seek(starts[i] + 0.001); }
+// waiting at an unanswered checkpoint: play / space goes to the question instead of running past it (→ still skips it)
+function atOpenQuestion() { const i = beatAt(t), b = BEATS[i]; return !!b.predict && !answered.has(i) && t >= starts[i] + b.T - 0.05; }
+$('play').onclick = () => {
+  if (!playing && atOpenQuestion()) { const f = $('predict').querySelector('.opt:not([disabled]), input:not([disabled]), textarea, button'); if (f) f.focus(); return; }
+  if (t >= TOTAL - 0.05) seek(0); setPlaying(!playing); };
+$('next').onclick = () => gotoBeat(beatAt(t) + 1);
+$('prev').onclick = () => { const i = beatAt(t); gotoBeat(t - starts[i] > 1.5 ? i : i - 1); };
+$('speed').onchange = e => speed = +e.target.value;
+// the code panel never covers the scene: on wide screens the stage narrows to the space beside it (phones: it overlays)
+function setCode(o) { $('code').classList.toggle('open', o); $('codebtn').classList.toggle('on', o); document.body.classList.toggle('codeopen', o); stageResize(); }
+let codeByViewer = false;   // once the viewer toggles the panel, beats stop opening/closing it
+$('codebtn').onclick = () => { codeByViewer = true; setCode(!$('code').classList.contains('open')); };
+$('viewbtn').onclick = () => resetView();
+// transcript on/off: remembered per viewer (storage can be blocked: then it just resets on reload)
+const store = { get(k) { try { return localStorage.getItem('mlx.' + k); } catch { return null; } }, set(k, v) { try { localStorage.setItem('mlx.' + k, v); } catch {} } };
+function setCaptions(on) {
+  document.body.classList.toggle('nocap', !on); const b = $('capbtn');
+  b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); b.title = on ? 'Hide transcript (T)' : 'Show transcript (T)';
+  store.set('captions', on ? '1' : '0');
+}
+$('capbtn').onclick = () => setCaptions(document.body.classList.contains('nocap'));
+setCaptions(store.get('captions') !== '0');
+
+// narration: one <audio> follows the timeline (seek, pause, speed). At a predict/tweak pause the sentence is allowed to finish.
+let holdVoice = false, voiceOn = !!VOICE && store.get('voice') !== '0', voiceStarting = false, voiceTried = false;
+const audio = new Audio(); audio.preload = 'auto';
+let audioBeat = -1;
+$('voicebtn').style.display = VOICE ? '' : 'none';
+function setVoice(on) {
+  voiceOn = on && !!VOICE; const b = $('voicebtn');
+  b.classList.toggle('on', voiceOn); b.setAttribute('aria-pressed', voiceOn); b.title = voiceOn ? 'Mute narration (V)' : 'Turn on narration (V)';
+  $('voiceicon').innerHTML = voiceOn ? '<path d="M2 6h3l4-3v10l-4-3H2zM11 5.2a4 4 0 0 1 0 5.6l-.9-.9a2.7 2.7 0 0 0 0-3.8zM12.8 3.4a6.5 6.5 0 0 1 0 9.2l-.9-.9a5.2 5.2 0 0 0 0-7.4z"/>'
+                                    : '<path d="M2 6h3l4-3v10l-4-3H2zM10.6 6.1l.9-.9L13 6.7l1.5-1.5.9.9L13.9 7.6l1.5 1.5-.9.9L13 8.5 11.5 10l-.9-.9 1.5-1.5z"/>';
+  if (VOICE) store.set('voice', voiceOn ? '1' : '0');
+  if (!voiceOn) audio.pause();
+}
+$('voicebtn').onclick = () => setVoice(!voiceOn);
+setVoice(voiceOn);
+$('voicestart').onclick = () => setPlaying(true);
+// test once at load whether this browser lets sound start before a click; if not, wait at the start with a big play button
+if (VOICE && voiceOn && !REDUCED) {
+  const probe = new Audio(VOICE.clips.find(Boolean).src); probe.volume = 0;
+  probe.play().then(() => { probe.pause(); voiceTried = true; }).catch(e => {
+    if (e.name !== 'NotAllowedError') return; voiceTried = true; seek(0); setPlaying(false); $('voicestart').classList.add('show'); });
+}
+// the narration's position on the timeline, when a clip of beat i is audibly playing (else null)
+function voiceClock(i) {
+  if (!voiceOn || voiceStarting || audioBeat !== i || !(audio.currentTime > 0) || (audio.paused && !audio.ended)) return null;
+  return starts[i] + audio.currentTime;
+}
+function voiceTick(S) {
+  const clip = VOICE && VOICE.clips[S.beat];
+  if (!voiceOn || !clip) { if (!audio.paused) audio.pause(); return; }
+  if (audioBeat !== S.beat) { audio.pause(); audio.src = clip.src; audioBeat = S.beat; voiceStarting = false; }
+  if (playing) {
+    audio.playbackRate = speed;
+    if (S.local >= clip.dur - 0.05 || audio.ended) return;   // a finished clip is never replayed
+    if (audio.paused) {
+      if (voiceStarting) return; voiceStarting = true;
+      const go = () => { try { audio.currentTime = S_now ? S_now.local : S.local; } catch {}
+        audio.play().then(() => { voiceStarting = false; voiceTried = true; }).catch(e => {
+          voiceStarting = false;
+          // the browser blocks sound until the viewer interacts: the first time, wait at the start with a big play button
+          if (e.name === 'NotAllowedError' && !voiceTried) { voiceTried = true; setPlaying(false); $('voicestart').classList.add('show'); }
+        }); };
+      audio.readyState >= 1 ? go() : audio.addEventListener('loadedmetadata', go, { once: true });
+    } else if (Math.abs(audio.currentTime - S.local) > 0.35 * Math.max(1, speed)) audio.currentTime = S.local;
+  } else if (!holdVoice && !audio.paused) audio.pause();
+}
+addEventListener('keydown', e => {
+  if (['INPUT', 'SELECT', 'TEXTAREA'].includes(e.target.tagName)) return;
+  if (e.ctrlKey || e.metaKey || e.altKey) return;                               // leave browser shortcuts alone
+  if (e.code === 'Space' && e.target.closest && e.target.closest('button, a')) return;   // a focused button or answer option is pressed, not the video
+  if (e.code === 'Space') { e.preventDefault(); $('play').click(); }
+  else if (e.code === 'ArrowRight') $('next').click();
+  else if (e.code === 'ArrowLeft') $('prev').click();
+  else if (e.key === 'c' || e.key === 'C') $('codebtn').click();
+  else if (e.key === 'r' || e.key === 'R') resetView();
+  else if (e.key === 't' || e.key === 'T') $('capbtn').click();
+  else if (e.key === 'v' || e.key === 'V') $('voicebtn').click();
+  else if (e.key === 'h' || e.key === 'H') toggleBar();
+  else if (e.key === 'p' || e.key === 'P') toggleResults();
+  else if (e.key === 'Escape') toggleResults(false);
+});
+// a mouse click on the bar doesn't keep the focus, so space afterwards still means play / pause
+$('bar').addEventListener('click', e => { if (e.detail && document.activeElement && document.activeElement.tagName === 'BUTTON') document.activeElement.blur(); });
+// hide / show the control bar (H): the caption drops into the freed space; remembered per viewer
+function toggleBar(hide = !document.body.classList.contains('nobar')) {
+  const inBar = document.activeElement && document.activeElement.closest && document.activeElement.closest('#bar, #barshow');
+  document.body.classList.toggle('nobar', hide);
+  try { localStorage.setItem('mlx-nobar', hide ? '1' : '0'); } catch (_) {}
+  if (inBar) (hide ? $('barshow') : $('barbtn')).focus({ preventScroll: true });   // keyboard focus follows the button; the H key leaves it alone
+}
+$('barbtn').onclick = () => toggleBar(true);
+$('barshow').onclick = () => toggleBar(false);
+try { if (localStorage.getItem('mlx-nobar') === '1') document.body.classList.add('nobar'); } catch (_) {}
+if ($('tnext')) $('tnext').onclick = () => { gotoBeat(beatAt(t) + 1); setPlaying(true); };
+
+// checkpoints (pause-and-predict): the beat with `predict` asks and the video waits; the next beat answers on the stage.
+// predict = { kind?, q, explain, … }. kind picks the question type (instructional-design.md § 8):
+//   'predict' (default) | 'concept' | 'apply' | 'error'   multiple choice: { options, correct, whys: [why per option], retry?: true }
+//       whys: each option's own reason (a wrong option names the misconception it holds); shown for the picked option, all on reveal
+//       retry: a first wrong pick shows its why and lets the learner think again before the answer is revealed
+//   'numeric'   the learner computes a value: { answer, tol?, unit?, hint?, show? }. One retry (with the hint), then the answer
+//       options are shown in a random order (the answer's place in the source gives nothing away); order: 'fixed' keeps a natural scale in order
+//   'explain'   the learner says it in their own words: { points: [what a good answer contains] }, then rates it. The text itself is never stored
+// tests: [1, 3] on the beat names the TEACH.objectives (1-based) the question tests; the saved results use it to find weak spots
+const tried = new Map();         // beat index → wrong answers already given (retry)
+const val = x => typeof x === 'function' ? x() : x;
+const KIND_LABEL = { predict: 'Predict', concept: 'Check the idea', apply: 'Apply it', error: 'Find the mistake', numeric: 'Work it out', explain: 'In your own words' };
+const orders = new Map();        // beat index → the order its options are shown in (stable until the page reloads)
+function optionOrder(i) {
+  if (orders.has(i)) return orders.get(i);
+  const p = BEATS[i].predict, o = p.options.map((_, j) => j);
+  if (p.order !== 'fixed') {
+    const last = o.length - 1, pin = /^(both|neither|none of|all (of|two|three|four))\b/i.test(plain(p.options[last]));   // "Both" reads right only at the end
+    for (let k = pin ? last - 1 : last; k > 0; k--) { const r = Math.floor(Math.random() * (k + 1)); [o[k], o[r]] = [o[r], o[k]]; }
+  }
+  orders.set(i, o); return o;
+}
+function renderPredict(i) {
+  const b = BEATS[i], p = b.predict, el = $('predict'), ans = answered.get(i), wrong = tried.get(i) || [], done = ans !== undefined;
+  const kind = p.kind || 'predict', head = `<div class="kind">${KIND_LABEL[kind] || kind}</div><div class="q">${val(p.q)}</div>`;
+  const cont = '<div style="margin-top:10px"><button class="btn primary" id="pcont">Show me ▸</button></div>';
+  if (kind === 'numeric') {
+    const target = +val(p.answer), tol = p.tol ?? 0.01, good = v => Math.abs(v - target) <= tol + 1e-9;
+    el.innerHTML = `${head}<div class="num"><input id="pnum" type="text" inputmode="decimal" autocomplete="off" aria-label="Your answer" ${done ? 'disabled' : ''} value="${done ? ans : wrong.length ? wrong[wrong.length - 1] : ''}">
+      ${p.unit ? `<span>${val(p.unit)}</span>` : ''}${done ? '' : '<button class="btn" id="pchk">Check</button>'}</div>
+      <div class="fb">${done ? (good(+ans) ? '✓ ' : `The answer is <b>${p.show ? val(p.show) : target}</b>. `) + val(p.explain)
+        : wrong.length ? 'Not quite. ' + (p.hint ? val(p.hint) : 'Go through it once more, then check again.') : 'Work it out, type it, press Enter. The video waits for you.'}</div>${done ? cont : ''}`;
+    const inp = $('pnum'), check = () => {
+      const v = parseFloat(inp.value.replace(',', '.').replace(/[−–]/g, '-')); if (!isFinite(v)) return;
+      if (good(v) || wrong.length >= 1) { answered.set(i, v); logAnswer(i, good(v) ? (wrong.length ? 1 : 2) : 0, String(v)); } else tried.set(i, [v]);
+      renderPredict(i); };
+    if (!done) { $('pchk').onclick = check; inp.addEventListener('keydown', e => { if (e.key === 'Enter') check(); }); }
+  } else if (kind === 'explain') {
+    el.innerHTML = head + (done
+      ? `<div class="fb">Compare with what you said. A good answer has:</div><ul class="pts">${(p.points || []).map(x => `<li>${val(x)}</li>`).join('')}</ul>${p.explain ? `<div class="fb">${val(p.explain)}</div>` : ''}
+         <div class="fb">How close were you?</div><div class="rate"><button class="btn" data-r="2">I had it</button><button class="btn" data-r="1">Partly</button><button class="btn" data-r="0">I missed it</button></div>${cont}`
+      : `<textarea id="ptxt" rows="3" aria-label="Your explanation" placeholder="Say it out loud, or type it here. Your text is not saved."></textarea>
+         <div class="fb">Answer before you look. The video waits for you.</div><div style="margin-top:10px"><button class="btn primary" id="pshow">I've answered. Compare ▸</button></div>`);
+    if (!done) $('pshow').onclick = () => { answered.set(i, 'said'); renderPredict(i); };
+    else el.querySelectorAll('.rate .btn').forEach(btn => { btn.classList.toggle('primary', rated.get(i) === +btn.dataset.r);
+      btn.onclick = () => { rated.set(i, +btn.dataset.r); logAnswer(i, +btn.dataset.r, 'self-rated'); renderPredict(i); }; });
+  } else {
+    const whys = p.whys ? p.whys.map(val) : null;
+    el.innerHTML = `${head}<div class="opts">${optionOrder(i).map(j => { const o = p.options[j];
+        const cls = done ? (j === p.correct ? 'right' : (j === ans || wrong.includes(j) ? 'wrong' : '')) : (wrong.includes(j) ? 'wrong' : '');
+        const why = whys && (done || wrong.includes(j)) ? `<span class="why">${whys[j]}</span>` : '';
+        return `<button class="opt ${cls}" data-j="${j}" ${done || wrong.includes(j) ? 'disabled' : ''}>${val(o)}${why}</button>`; }).join('')}</div>
+      <div class="fb">${done ? (ans === p.correct ? '✓ ' : 'The answer: ') + val(p.explain)
+        : wrong.length ? 'Not quite. Read why, then pick again.' : 'Pick one. The video waits for you.'}</div>${done ? cont : ''}`;
+    el.querySelectorAll('.opt:not([disabled])').forEach(btn => btn.onclick = () => {
+      const j = +btn.dataset.j;
+      if (j !== p.correct && p.retry && wrong.length === 0 && p.options.length > 2) { tried.set(i, [j]); renderPredict(i); return; }
+      answered.set(i, j); logAnswer(i, j === p.correct ? (wrong.length ? 1 : 2) : 0, plain(p.options[j])); renderPredict(i); });
+  }
+  const pc = $('pcont'); if (pc) pc.onclick = () => { gotoBeat(i + 1); setPlaying(true); };
+}
+
+// results: every answer is kept in this browser (localStorage), so weak spots survive a reload. "Save results file" downloads
+// <slug>.mlx-results.json, which scripts/review.mjs imports. Score: 2 = right first time, 1 = after a retry / partly, 0 = missed.
+const rated = new Map();
+const SLUG = decodeURIComponent(location.pathname.split('/').pop() || 'explainer').replace(/(\.offline)?\.html?$/, '');
+const objectives = () => (typeof TEACH !== 'undefined' && TEACH && TEACH.objectives) || [];
+function readLog() { try { const L = JSON.parse(store.get('log.' + SLUG)); if (L && Array.isArray(L.log)) return L; } catch {} return { v: 1, slug: SLUG, title: document.title, log: [] }; }
+let sessionLog = readLog();      // also works when storage is blocked: then it lasts until the page closes
+const sitting = new Date().toISOString();
+function logAnswer(i, score, picked) {
+  const b = BEATS[i], entry = { at: new Date().toISOString(), sitting, beat: i, kind: b.predict.kind || 'predict', q: plain(b.predict.q), picked, score, tests: [].concat(b.tests || []) };
+  sessionLog.log = sessionLog.log.filter(e => !(e.sitting === sitting && e.beat === i)).concat(entry).slice(-300);
+  store.set('log.' + SLUG, JSON.stringify(sessionLog)); renderResults();
+}
+function renderResults() {
+  const el = $('results'); if (!el) return;
+  const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  const latest = new Map(); for (const e of sessionLog.log) latest.set(e.q, e);
+  const rows = [...latest.values()].sort((a, b) => a.beat - b.beat), O = objectives(), nq = BEATS.filter(b => b.predict).length;
+  const weak = O.filter((_, k) => rows.some(e => e.tests.includes(k + 1) && e.score < 2));
+  const mark = ['✗ missed', '~ on the second try, or partly', '✓ right'];
+  el.innerHTML = `<h4>Your answers</h4>${rows.length
+    ? `<div>${rows.filter(e => e.score === 2).length} of ${nq} right first time.</div><ul>${rows.map(e => `<li class="s${e.score}"><span>${mark[e.score]}</span> ${esc(e.q)}</li>`).join('')}</ul>`
+      + (weak.length ? `<div class="fb">Worth another look: ${weak.map(esc).join('; ')}.</div>` : '')
+    : '<div class="fb">Nothing yet. Answer a checkpoint and it shows up here.</div>'}
+    <div class="fb">Kept in this browser only. Save the file to let your next explainer and your review sessions use it.</div>
+    <div class="rate"><button class="btn primary" id="ressave" ${rows.length ? '' : 'disabled'}>Save results file</button><button class="btn" id="resclear" ${rows.length ? '' : 'disabled'}>Clear</button><button class="btn" id="resclose">Close</button></div>`;
+  $('resclose').onclick = () => toggleResults(false);
+  $('resclear').onclick = () => { sessionLog = { ...sessionLog, log: [] }; store.set('log.' + SLUG, JSON.stringify(sessionLog)); renderResults(); };
+  $('ressave').onclick = () => { const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(resultsFile(), null, 1)], { type: 'application/json' })); a.download = SLUG + '.mlx-results.json';
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); };
+}
+function resultsFile() { return { ...sessionLog, title: document.title, objectives: objectives(), checkpoints: BEATS.filter(b => b.predict).length }; }
+function toggleResults(show) {
+  const el = $('results'); if (!el) return; const open = show ?? el.classList.contains('hidden');
+  if (open) { setPlaying(false); renderResults(); } setOp(el, open ? 1 : 0); $('resbtn').classList.toggle('on', open);
+}
+if ($('results')) { setOp($('results'), 0); $('resbtn').onclick = () => toggleResults(); $('resend').onclick = () => toggleResults(true); }
+
+// captions, chapter label and code follow the beat
+const capEl = $('captext'), chapEl = $('chapname');
+function onBeatChange(i) {
+  const b = BEATS[i];
+  const put = () => { capEl.innerHTML = typeof b.cap === 'function' ? b.cap() : b.cap; capEl.classList.remove('fade'); };
+  if (lastBeat === -1 || REDUCED) put(); else { capEl.classList.add('fade'); setTimeout(put, 220); }
+  chapEl.textContent = i === 0 ? '' : `${b.ch + 1} · ${CHAPTERS[b.ch]}`;
+  // code walkthrough: CODE[key] = [title, source, { kind: 'library' | 'educational' | 'pseudo', note }?]
+  // a beat can highlight lines (lines: 4 or [4, 6], 1-based), show variables (vars: () => ({ name: value })) and open/close the panel (codeOpen)
+  const code = CODE[b.code || codeFor(i)];
+  if (code) {
+    const meta = code[2] || {}, KIND = { library: 'real library', educational: 'educational implementation', pseudo: 'pseudocode' };
+    $('codenote').innerHTML = (meta.kind ? `<span class="kind">${KIND[meta.kind] || meta.kind}</span>` : '') + code[0] + (meta.note ? `<br><span style="font-size:12px">${meta.note}</span>` : '');
+    const hot = b.lines == null ? [] : Array.isArray(b.lines) ? b.lines : [b.lines], lo = hot[0], hi = hot.length > 1 ? hot[1] : hot[0];
+    $('codepre').innerHTML = hl(code[1]).split('\n').map((l, n) => `<span class="ln${lo && n + 1 >= lo && n + 1 <= hi ? ' hot' : ''}">${l || ' '}</span>`).join('');
+    const v = b.vars ? b.vars() : null;
+    $('codevars').innerHTML = v ? Object.entries(v).map(([k, x]) => `<div><b>${k}</b> = ${String(x).replace(/</g, '&lt;')}</div>`).join('') : '';
+  }
+  if (b.codeOpen !== undefined && !codeByViewer && innerWidth >= 900) setCode(!!b.codeOpen);
+  if (b.predict) renderPredict(i);
+  if (b.tweak) { userAnimStart = performance.now(); if (typeof rerunUser === 'function') rerunUser(); }
+  segEls.forEach((s, c) => s.classList.toggle('cur', c === b.ch));
+  const tr = $('track'); tr.setAttribute('aria-valuemin', 0); tr.setAttribute('aria-valuemax', BEATS.length - 1); tr.setAttribute('aria-valuenow', i); tr.setAttribute('aria-valuetext', `${CHAPTERS[b.ch]}, step ${i + 1} of ${BEATS.length}`);
+}
+function codeFor(i) { for (let j = i; j >= 0; j--) if (BEATS[j].code) return BEATS[j].code; return Object.keys(CODE)[0]; }
+function hl(src) {
+  const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  return src.split('\n').map(line => {
+    const ci = line.indexOf('#'); let code = ci >= 0 ? line.slice(0, ci) : line, cm = ci >= 0 ? line.slice(ci) : '';
+    code = esc(code).replace(/\b(import|from|as|def|return|for|in|if|else|print|range|lambda|class|while|not|and|or)\b/g, '<span class="kw">$1</span>')
+                    .replace(/(?<![\w.])(-?\d+\.?\d*(?:e-?\d+)?)/g, '<span class="nu">$1</span>');
+    return code + (cm ? `<span class="cm">${esc(cm)}</span>` : '');
+  }).join('\n');
+}
+
+// concept map (role: 'connect'): drawn from TEACH.connects = { needs: [...], next: [...] }, items 'name' or { name, why }.
+// The topic shows it with state mapOp 0→1 (add mapOp: 0 to DEFAULTS). Centre label: TEACH.name, else the page title.
+const TEACH_ = typeof TEACH !== 'undefined' ? TEACH : null;
+if (TEACH_ && TEACH_.connects && $('cmap')) {
+  const item = x => typeof x === 'string' ? `<div class="cn">${x}</div>` : `<div class="cn">${x.name}${x.why ? `<small>${x.why}</small>` : ''}</div>`;
+  const K = TEACH_.connects;
+  $('cmap').innerHTML = `<h4>How it connects</h4><div class="cgrid"><div class="ccol"><span class="cl">builds on</span>${(K.needs || []).map(item).join('')}</div>
+    <div class="carrow">→</div><div class="ccol"><div class="cn ccenter">${TEACH_.name || document.title}</div></div><div class="carrow">→</div>
+    <div class="ccol"><span class="cl">leads to</span>${(K.next || []).map(item).join('')}</div></div>`;
+}
+
+// series: <link rel="next" href="02-....html" title="..."> in <head> shows a "Next episode" button on the last beat
+const nextLink = document.querySelector('link[rel=next]');
+if (nextLink) { $('nextep').href = nextLink.getAttribute('href'); $('nextep').textContent = `Next: ${nextLink.title || 'next episode'} ▸`; }
+
+// everything the engine draws itself: predict/tweak cards, chapter progress, clock, next-episode button
+const fmtClock = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+function applyChrome(S) {
+  const beat = BEATS[S.beat];
+  setOp($('predict'), beat.predict && S.local >= beat.T - 0.2 ? 1 : 0);
+  if ($('cmap')) setOp($('cmap'), TEACH_ && TEACH_.connects ? clamp(S.mapOp ?? 0, 0, 1) : 0);
+  if ($('tweak')) setOp($('tweak'), beat.tweak && S.local >= beat.T * 0.6 ? 1 : 0);
+  segEls.forEach((s, c) => { s.firstChild.style.width = (clamp((t - chStart[c]) / chDur[c], 0, 1) * 100) + '%'; });
+  $('time').textContent = `${fmtClock(t)} / ${fmtClock(TOTAL)}`;
+  if ($('resend')) $('resend').classList.toggle('show', S.beat === BEATS.length - 1 && S.local > beat.T && sessionLog.log.length > 0);
+  if (nextLink) $('nextep').classList.toggle('show', S.beat === BEATS.length - 1 && S.local > beat.T);
+}
+/* @end:player */
+
+/* =====================================================================
+   8. [TOPIC] the tweak card and hover/click picking
+   ===================================================================== */
+const lrIn = $('lr');
+function rerunUser() {
+  for (const k of ['user', 'userM']) PATHS[k] = run(CONFIG[k]);
+  userAnimStart = performance.now(); $('lrv').textContent = fmt(CONFIG.user.c, 1);
+  const a = firstRight(PATHS.user), b = firstRight(PATHS.userM), n = CONFIG.user.n;
+  const say = k => k < 0 ? `still wrong after ${n}` : k === 0 ? 'already right' : `${k} step${k > 1 ? 's' : ''}`;
+  const verdict = a === 0 ? 'Dog is already on top.' : b < 0 || b > 4 * a ? '<b class="cl">Squared error crawls off its shelf.</b>' : b > a ? '<b class="cg">Squared error is slower.</b>' : '<b class="cb">Both learn at the same pace.</b>';
+  $('tres').innerHTML = `${verdict}<br>Steps until dog is on top:<br><b class="cs">cross-entropy</b> ${say(a)} · <span style="color:#aeb6c2">squared error</span> ${say(b)}<br><span style="color:var(--dim)">start: cat ${fmt(CONFIG.user.c, 1)}, dog ${fmt(CONFIG.user.d, 1)}, p(dog) = ${fmt(PATHS.user[0].p[1], 3)}</span>`;
+}
+lrIn.addEventListener('input', () => { CONFIG.user.c = CONFIG.userM.c = +lrIn.value; CONFIG.user.d = CONFIG.userM.d = ZR.d; rerunUser(); });
+$('trun').onclick = () => { userAnimStart = performance.now(); };
+rerunUser();
+
+let downXY = null;
+canvas.addEventListener('pointermove', e => {
+  if (e.buttons) { hideTip(); return; }
+  pick(e); if (!S_now) return; const S = S_now, tipAt = h => showTip(h, e.clientX, e.clientY);
+  if (S.pathOp > 0.3) for (const [T, key, op] of [[trail, S.pathKey, 1], [ghost, BEATS[S.beat].tweak ? 'userM' : 'raceM', S.ghostOp]]) {
+    const hits = op > 0.3 ? ray.intersectObjects(T.dots.filter(d => d.visible)) : [];
+    if (hits.length) { const q = PATHS[key][hits[0].object.userData.k];
+      tipAt(`step ${q.k}<br><span class="cw">cat ${fmt(q.c)} · p ${fmt(q.p[0], 3)}</span><br><span class="cb">dog ${fmt(q.d)} · p ${fmt(q.p[1], 3)}</span><br><span class="cl">L = ${fmt(q.L, 3)}</span><br><span class="cg">slope (${fmt(q.gc, 3)}, ${fmt(q.gd, 3)})</span>`); return; } }
+  if (S.pillOp > 0.3) { const h = ray.intersectObjects(pills); if (h.length) { const i = pills.indexOf(h[0].object); tipAt(`${NAMES[i]}: score ${fmt(z0[i] + S.shift, 0)}<br>e^score = ${fmt(Math.exp(z0[i] + S.shift), 3)}`); return; } }
+  if (S.barOp > 0.3) { const h = ray.intersectObjects(shares); if (h.length) { const i = shares.indexOf(h[0].object); tipAt(`p(${NAMES[i]}) = ${fmt(p0[i], 3)}`); return; } }
+  if (S.slideOp > 0.3) { const h = ray.intersectObject(slideGroup.children[0]); if (h.length) { const p = clamp((h[0].point.x + 3.3) / 6.6, SLP, 1); tipAt(`p = ${fmt(p, 3)}<br><span class="cl">−ln p = ${fmt(-Math.log(p), 3)}</span>`); return; } }
+  if (S.surfOp > 0.12) { const h = ray.intersectObject(surface);
+    if (h.length) { const c = xc(h[0].point.x), d = zd(h[0].point.z), m = mixOf(S), k = Object.keys(m).reduce((a, b) => m[b] > m[a] ? b : a), p = probs(c, d), g = GRAD[k] && GRAD[k](c, d);
+      tipAt(`<span class="cw">cat ${fmt(c)} · p ${fmt(p[0], 3)}</span><br><span class="cb">dog ${fmt(d)} · p ${fmt(p[1], 3)}</span><br><span class="cf">fox 0 · p ${fmt(p[2], 3)}</span><br><span class="cl">height = ${fmt(KINDS[k].f(c, d), 3)}</span>${g ? `<br><span class="cg">slope (${fmt(g[0], 3)}, ${fmt(g[1], 3)})</span>` : ''}`); return; } }
+  hideTip();
+});
+canvas.addEventListener('pointerleave', hideTip);
+canvas.addEventListener('pointerdown', e => downXY = [e.clientX, e.clientY]);
+canvas.addEventListener('pointerup', e => {
+  if (!downXY || Math.hypot(e.clientX - downXY[0], e.clientY - downXY[1]) > 5 || !S_now || !BEATS[S_now.beat].tweak) return;
+  pick(e); const h = ray.intersectObject(surface); if (!h.length) return;
+  CONFIG.user.c = CONFIG.userM.c = clamp(xc(h[0].point.x), -4, 4); CONFIG.user.d = CONFIG.userM.d = clamp(zd(h[0].point.z), -3, 5);
+  lrIn.value = CONFIG.user.c; rerunUser();
+});
+
+/* =====================================================================
+   9. [TOPIC] APPLY STATE → SCREEN. The engine then applies the camera, labels and player chrome.
+   ===================================================================== */
+const el = { title: $('title'), inset: $('inset'), chart: $('losschart'), eq: $('eq'), derv: $('derv'), recap: $('recap') };
+// portrait phones: pull back so the wide objects (pillars, share bar, surprise curve) fit across the screen
+function scriptedCam(S) {
+  if (innerWidth >= innerHeight) return S.cam;
+  const wide = Math.max(S.pillOp, S.barOp, S.slideOp);
+  return { ...S.cam, dist: S.cam.dist * lerp(1.25, 1.8, wide), tx: lerp(S.cam.tx, 0, wide), ty: S.cam.ty - 0.5 };
+}
+let surTxt = '';
+function apply(S) {
+  const beat = BEATS[S.beat], m = mixOf(S), rise = Math.max(S.rise, 0.001);
+  setOp(el.title, S.titleOp); setOp(el.inset, S.insetOp); heroTransform(el.inset, S.insetHero); setOp(el.chart, S.lossChartOp);
+  setOp(el.eq, S.eqOp); setOp(el.derv, S.dervOp); setOp(el.recap, S.recapOp);
+  dervRows.forEach((r, i) => { const o = clamp(S.dervN - i, 0, 1); r.style.opacity = o * (Math.round(S.dervN) === i + 1 ? 1 : 0.55); });
+  let pathN = S.pathN, ghostN = S.ghostN, gkey = 'raceM';
+  if (beat.tweak) { gkey = 'userM'; const u = (performance.now() - userAnimStart) / 1000 * 5; pathN = Math.min(PATHS.user.length - 1, u); ghostN = Math.min(PATHS.userM.length - 1, u); }
+
+  // floor and surface
+  floor.children[0].material.opacity = S.floorOp; floor.visible = S.floorOp > 0.005; axisMats.forEach(q => q.opacity = S.floorOp);
+  setMatOp(floorPlate.material, S.floorOp, 0.55); floorPlate.visible = S.floorOp > 0.005;
+  updateSurface(m); surfGroup.scale.y = rise; surfGroup.visible = S.surfOp > 0.005;
+  setMatOp(surfMat, S.surfOp); surfMat.depthWrite = S.surfOp > 0.97; setMatOp(wireMat, S.surfOp, 0.16);
+  // slices: plane, curve, area, tangent
+  [[sliceC, S.sliceCOp], [sliceD, S.sliceDOp]].forEach(([g, op]) => { g.visible = op > 0.01; g.children.forEach((q, i) => q.material.opacity = op * [0.05, 1, 0.42, 1][i]); });
+  setMatOp(arrC.mat, S.compOp); setMatOp(arrD.mat, S.compOp); setMatOp(arrG.mat, S.gradOp); setMatOp(arrN.mat, S.negOp);
+
+  // ball and trails (on the slide while the surprise curve is up)
+  const bp = pathPos(S.pathKey, pathN, m, rise), nud = S.nudge * 0.35 * (0.5 - 0.5 * Math.cos(S.local * 2.2)) * (REDUCED ? 0 : 1);
+  bp.p.z += nud;
+  const bop = Math.max(S.ballOp, S.slideBall);
+  if (S.slideBall > S.ballOp) { const s = 0.78 / S.slideP / 6.6, q = 0.16 / Math.hypot(1, s); ball.position.set(sX(S.slideP) + s * q, sY(S.slideP) + q, 0.3); } else ball.position.copy(bp.p);
+  setMatOp(ball.material, bop); shadow.position.set(bp.p.x, 0.02, bp.p.z); setMatOp(shadow.material, S.ballOp * S.floorOp, 0.6);
+  setMatOp(drop.mesh.material, S.ballOp * S.floorOp, 0.4); if (bp.p.y > 0.2) drop.set(v3(bp.p.x, 0, bp.p.z), v3(bp.p.x, bp.p.y - 0.13, bp.p.z));
+  drawTrail(trail, S.pathKey, bp, S.pathOp, m, rise);
+  const gp = pathPos(gkey, ghostN, m, rise); drawTrail(ghost, gkey, gp, S.ghostOp, m, rise);
+  ghostBall.position.copy(gp.p); setMatOp(ghostBall.material, S.ghostOp); ghostBall.visible = S.ghostOp > 0.01;
+
+  // pillars and shares
+  pills.forEach((q, i) => { const h = pillH(i, S.pillN, S.shift), a = Math.max(Math.abs(h), 0.03); q.scale.set(1.5, a, 1.5); q.position.set(PX(i), h < 0 ? -a / 2 : a / 2, PZ); setMatOp(q.material, S.pillOp); q.material.depthWrite = S.pillOp > 0.97; });
+  setMatOp(pillFloor.material, S.pillOp, 0.75);
+  shares.forEach((q, i) => { const n = S.barN, h = Math.max(pillH(i, 1, 0), 0.03);
+    q.scale.set(lerp(1.5, p0[i] * BAR.len, n), lerp(h, BAR.h, n), 1.5); q.position.set(lerp(PX(i), shareX(i), n), q.scale.y / 2, lerp(PZ, BAR.z, n)); setMatOp(q.material, S.barOp); q.material.depthWrite = S.barOp > 0.97; });
+
+  // the surprise curve
+  slideGroup.visible = S.slideOp > 0.005; setMatOp(slideMat, S.slideOp); slideMat.depthWrite = S.slideOp > 0.97; setMatOp(halfMat, S.halfOp * S.slideOp);
+  const t = `p = ${fmt(S.slideP)} · <span class="cl">surprise ${fmt(-Math.log(S.slideP))}</span>`; if (t !== surTxt) surLab.el.innerHTML = surTxt = t;
+
+  if (S.insetOp > 0.01) drawInset(bp.c, bp.d, S);
+  if (S.lossChartOp > 0.01) drawChart(S.pathKey, pathN, gkey, ghostN, S.ghostOp, S.pathOp);
+}
+const TEST = { PATHS, CONFIG, RC, RM };
+
+/* @engine:formula */
+/* ml-explainer engine: MATH FORMULA, the dedicated lab a central equation is taken apart in (references/math-formula-lab.md).
+   Optional. Inert unless the topic declares FORMULA (before this block) and its DEFAULTS hold fl, flFocus, flStep, flPad.
+   FORMULA = { sub, tex, terms: { id: { color, what, why? } }, steps: [ { tex, op, why } ], pad?(S, svg, f) }
+     tex/steps[].tex may use  \term{id}{…}  (a symbol linked to terms[id]),  \ev{…}  (the part being evaluated, yellow)
+     and  \res{…}  (the result just produced, orange). Every step needs `why`: the rule that makes the step valid.
+   Optional: sets: { name: steps } for variations (phase F: change the input, solve again); state flSet picks one ('' = steps).
+             terms[id].unit (units, dimensions or shape) and .effect (what changing it does), shown in the term's note.
+             mistakes: [ { tex, why, fix? } ] common wrong readings or calculations; state flMistake = k (1-based) shows the k-th:
+             the wrong line struck through, why it is wrong, and the corrected line.
+   State:  flEq 0→1 the formula itself (default 1; 0 lets phase A open on intuition, before any notation) ·
+           fl 0→1 enter, 1→0 exit (a wipe; the stage is hidden while fl = 1) · flFocus 'q' or 'q,k' (others dim) ·
+           flStep 0…steps.length (rows of the worked example; fractional = the row arriving) · flPad 0→1 the intuition pad.
+   Edit here, then run scripts/sync-engine.mjs. */
+const FL = typeof FORMULA !== 'undefined' && document.getElementById('mlab') ? FORMULA : null;
+const flTex = s => s.replace(/\\term\{(\w+)\}\{/g, '\\htmlClass{ft ft-$1}{').replace(/\\ev\{/g, '\\htmlClass{fev}{').replace(/\\res\{/g, '\\htmlClass{fres}{');
+const flRender = s => window.katex ? katex.renderToString(flTex(s), { throwOnError: false, trust: true, strict: 'ignore', displayMode: true }) : s;
+let flFocusNow = null, flRowsNow = -1, flSetNow = null, flMistakeNow = -1;
+if (FL) {
+  $('mlabsub').textContent = FL.sub || '';
+  $('mlabeq').innerHTML = flRender(FL.tex);
+  for (const id in FL.terms) document.querySelectorAll(`#mlab .ft-${id}`).forEach(e => e.style.setProperty('--tc', FL.terms[id].color || 'var(--grad)'));
+  renderFlSteps('');
+}
+function renderFlSteps(name) {
+  flSetNow = name; flRowsNow = -1;
+  const steps = (name && FL.sets && FL.sets[name]) || FL.steps || [];
+  $('mlabsteps').innerHTML = steps.map((s, k) =>
+    `<li data-k="${k}"><span class="n">${k + 1}</span><div class="ex">${flRender(typeof s.tex === 'function' ? s.tex() : s.tex)}</div><div class="op">${s.op || ''}</div><div class="why">${s.why || ''}</div></li>`).join('');
+  // the steps' own \term{} symbols keep their colours too
+  for (const id in FL.terms) document.querySelectorAll(`#mlabsteps .ft-${id}`).forEach(e => e.style.setProperty('--tc', FL.terms[id].color || 'var(--grad)'));
+}
+function applyFormula(S) {
+  if (!FL) return;
+  const el = $('mlab'), f = clamp(S.fl ?? 0, 0, 1), e = ease(f);
+  setOp(el, f > 0.001 ? 1 : 0);
+  // entering is a door: the lab wipes open from the centre line, then its contents settle
+  el.style.clipPath = `inset(${(1 - e) * 50}% 0 ${(1 - e) * 50}% 0)`;
+  el.style.setProperty('--in', clamp((f - 0.5) * 2, 0, 1));
+  if ((S.flSet || '') !== flSetNow) renderFlSteps(S.flSet || '');
+  $('mlabeq').style.visibility = (S.flEq ?? 1) > 0.01 ? '' : 'hidden'; $('mlabeq').style.opacity = clamp(S.flEq ?? 1, 0, 1) * clamp((f - 0.5) * 2, 0, 1);
+  const focus = S.flFocus || '';
+  if (focus !== flFocusNow) {
+    flFocusNow = focus; const on = new Set(focus.split(',').map(s => s.trim()).filter(Boolean));
+    el.classList.toggle('focusing', on.size > 0);
+    el.querySelectorAll('#mlabeq .ft').forEach(t => t.classList.toggle('on', [...on].some(id => t.classList.contains('ft-' + id))));
+    const notes = [...on].map(id => FL.terms[id]).filter(Boolean);
+    $('mlabnote').innerHTML = notes.map(n => `<div style="--tc:${n.color || 'var(--grad)'}"><b>${n.name ? flRender(n.name).replace('katex-display', 'katex-inline') : ''}</b>${n.what || ''}${n.unit ? ` <u>${n.unit}</u>` : ''}${n.why ? `<i>${n.why}</i>` : ''}${n.effect ? `<i><em>Change it:</em> ${n.effect}</i>` : ''}</div>`).join('');
+    setOp($('mlabnote'), notes.length ? 1 : 0);
+  }
+  // a common mistake: the wrong line, struck through, with the reason and the fix (it takes the notes' place under the formula)
+  const wr = $('mlabwrong'), mk = Math.round(S.flMistake ?? 0), M = wr && FL.mistakes && FL.mistakes[mk - 1];
+  if (wr) {
+    if (mk !== flMistakeNow) { flMistakeNow = mk;
+      wr.innerHTML = M ? `<h4>Common mistake</h4><div class="bad">${flRender(val(M.tex))}</div><p>${val(M.why)}</p>${M.fix ? `<div class="good">${flRender(val(M.fix))}</div>` : ''}` : ''; }
+    setOp(wr, M ? clamp((f - 0.5) * 2, 0, 1) : 0); if (M) setOp($('mlabnote'), 0);
+  }
+  // worked example: earlier rows stay up (dimmed) so every intermediate value is still visible; the newest row is lit
+  const st = clamp(S.flStep ?? 0, 0, $('mlabsteps').children.length), rows = $('mlabsteps').children, cur = Math.ceil(st - 0.001) - 1;
+  for (let k = 0; k < rows.length; k++) {
+    const o = clamp(st - k, 0, 1), r = rows[k];
+    r.style.opacity = o < 0.01 ? 0 : (k === cur ? o : 0.5);
+    r.style.transform = `translateY(${(1 - ease(o)) * 14}px)`;
+    if (rows.length !== flRowsNow || r.classList.contains('cur') !== (k === cur)) r.classList.toggle('cur', k === cur);
+  }
+  flRowsNow = rows.length;
+  $('mlabboard').classList.toggle('empty', st < 0.01);
+  const pad = $('mlabpad'), po = clamp(S.flPad ?? 0, 0, 1);
+  pad.style.opacity = po;
+  if (po > 0.001 && typeof FL.pad === 'function') FL.pad(S, pad, f);
+}
+/* @end:formula */
+/* @engine:loop */
+/* ml-explainer engine: FRAME LOOP + test hook. Must be the last block of the main script.
+   Needs from the topic: apply(S). Optional: scriptedCam(S) → camera to use instead of S.cam (e.g. a portrait layout),
+   TEST = { ... } extra data exposed on window.__gd for probe checks,
+   TEACH = { ... } the teaching map (instructional-design.md § 1), read by scripts/teach.mjs; the player itself ignores it. applyFormula(S) comes from the optional formula region.
+   Edit here, then run scripts/sync-engine.mjs. */
+addEventListener('resize', stageResize); stageResize();
+let prevNow = performance.now();
+function frame(now) {
+  const dt = Math.min(0.1, (now - prevNow) / 1000); prevNow = now;
+  if (playing) {
+    const i = beatAt(t), b = BEATS[i], pauseAt = starts[i] + b.T;
+    // while a narration clip is playing it is the clock: slow frames then drop pictures instead of stalling the voice
+    const vc = typeof voiceClock === 'function' ? voiceClock(i) : null;
+    const nt = vc !== null && vc > t && vc - t < 5 ? vc : t + dt * speed;
+    // the video waits at pause-and-predict and tweak beats
+    if (((b.predict && !answered.has(i)) || b.tweak) && t < pauseAt && nt >= pauseAt) { t = pauseAt; setPlaying(false); holdVoice = true; }
+    else t = nt;
+    if (t >= TOTAL - 0.01) { t = TOTAL - 0.01; setPlaying(false); }
+  }
+  const S = stateAt(t); S_now = S;
+  if (S.beat !== lastBeat) { onBeatChange(S.beat); lastBeat = S.beat; }
+  apply(S);
+  applyCam(typeof scriptedCam === 'function' ? scriptedCam(S) : { ...S.cam });
+  updateLabels(S);
+  if (typeof applyFormula === 'function') applyFormula(S);   // the Math Formula lab, when the file has it
+  applyChrome(S);
+  voiceTick(S);
+  stageRender();
+  requestAnimationFrame(frame);
+}
+window.__gd = { stateAt, BEATS, CHAPTERS, DEFAULTS, CODE, starts, TOTAL, answered, seek: v => seek(v), gotoBeat,
+  get t() { return t; }, setPlaying, VOICE, get voice() { return { on: voiceOn, paused: audio.paused, time: audio.currentTime, beat: audioBeat, hold: holdVoice }; }, setVoice,
+  FORMULA: typeof FORMULA !== 'undefined' ? FORMULA : null, TEACH: typeof TEACH !== 'undefined' ? TEACH : null, ...(typeof TEST !== 'undefined' ? TEST : {}) };
+requestAnimationFrame(frame);
+if (!REDUCED) setPlaying(true);   // with reduced motion the viewer starts it
+/* @end:loop */
+</script>
+<script>
+addEventListener('error', e => { if (window.__noWebGL) return; const el = document.getElementById('err'); el.style.display = 'block'; el.textContent = 'Error: ' + e.message; });
+</script>
+</body>
+</html>
