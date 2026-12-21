@@ -46,9 +46,27 @@ svg .mono{font-family:"JetBrains Mono",monospace}
 #title h1{font-size:clamp(30px,5vw,54px);margin:0;font-weight:700;letter-spacing:-.02em}
 #title p{color:var(--dim);font-size:clamp(15px,2vw,19px);margin:10px 0 0}
 
+/* concept map (TEACH.connects, state mapOp) */
+#cmap{left:50%;top:42%;transform:translate(-50%,-50%);max-width:min(880px,calc(100vw - 32px));width:max-content;padding:18px 22px}
+#cmap .cgrid{display:flex;align-items:center;gap:14px}
+#cmap .ccol{display:flex;flex-direction:column;gap:8px;min-width:0}
+#cmap .cl{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--dim)}
+#cmap .cn{border:1px solid var(--line);background:rgba(255,255,255,.04);border-radius:8px;padding:7px 11px;font-size:15px;min-width:150px;max-width:240px}
+#cmap .cn small{display:block;color:var(--dim);font-size:12.5px;margin-top:2px;line-height:1.35}
+#cmap .ccenter{border-color:var(--grad);color:var(--grad);font-weight:700;font-size:18px;padding:12px 16px;box-shadow:0 0 24px rgba(244,211,69,.18)}
+#cmap .carrow{color:var(--dim);font-size:22px}
+@media (max-width:760px){ #cmap{top:40%;width:calc(100vw - 32px);padding:12px 14px} #cmap .cgrid{flex-direction:column;gap:6px;align-items:stretch}
+  #cmap .carrow{transform:rotate(90deg);text-align:center;line-height:1} #cmap .cn{max-width:none;font-size:13.5px;padding:5px 9px} #cmap .cn small{font-size:11.5px} }
+
 /* predict + tweak */
 #predict{width:100%;max-width:min(540px,calc(100vw - 32px))}
 #predict .q{font-weight:600;margin-bottom:10px}
+#predict .kind{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--grad);font-weight:600;margin-bottom:6px}
+#predict .num{display:flex;gap:8px;align-items:center}
+#pnum{width:120px;background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:8px;padding:8px 10px;color:inherit;font:600 16px "JetBrains Mono",monospace}
+#ptxt{width:100%;box-sizing:border-box;background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:8px;padding:8px 10px;color:inherit;font:inherit;resize:vertical}
+#pnum:focus,#ptxt:focus{outline:none;border-color:var(--grad)}
+#predict .pts{margin:6px 0 0;padding-left:20px} #predict .pts li{margin:4px 0}
 .opts{display:flex;flex-direction:column;gap:8px}
 button{font:inherit;color:inherit}
 .opt{background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:8px;padding:9px 12px;text-align:left;cursor:pointer}
@@ -56,6 +74,7 @@ button{font:inherit;color:inherit}
 .opt.right{border-color:#83C167;background:rgba(131,193,103,.12)}
 .opt.wrong{border-color:var(--loss);background:rgba(252,98,85,.10)}
 .opt:disabled{cursor:default}
+.opt .why{display:block;margin-top:5px;font-size:13px;color:var(--dim);line-height:1.4}
 .fb{margin-top:10px;color:var(--dim);min-height:1em}
 .btn{background:rgba(255,255,255,.07);border:1px solid var(--line);border-radius:8px;padding:7px 12px;cursor:pointer}
 .btn:hover{background:rgba(255,255,255,.13)}
@@ -115,9 +134,19 @@ body.nobar #barshow{display:flex}
   background:rgba(10,12,16,.95);border:1px solid var(--line);border-radius:12px;padding:16px;
   transform:translateX(calc(100% + 24px));transition:transform .35s ease;overflow:auto}
 #code.open{transform:none}
+@media (min-width:900px){ #code{width:min(460px,calc(40vw - 32px))}
+  body.codeopen #stage{width:calc(100% - min(492px,40vw)) !important}
+  body.codeopen #caption{left:calc((100% - min(492px,40vw)) / 2);width:min(880px,calc(100% - min(492px,40vw) - 32px))}
+  body.codeopen .card:not(#predict):not(#cmap){max-width:min(420px,calc(100vw - min(492px,40vw) - 32px))} }
 #code h4{margin:0 0 4px;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--dim)}
 #code p{color:var(--dim);font-size:13px;margin:0 0 10px}
 #code pre{margin:0;font:13px/1.6 "JetBrains Mono",monospace;white-space:pre;color:#d7dae0}
+#code .ln{display:block;padding:0 6px;margin:0 -6px;border-radius:4px}
+#code .ln.hot{background:rgba(244,211,69,.13);box-shadow:inset 3px 0 0 var(--grad)}
+#code .kind{display:inline-block;font-size:10px;letter-spacing:.08em;text-transform:uppercase;border:1px solid var(--line);border-radius:4px;padding:1px 6px;margin-right:6px;color:var(--fg)}
+#codevars{margin-top:12px;border-top:1px solid var(--line);padding-top:8px;font:12.5px/1.6 "JetBrains Mono",monospace}
+#codevars:empty{display:none}
+#codevars b{color:var(--grad);font-weight:500}
 #code .cm{color:#6b7480} #code .kw{color:#c792ea} #code .nu{color:#f78c6c}
 
 #tooltip{position:fixed;pointer-events:none;background:rgba(10,12,16,.95);border:1px solid var(--line);border-radius:8px;
@@ -206,7 +235,8 @@ b.cl,b.cg,b.cs,b.cq,b.ck,b.cv{font-weight:600}
 <!-- @engine:chrome -->
   <!-- ml-explainer engine HTML: caption, code panel, control bar. Edit here, then run scripts/sync-engine.mjs. -->
   <div id="predict" class="card"></div>
-  <aside id="code" aria-label="Code for this scene"><h4>The code for this scene</h4><p id="codenote"></p><pre id="codepre"></pre></aside>
+  <div id="cmap" class="card" aria-label="Concept map" style="opacity:0"></div>
+  <aside id="code" aria-label="Code for this scene"><h4>The code for this scene</h4><p id="codenote"></p><pre id="codepre"></pre><div id="codevars" aria-label="Variables at this step"></div></aside>
   <div id="caption" aria-live="polite"><div id="chapname"></div><div id="captext"></div></div>
   <a id="nextep" class="btn primary" href="#">Next episode ▸</a>
   <div id="err"></div>
@@ -656,7 +686,8 @@ const projV = new THREE.Vector3();
 function labelScreen(p) {
   projV.copy(p).project(camera);
   if (projV.z > 1) return null;
-  return { x: (projV.x + 1) / 2 * innerWidth, y: (1 - projV.y) / 2 * innerHeight };
+  const w = canvas.clientWidth || innerWidth;   // the canvas narrows while the code panel is open
+  return { x: (projV.x + 1) / 2 * w, y: (1 - projV.y) / 2 * innerHeight };
 }
 
 /* picking: ray from a pointer event */
@@ -667,7 +698,7 @@ function pick(e) {
 }
 
 function stageResize() {
-  const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h;
+  const w = canvas.clientWidth || innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h;
   camera.fov = w < h ? 58 : 42; camera.updateProjectionMatrix();
 }
 function stageRender() { renderer.render(scene, camera); }
@@ -922,7 +953,7 @@ $('recapol').innerHTML = [
    Needs from the topic: BEATS, CHAPTERS, CODE. Optional (function declaration): rerunUser() for the tweak beat.
    Edit here, then run scripts/sync-engine.mjs. */
 let t = 0, playing = false, speed = 1, lastBeat = -1, S_now = null;
-const answered = new Map();      // beat index → chosen option
+const answered = new Map();      // beat index → the learner's answer (option index, number, or 'said')
 let userAnimStart = performance.now();   // the tweak beat's own clock (the viewer's run animates while paused)
 
 // chapter map: one segment per chapter sized by duration, a tick per beat; click or drag to scrub
@@ -957,7 +988,10 @@ $('play').onclick = () => { if (t >= TOTAL - 0.05) seek(0); setPlaying(!playing)
 $('next').onclick = () => gotoBeat(beatAt(t) + 1);
 $('prev').onclick = () => { const i = beatAt(t); gotoBeat(t - starts[i] > 1.5 ? i : i - 1); };
 $('speed').onchange = e => speed = +e.target.value;
-$('codebtn').onclick = () => { $('code').classList.toggle('open'); $('codebtn').classList.toggle('on'); };
+// the code panel never covers the scene: on wide screens the stage narrows to the space beside it (phones: it overlays)
+function setCode(o) { $('code').classList.toggle('open', o); $('codebtn').classList.toggle('on', o); document.body.classList.toggle('codeopen', o); stageResize(); }
+let codeByViewer = false;   // once the viewer toggles the panel, beats stop opening/closing it
+$('codebtn').onclick = () => { codeByViewer = true; setCode(!$('code').classList.contains('open')); };
 $('viewbtn').onclick = () => resetView();
 // transcript on/off: remembered per viewer (storage can be blocked: then it just resets on reload)
 const store = { get(k) { try { return localStorage.getItem('mlx.' + k); } catch { return null; } }, set(k, v) { try { localStorage.setItem('mlx.' + k, v); } catch {} } };
@@ -1016,7 +1050,7 @@ function voiceTick(S) {
   } else if (!holdVoice && !audio.paused) audio.pause();
 }
 addEventListener('keydown', e => {
-  if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+  if (['INPUT', 'SELECT', 'TEXTAREA'].includes(e.target.tagName)) return;
   if (e.code === 'Space') { e.preventDefault(); $('play').click(); }
   else if (e.code === 'ArrowRight') $('next').click();
   else if (e.code === 'ArrowLeft') $('prev').click();
@@ -1037,14 +1071,50 @@ $('barshow').onclick = () => toggleBar(false);
 try { if (localStorage.getItem('mlx-nobar') === '1') document.body.classList.add('nobar'); } catch (_) {}
 if ($('tnext')) $('tnext').onclick = () => { gotoBeat(beatAt(t) + 1); setPlaying(true); };
 
-// pause-and-predict: the beat with `predict` asks; the next beat answers
+// checkpoints (pause-and-predict): the beat with `predict` asks and the video waits; the next beat answers on the stage.
+// predict = { kind?, q, explain, … }. kind picks the question type (instructional-design.md § 8):
+//   'predict' (default) | 'concept' | 'apply' | 'error'   multiple choice: { options, correct, whys: [why per option], retry?: true }
+//       whys: each option's own reason (a wrong option names the misconception it holds); shown for the picked option, all on reveal
+//       retry: a first wrong pick shows its why and lets the learner think again before the answer is revealed
+//   'numeric'   the learner computes a value: { answer, tol?, unit?, hint?, show? }. One retry (with the hint), then the answer
+//   'explain'   the learner says it in their own words: { points: [what a good answer contains] }. Nothing is graded or stored
+const tried = new Map();         // beat index → wrong answers already given (retry)
+const val = x => typeof x === 'function' ? x() : x;
+const KIND_LABEL = { predict: 'Predict', concept: 'Check the idea', apply: 'Apply it', error: 'Find the mistake', numeric: 'Work it out', explain: 'In your own words' };
 function renderPredict(i) {
-  const b = BEATS[i], p = b.predict, el = $('predict'), ans = answered.get(i);
-  el.innerHTML = `<div class="q">${p.q}</div><div class="opts">${p.options.map((o, j) =>
-    `<button class="opt ${ans !== undefined ? (j === p.correct ? 'right' : (j === ans ? 'wrong' : '')) : ''}" data-j="${j}" ${ans !== undefined ? 'disabled' : ''}>${o}</button>`).join('')}</div>
-    <div class="fb">${ans !== undefined ? (ans === p.correct ? '✓ ' : 'Not quite. ') + p.explain : 'Pick one. The video waits for you.'}</div>
-    ${ans !== undefined ? '<div style="margin-top:10px"><button class="btn primary" id="pcont">Show me ▸</button></div>' : ''}`;
-  el.querySelectorAll('.opt').forEach(btn => btn.onclick = () => { answered.set(i, +btn.dataset.j); renderPredict(i); });
+  const b = BEATS[i], p = b.predict, el = $('predict'), ans = answered.get(i), wrong = tried.get(i) || [], done = ans !== undefined;
+  const kind = p.kind || 'predict', head = `<div class="kind">${KIND_LABEL[kind] || kind}</div><div class="q">${val(p.q)}</div>`;
+  const cont = '<div style="margin-top:10px"><button class="btn primary" id="pcont">Show me ▸</button></div>';
+  if (kind === 'numeric') {
+    const target = +val(p.answer), tol = p.tol ?? 0.01, good = v => Math.abs(v - target) <= tol + 1e-9;
+    el.innerHTML = `${head}<div class="num"><input id="pnum" type="text" inputmode="decimal" autocomplete="off" aria-label="Your answer" ${done ? 'disabled' : ''} value="${done ? ans : wrong.length ? wrong[wrong.length - 1] : ''}">
+      ${p.unit ? `<span>${val(p.unit)}</span>` : ''}${done ? '' : '<button class="btn" id="pchk">Check</button>'}</div>
+      <div class="fb">${done ? (good(+ans) ? '✓ ' : `The answer is <b>${p.show ? val(p.show) : target}</b>. `) + val(p.explain)
+        : wrong.length ? 'Not quite. ' + (p.hint ? val(p.hint) : 'Go through it once more, then check again.') : 'Work it out, type it, press Enter. The video waits for you.'}</div>${done ? cont : ''}`;
+    const inp = $('pnum'), check = () => {
+      const v = parseFloat(inp.value.replace(',', '.').replace(/[−–]/g, '-')); if (!isFinite(v)) return;
+      if (good(v) || wrong.length >= 1) answered.set(i, v); else tried.set(i, [v]);
+      renderPredict(i); };
+    if (!done) { $('pchk').onclick = check; inp.addEventListener('keydown', e => { if (e.key === 'Enter') check(); }); }
+  } else if (kind === 'explain') {
+    el.innerHTML = head + (done
+      ? `<div class="fb">Compare with what you said. A good answer has:</div><ul class="pts">${(p.points || []).map(x => `<li>${val(x)}</li>`).join('')}</ul>${p.explain ? `<div class="fb">${val(p.explain)}</div>` : ''}${cont}`
+      : `<textarea id="ptxt" rows="3" aria-label="Your explanation" placeholder="Say it out loud, or type it here. Nothing is saved or graded."></textarea>
+         <div class="fb">Answer before you look. The video waits for you.</div><div style="margin-top:10px"><button class="btn primary" id="pshow">I've answered. Compare ▸</button></div>`);
+    if (!done) $('pshow').onclick = () => { answered.set(i, 'said'); renderPredict(i); };
+  } else {
+    const whys = p.whys ? p.whys.map(val) : null;
+    el.innerHTML = `${head}<div class="opts">${p.options.map((o, j) => {
+        const cls = done ? (j === p.correct ? 'right' : (j === ans || wrong.includes(j) ? 'wrong' : '')) : (wrong.includes(j) ? 'wrong' : '');
+        const why = whys && (done || wrong.includes(j)) ? `<span class="why">${whys[j]}</span>` : '';
+        return `<button class="opt ${cls}" data-j="${j}" ${done || wrong.includes(j) ? 'disabled' : ''}>${val(o)}${why}</button>`; }).join('')}</div>
+      <div class="fb">${done ? (ans === p.correct ? '✓ ' : 'The answer: ') + val(p.explain)
+        : wrong.length ? 'Not quite. Read why, then pick again.' : 'Pick one. The video waits for you.'}</div>${done ? cont : ''}`;
+    el.querySelectorAll('.opt:not([disabled])').forEach(btn => btn.onclick = () => {
+      const j = +btn.dataset.j;
+      if (j !== p.correct && p.retry && wrong.length === 0 && p.options.length > 2) { tried.set(i, [j]); renderPredict(i); return; }
+      answered.set(i, j); renderPredict(i); });
+  }
   const pc = $('pcont'); if (pc) pc.onclick = () => { gotoBeat(i + 1); setPlaying(true); };
 }
 
@@ -1055,8 +1125,18 @@ function onBeatChange(i) {
   const put = () => { capEl.innerHTML = typeof b.cap === 'function' ? b.cap() : b.cap; capEl.classList.remove('fade'); };
   if (lastBeat === -1 || REDUCED) put(); else { capEl.classList.add('fade'); setTimeout(put, 220); }
   chapEl.textContent = i === 0 ? '' : `${b.ch + 1} · ${CHAPTERS[b.ch]}`;
+  // code walkthrough: CODE[key] = [title, source, { kind: 'library' | 'educational' | 'pseudo', note }?]
+  // a beat can highlight lines (lines: 4 or [4, 6], 1-based), show variables (vars: () => ({ name: value })) and open/close the panel (codeOpen)
   const code = CODE[b.code || codeFor(i)];
-  if (code) { $('codenote').textContent = code[0]; $('codepre').innerHTML = hl(code[1]); }
+  if (code) {
+    const meta = code[2] || {}, KIND = { library: 'real library', educational: 'educational implementation', pseudo: 'pseudocode' };
+    $('codenote').innerHTML = (meta.kind ? `<span class="kind">${KIND[meta.kind] || meta.kind}</span>` : '') + code[0] + (meta.note ? `<br><span style="font-size:12px">${meta.note}</span>` : '');
+    const hot = b.lines == null ? [] : Array.isArray(b.lines) ? b.lines : [b.lines], lo = hot[0], hi = hot.length > 1 ? hot[1] : hot[0];
+    $('codepre').innerHTML = hl(code[1]).split('\n').map((l, n) => `<span class="ln${lo && n + 1 >= lo && n + 1 <= hi ? ' hot' : ''}">${l || ' '}</span>`).join('');
+    const v = b.vars ? b.vars() : null;
+    $('codevars').innerHTML = v ? Object.entries(v).map(([k, x]) => `<div><b>${k}</b> = ${String(x).replace(/</g, '&lt;')}</div>`).join('') : '';
+  }
+  if (b.codeOpen !== undefined && !codeByViewer && innerWidth >= 900) setCode(!!b.codeOpen);
   if (b.predict) renderPredict(i);
   if (b.tweak) { userAnimStart = performance.now(); if (typeof rerunUser === 'function') rerunUser(); }
   segEls.forEach((s, c) => s.classList.toggle('cur', c === b.ch));
@@ -1072,6 +1152,17 @@ function hl(src) {
   }).join('\n');
 }
 
+// concept map (role: 'connect'): drawn from TEACH.connects = { needs: [...], next: [...] }, items 'name' or { name, why }.
+// The topic shows it with state mapOp 0→1 (add mapOp: 0 to DEFAULTS). Centre label: TEACH.name, else the page title.
+const TEACH_ = typeof TEACH !== 'undefined' ? TEACH : null;
+if (TEACH_ && TEACH_.connects && $('cmap')) {
+  const item = x => typeof x === 'string' ? `<div class="cn">${x}</div>` : `<div class="cn">${x.name}${x.why ? `<small>${x.why}</small>` : ''}</div>`;
+  const K = TEACH_.connects;
+  $('cmap').innerHTML = `<h4>How it connects</h4><div class="cgrid"><div class="ccol"><span class="cl">builds on</span>${(K.needs || []).map(item).join('')}</div>
+    <div class="carrow">→</div><div class="ccol"><div class="cn ccenter">${TEACH_.name || document.title}</div></div><div class="carrow">→</div>
+    <div class="ccol"><span class="cl">leads to</span>${(K.next || []).map(item).join('')}</div></div>`;
+}
+
 // series: <link rel="next" href="02-....html" title="..."> in <head> shows a "Next episode" button on the last beat
 const nextLink = document.querySelector('link[rel=next]');
 if (nextLink) { $('nextep').href = nextLink.getAttribute('href'); $('nextep').textContent = `Next: ${nextLink.title || 'next episode'} ▸`; }
@@ -1081,6 +1172,7 @@ const fmtClock = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padSta
 function applyChrome(S) {
   const beat = BEATS[S.beat];
   setOp($('predict'), beat.predict && S.local >= beat.T - 0.2 ? 1 : 0);
+  if ($('cmap')) setOp($('cmap'), TEACH_ && TEACH_.connects ? clamp(S.mapOp ?? 0, 0, 1) : 0);
   if ($('tweak')) setOp($('tweak'), beat.tweak && S.local >= beat.T * 0.6 ? 1 : 0);
   segEls.forEach((s, c) => { s.firstChild.style.width = (clamp((t - chStart[c]) / chDur[c], 0, 1) * 100) + '%'; });
   $('time').textContent = `${fmtClock(t)} / ${fmtClock(TOTAL)}`;
@@ -1246,7 +1338,8 @@ const TEST = { ATT, ATTM, B, BZ, HOT, SQRT, C_FLAT, C_HARD, RAWW, user, rerunUse
 /* @engine:loop */
 /* ml-explainer engine: FRAME LOOP + test hook. Must be the last block of the main script.
    Needs from the topic: apply(S). Optional: scriptedCam(S) → camera to use instead of S.cam (e.g. a portrait layout),
-   TEST = { ... } extra data exposed on window.__gd for probe checks.
+   TEST = { ... } extra data exposed on window.__gd for probe checks,
+   TEACH = { ... } the teaching map (instructional-design.md § 1), read by scripts/teach.mjs; the player itself ignores it. applyFormula(S) comes from the optional formula region.
    Edit here, then run scripts/sync-engine.mjs. */
 addEventListener('resize', stageResize); stageResize();
 let prevNow = performance.now();
@@ -1267,13 +1360,15 @@ function frame(now) {
   apply(S);
   applyCam(typeof scriptedCam === 'function' ? scriptedCam(S) : { ...S.cam });
   updateLabels(S);
+  if (typeof applyFormula === 'function') applyFormula(S);   // the Math Formula lab, when the file has it
   applyChrome(S);
   voiceTick(S);
   stageRender();
   requestAnimationFrame(frame);
 }
 window.__gd = { stateAt, BEATS, CHAPTERS, DEFAULTS, CODE, starts, TOTAL, answered, seek: v => seek(v), gotoBeat,
-  get t() { return t; }, setPlaying, VOICE, get voice() { return { on: voiceOn, paused: audio.paused, time: audio.currentTime, beat: audioBeat, hold: holdVoice }; }, setVoice, ...(typeof TEST !== 'undefined' ? TEST : {}) };
+  get t() { return t; }, setPlaying, VOICE, get voice() { return { on: voiceOn, paused: audio.paused, time: audio.currentTime, beat: audioBeat, hold: holdVoice }; }, setVoice,
+  FORMULA: typeof FORMULA !== 'undefined' ? FORMULA : null, TEACH: typeof TEACH !== 'undefined' ? TEACH : null, ...(typeof TEST !== 'undefined' ? TEST : {}) };
 requestAnimationFrame(frame);
 if (!REDUCED) setPlaying(true);   // with reduced motion the viewer starts it
 /* @end:loop */

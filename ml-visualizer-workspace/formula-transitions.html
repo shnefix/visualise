@@ -71,9 +71,10 @@ html,body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.45 Inter,sys
 .hidden{visibility:hidden}
 main{max-width:1280px;margin:0 auto;padding:20px 16px 40px}
 h1{font-size:22px;margin:0 0 4px;letter-spacing:-.01em} .lede{color:var(--dim);margin:0 0 16px}
-.variants{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:12px}
+.variants{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:12px}
 .variants button{all:unset;cursor:pointer;border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:rgba(255,255,255,.03)}
 .variants button b{display:block;font-size:14px} .variants button span{display:block;color:var(--dim);font-size:12.5px;margin-top:2px}
+.variants .new{font-style:normal;font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:#07080b;background:var(--lb);border-radius:4px;padding:1px 5px;margin-left:6px;vertical-align:2px}
 .variants button[aria-pressed=true]{border-color:var(--lb);background:rgba(124,196,255,.08);box-shadow:0 0 0 1px var(--lb) inset}
 .variants button:focus-visible,.ctl button:focus-visible{outline:2px solid var(--lb);outline-offset:2px}
 .ctl{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:12px}
@@ -98,7 +99,9 @@ h1{font-size:22px;margin:0 0 4px;letter-spacing:-.01em} .lede{color:var(--dim);m
   <p class="lede">Pick a transition, press Enter. Scrub with the slider to check any frame: like the player, each one is a pure function of <code>fl</code> (0 → 1), so it also plays backwards on the way out.</p>
 
   <div class="variants" role="group" aria-label="Transition">
-    <button data-v="rain" aria-pressed="true"><b>A · Symbol rain</b><span>Light and dark blue symbols pour down, cover the stage, then fall away to the room</span></button>
+    <button data-v="tide" aria-pressed="true"><b>D · Anime tide <em class="new">new</em></b><span>A cel-shaded wave surges up in three blues with white foam and spray, washes the stage away, sparkles on the room</span></button>
+    <button data-v="splash" aria-pressed="false"><b>E · Anime splash <em class="new">new</em></b><span>Anime focus lines close in, an impact flash, then a ripple ring of water rolls out and opens the room</span></button>
+    <button data-v="rain" aria-pressed="false"><b>A · Symbol rain</b><span>Light and dark blue symbols pour down, cover the stage, then fall away to the room</span></button>
     <button data-v="vortex" aria-pressed="false"><b>B · Symbol vortex</b><span>Symbols spiral into the centre, collapse to a flash, the room irises open</span></button>
     <button data-v="grid" aria-pressed="false"><b>C · Graph paper unfold</b><span>My pick: blue grid lines draw out, a dark blue ripple fills the cells into the board</span></button>
     <button data-v="door" aria-pressed="false"><b>Current · Door wipe</b><span>What the engine does today, for comparison</span></button>
@@ -322,9 +325,162 @@ const VARIANTS = {
   },
 };
 
+/* anime helpers: a 4-point twinkle star, a deterministic per-frame flicker */
+const hash = n => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+function twinkle(c, x, y, r, col) {
+  c.fillStyle = col; c.beginPath(); c.moveTo(x, y - r);
+  c.quadraticCurveTo(x, y, x + r, y); c.quadraticCurveTo(x, y, x, y + r); c.quadraticCurveTo(x, y, x - r, y); c.quadraticCurveTo(x, y, x, y - r); c.fill();
+}
+const WAVE = { deep: '#173a8f', mid: '#2f6fe0', light: '#7cc4ff', foam: '#f2faff' };
+
+VARIANTS.tide = {
+  note: 'D · Anime tide. 0–0.2: speed lines rush upward. 0.05–0.6: three cel-shaded bands of water (deep blue, blue, light blue) surge up with peaked crests, a white foam line and flying spray; the bands carry maths symbols (light symbols in the dark water, dark symbols in the light water). 0.42–0.88: the trailing edge sweeps up behind them, its white wake revealing the room. 0.72–1: sparkles twinkle and the formula settles.',
+  build(W, H) {
+    const r = rng(21), u = H / 900, syms = [], drops = [], sparks = [], lines = [];
+    for (let i = 0; i < Math.round(W * H / 7000); i++) syms.push({ x: r() * W, dy: 40 * u + r() * H * .95, band: r() * 3 | 0, s: pick(r, SYMS), size: (24 + r() * 30) * u, rot: (r() - .5) * .7 });
+    for (let i = 0; i < 90; i++) drops.push({ x: r() * W, t0: .1 + r() * .42, vy: (700 + r() * 700) * u, vx: (r() - .5) * 300 * u, s: r() < .35 ? pick(r, SYMS) : null, size: (3 + r() * 6) * u, light: r() < .5 });
+    for (let i = 0; i < 46; i++) sparks.push({ x: r() * W, y: r() * H, t0: .66 + r() * .26, r: (7 + r() * 14) * u });
+    for (let i = 0; i < 70; i++) lines.push({ x: r() * W, y: r() * H, len: (90 + r() * 300) * u, sp: .5 + r(), w: (1 + r() * 2) * u });
+    return { syms, drops, sparks, lines, u };
+  },
+  draw(c, f, W, H, { syms, drops, sparks, lines, u }) {
+    const A = 38 * u, k = 2 * Math.PI / (W / 3.4), STEP = 8;
+    // peaked anime crests: 1 − |sin| gives sharp upward points, a second sine breaks the rhythm
+    const edge = (base, ph, x) => base - A * (1 - Math.abs(Math.sin(x * k + ph))) + A * .3 * Math.sin(x * k * 2.3 - ph * 1.7);
+    const BANDS = [{ col: WAVE.deep, lag: 0, sym: '#7cb4ff', ph: 1.1 }, { col: WAVE.mid, lag: .05, sym: '#dff1ff', ph: 2.4 }, { col: WAVE.light, lag: .1, sym: '#173a8f', ph: 0 }];
+    const lead = b => { const q = clamp((f - .05 - BANDS[b].lag) / .5, 0, 1); return H + 2 * A - (H + 4 * A + .3 * H) * (1 - Math.pow(1 - q, 2.2)); };
+    const T = H + 3 * A - (H + 6 * A + 2 * .13 * H) * sm(.4, .9, f), phT = -f * 7, gap = .13 * H;
+    const Tb = b => T - (2 - b) * 0 - b * gap;   // the front band drains first: deep blue, then blue, then light blue stripes trail it
+    // speed lines
+    const sl = sm(0, .05, f) * (1 - sm(.14, .26, f));
+    if (sl > .001) { c.lineCap = 'round';
+      for (const l of lines) { const span = H + l.len, y = ((l.y - f * H * 6 * l.sp) % span + span) % span + l.len * .2;
+        c.strokeStyle = l.sp > 1.1 ? '#ffffff' : LIGHT[0]; c.globalAlpha = sl * .55; c.lineWidth = l.w;
+        c.beginPath(); c.moveTo(l.x, y); c.lineTo(l.x, y - l.len); c.stroke(); }
+      c.globalAlpha = 1; }
+    // the water bands, back to front
+    BANDS.forEach((B, b) => {
+      const L = lead(b), ph = f * 9 + B.ph, TB = Tb(b), phB = phT + b * .9; if (L > H + 2 * A || TB <= L - 2 * A) return;
+      c.fillStyle = B.col; c.beginPath();
+      for (let x = 0; x <= W + STEP; x += STEP) c.lineTo(x, edge(L, ph, x));
+      for (let x = W + STEP; x >= -STEP; x -= STEP) c.lineTo(x, Math.min(H + 4 * A, edge(TB, phB, x)));
+      c.closePath(); c.fill();
+      // a flat cel highlight just under the crest
+      c.save(); c.clip(); c.fillStyle = 'rgba(255,255,255,.12)'; c.beginPath();
+      for (let x = 0; x <= W + STEP; x += STEP) c.lineTo(x, edge(L, ph, x) + 10 * u);
+      for (let x = W + STEP; x >= -STEP; x -= STEP) c.lineTo(x, edge(L, ph, x) + 26 * u);
+      c.fill();
+      // symbols carried by this band
+      c.fillStyle = B.sym;
+      for (const s of syms) { if (s.band !== b) continue; const y = L + s.dy; if (y > Math.min(H + 40, TB) || y < -40) continue;
+        c.save(); c.translate(s.x, y); c.rotate(s.rot + Math.sin(f * 6 + s.x) * .15); c.globalAlpha = .9;
+        c.font = fontFor(s.s, s.size / (s.s.length > 2 ? 1.5 : 1)); c.fillText(s.s, 0, 0); c.restore(); }
+      c.restore(); c.globalAlpha = 1;
+      // the foam line on its crest, with blobs bunched on the peaks
+      c.strokeStyle = WAVE.foam; c.lineWidth = (b === 2 ? 5 : 3) * u; c.lineJoin = 'round';
+      c.beginPath(); for (let x = 0; x <= W + STEP; x += STEP) c.lineTo(x, edge(L, ph, x)); c.stroke();
+      if (b === 2) { c.fillStyle = WAVE.foam;
+        for (let n = Math.ceil(ph / Math.PI) - 1; ; n++) { const x = (n * Math.PI - ph) / k; if (x > W + 40) break; if (x < -40) continue;
+          for (let j = 0; j < 4; j++) { const ox = (hash(n * 7 + j) - .5) * 34 * u, rr = (5 + hash(n * 3 + j) * 7) * u;
+            c.beginPath(); c.arc(x + ox, edge(L, ph, x + ox) - rr * .4, rr, 0, Math.PI * 2); c.fill(); } } }
+    });
+    // the wake: a white foam line along the trailing edge, where the room begins
+    for (let b = 2; b >= 0; b--) { const TB = Tb(b), phB = phT + b * .9; if (TB > H + 2 * A || TB < -3 * A || TB < lead(b) - 2 * A) continue;
+      c.strokeStyle = WAVE.foam; c.lineWidth = (b ? 3 : 4) * u; c.beginPath();
+      for (let x = 0; x <= W + STEP; x += STEP) c.lineTo(x, edge(TB, phB, x)); c.stroke();
+      if (!b) { c.lineWidth = 1.5 * u; c.globalAlpha = .6; c.beginPath();
+        for (let x = 0; x <= W + STEP; x += STEP) c.lineTo(x, edge(TB, phB, x) + 12 * u); c.stroke(); c.globalAlpha = 1; } }
+    // spray thrown off the front crest
+    const L2t = t0 => { const q = clamp((t0 - .15) / .5, 0, 1); return H + 2 * A - (H + 4 * A + .3 * H) * (1 - Math.pow(1 - q, 2.2)); };
+    for (const d of drops) { if (f < d.t0) continue; const dt = (f - d.t0) * 2.6; if (dt > .9) continue;
+      const x = d.x + d.vx * dt, y = L2t(d.t0) - d.vy * dt + 1500 * u * dt * dt, al = 1 - sm(.55, .9, dt);
+      c.globalAlpha = al; c.fillStyle = d.light ? WAVE.foam : LIGHT[1];
+      if (d.s) { c.font = fontFor(d.s, d.size * 4.5); c.fillText(d.s, x, y); } else { c.beginPath(); c.arc(x, y, d.size, 0, Math.PI * 2); c.fill(); } }
+    c.globalAlpha = 1;
+    // sparkles over the freshly revealed room
+    c.shadowColor = LIGHT[1]; c.shadowBlur = 12;
+    for (const s of sparks) { const tt = (f - s.t0) / .14; if (tt <= 0 || tt >= 1 || s.y < T + 20 * u) continue;
+      const sc = Math.sin(Math.PI * tt); twinkle(c, s.x, s.y, s.r * sc, hash(s.x) < .5 ? '#ffffff' : LIGHT[2]); }
+    c.shadowBlur = 0;
+    const pts = []; if (T > -3 * A) { for (let x = 0; x <= W + 40; x += 40) pts.push(`${x}px ${edge(T, phT, x).toFixed(1)}px`); pts.push(`${W + 40}px ${H}px`, `0px ${H}px`); }
+    return { op: T < H + 2.5 * A ? 1 : 0, clip: T > -3 * A ? `polygon(${pts.join(',')})` : 'none', inn: clamp((f - .7) / .3, 0, 1) };
+  },
+};
+
+VARIANTS.splash = {
+  note: 'E · Anime splash. 0–0.36: anime focus lines (the radial "shūchūsen" streaks) close in on the centre while the stage dims. ~0.32: an impact frame, a blue-white flash with a white starburst. 0.34–0.84: a ring of water rolls outward in deep blue, blue and light blue with a white foam lip, carrying maths symbols and throwing spray; the room opens inside it with fading ripples. 0.75–1: sparkles and the formula settles.',
+  build(W, H) {
+    const r = rng(33), u = H / 900, D = Math.hypot(W, H) / 2;
+    const focus = Array.from({ length: 150 }, () => ({ a: r() * Math.PI * 2, w: .006 + r() * .016, col: r() < .45 ? '#ffffff' : r() < .6 ? LIGHT[1] : DARK[0] }));
+    const ring = Array.from({ length: 400 }, () => pick(r, SYMS));
+    const drops = Array.from({ length: 110 }, () => ({ a: r() * Math.PI * 2, t0: .36 + r() * .42, sp: (.18 + r() * .3) * D, s: r() < .35 ? pick(r, SYMS) : null, size: (3 + r() * 6) * u, light: r() < .6 }));
+    const sparks = Array.from({ length: 40 }, () => ({ a: r() * Math.PI * 2, d: Math.sqrt(r()) * D * .95, t0: .7 + r() * .22, r: (7 + r() * 14) * u }));
+    return { focus, ring, drops, sparks, u, D };
+  },
+  draw(c, f, W, H, { focus, ring, drops, sparks, u, D }) {
+    const cx = W / 2, cy = H / 2, TAU = Math.PI * 2;
+    const roll = t => 1 - Math.pow(1 - t, 1.6), q = clamp((f - .34) / .56, 0, 1), R = roll(q) * (D * 1.15 + 110 * u), bw = 104 * u, Rin = Math.max(0, R - bw);
+    const wob = a => 8 * u * Math.sin(a * 9 + f * 28) + 4 * u * Math.sin(a * 17 - f * 44);
+    // dim the stage outside the ring
+    const veil = .6 * sm(0, .28, f);
+    if (veil > .001 && R < D * 1.2) { c.fillStyle = `rgba(4,10,28,${veil})`; c.beginPath(); c.rect(0, 0, W, H); if (R > 1) c.arc(cx, cy, R, 0, TAU, true); c.fill('evenodd'); }
+    // focus lines, re-rolled 30 times per unit of fl so they flicker like hand-drawn frames
+    const fa = sm(0, .05, f) * (1 - sm(.3, .38, f));
+    if (fa > .001) { const ri = D * (.95 - .7 * ease(clamp(f / .32, 0, 1))), fr = Math.floor(f * 30);
+      for (let i = 0; i < focus.length; i++) { const L = focus[i], a = L.a + (hash(fr * 13 + i) - .5) * .02, rIn = ri * (.85 + .4 * hash(fr + i * 3));
+        c.globalAlpha = fa * .8; c.fillStyle = L.col; c.beginPath();
+        c.moveTo(cx + Math.cos(a) * rIn, cy + Math.sin(a) * rIn);
+        c.lineTo(cx + Math.cos(a - L.w) * D * 1.2, cy + Math.sin(a - L.w) * D * 1.2); c.lineTo(cx + Math.cos(a + L.w) * D * 1.2, cy + Math.sin(a + L.w) * D * 1.2); c.fill(); }
+      c.globalAlpha = 1; }
+    // impact frame
+    const im = sm(.29, .33, f) * (1 - sm(.35, .47, f));
+    if (im > .001) { c.fillStyle = `rgba(150,205,255,${.5 * im})`; c.fillRect(0, 0, W, H);
+      c.fillStyle = `rgba(255,255,255,${im})`; c.beginPath();
+      for (let i = 0; i < 28; i++) { const a = i / 28 * TAU, rr = (i % 2 ? .12 : .34 + .2 * hash(i)) * D * (.5 + im * .7); c.lineTo(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr); }
+      c.fill(); }
+    // the rolling ring of water
+    if (q > 0 && Rin < D * 1.15) {
+      const N = 160, layer = (rOut, rIn, col) => { c.fillStyle = col; c.beginPath();
+        for (let i = 0; i <= N; i++) { const a = i / N * TAU; c.lineTo(cx + Math.cos(a) * rOut(a), cy + Math.sin(a) * rOut(a)); }
+        for (let i = N; i >= 0; i--) { const a = i / N * TAU; c.lineTo(cx + Math.cos(a) * rIn(a), cy + Math.sin(a) * rIn(a)); }
+        c.fill(); };
+      const o = a => R + wob(a);
+      layer(o, a => Rin - 2, WAVE.light);
+      layer(o, a => R - bw * .62 + wob(a) * .6, WAVE.mid);
+      layer(o, a => R - bw * .32 + wob(a) * .8, WAVE.deep);
+      // symbols on the bands: light on the deep band, dark on the light band
+      [[R - bw * .16, '#cfeaff', 24 * u, 1], [R - bw * .82, '#1e4fb8', 22 * u, -1]].forEach(([rr, col, px, dir], t) => {
+        if (rr < 10) return; const n = Math.max(6, Math.floor(TAU * rr / (58 * u)));
+        c.fillStyle = col; for (let i = 0; i < n; i++) { const a = i / n * TAU + dir * q * .9, s = ring[(i * 7 + t * 131) % ring.length];
+          c.save(); c.translate(cx + Math.cos(a) * (rr + wob(a) * .7), cy + Math.sin(a) * (rr + wob(a) * .7)); c.rotate(a + Math.PI / 2);
+          c.font = fontFor(s, px / (s.length > 2 ? 1.5 : 1)); c.fillText(s, 0, 0); c.restore(); } });
+      // white foam lip, bumpy on the outside, a thin line on the inside
+      c.fillStyle = WAVE.foam; const nb = Math.max(12, Math.floor(TAU * R / (26 * u)));
+      for (let i = 0; i < nb; i++) { const a = i / nb * TAU, rr = (5 + 6 * hash(i * 5)) * u, rad = o(a) - 2 * u;
+        c.beginPath(); c.arc(cx + Math.cos(a) * rad, cy + Math.sin(a) * rad, rr, 0, TAU); c.fill(); }
+      c.strokeStyle = WAVE.foam; c.lineWidth = 3 * u; c.beginPath(); c.arc(cx, cy, Math.max(0, Rin - 1), 0, TAU); c.stroke();
+      // ripples spreading on the room behind the wave
+      c.lineWidth = 2 * u; [.72, .48, .26].forEach((m, j) => { const al = (1 - q) * (.6 - j * .15); if (al <= 0) return;
+        c.strokeStyle = `rgba(124,196,255,${al})`; c.beginPath(); c.arc(cx, cy, Rin * m, 0, TAU); c.stroke(); });
+    }
+    // spray thrown outward from the lip
+    for (const d of drops) { if (f < d.t0) continue; const dt = (f - d.t0) * 3; if (dt > 1) continue;
+      const r0 = (1 - Math.pow(1 - clamp((d.t0 - .34) / .56, 0, 1), 1.6)) * (D * 1.15 + 110 * u), rr = r0 + d.sp * outC(dt), lift = 120 * u * Math.sin(Math.PI * dt);
+      const x = cx + Math.cos(d.a) * rr, y = cy + Math.sin(d.a) * rr - lift;
+      c.globalAlpha = 1 - sm(.6, 1, dt); c.fillStyle = d.light ? WAVE.foam : LIGHT[1];
+      if (d.s) { c.font = fontFor(d.s, d.size * 4.5); c.fillText(d.s, x, y); } else { c.beginPath(); c.arc(x, y, d.size, 0, TAU); c.fill(); } }
+    c.globalAlpha = 1;
+    c.shadowColor = LIGHT[1]; c.shadowBlur = 12;
+    for (const s of sparks) { const tt = (f - s.t0) / .14; if (tt <= 0 || tt >= 1 || s.d > Rin - 20 * u) continue;
+      twinkle(c, cx + Math.cos(s.a) * s.d, cy + Math.sin(s.a) * s.d * .8, s.r * Math.sin(Math.PI * tt), hash(s.a) < .5 ? '#ffffff' : LIGHT[2]); }
+    c.shadowBlur = 0;
+    return { op: q > 0 ? 1 : 0, clip: Rin < D * 1.05 ? `circle(${Rin.toFixed(1)}px at 50% 50%)` : 'none', inn: clamp((f - .7) / .3, 0, 1) };
+  },
+};
+
 /* ---------- player plumbing (mirrors applyFormula) ---------- */
 const cv = $('fx'), ctx = cv.getContext('2d');
-let W = 0, H = 0, cur = 'rain', built = {}, fNow = 0;
+let W = 0, H = 0, cur = 'tide', built = {}, fNow = 0;
 function resize() {
   const r = $('frame').getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio || 1);
   W = r.width; H = r.height; cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
