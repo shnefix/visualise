@@ -1,0 +1,18 @@
+#separator:Tab
+#html:true
+#notetype:Basic
+#deck:ML explainers::L1 and L2 regularization
+#tags:ml-explainer regularization
+#columns:Front	Back
+Why does L1 produce weights that are exactly zero, while L2 usually only makes them small?	L2's pull is \(2\lambda w\): it fades as the weight shrinks, so any small tug from the data balances it before zero.<br>L1's pull is \(\lambda\) however small the weight is, so a tug weaker than \(\lambda\) leaves the weight stuck at 0.
+Write the regularized training objective and say what each part measures.	\(J=L_{\text{data}}+\lambda P(\mathbf w)\)<br>\(L_{\text{data}}\): how badly the model predicts the training data. \(P\): how big the weights are (\(\sum w_j^2\) for L2, \(\sum |w_j|\) for L1). \(\lambda\): the exchange rate between them.
+One standardised feature has best unpenalised weight \(z\). Minimise \((w-z)^2+\lambda w^2\).	Slope zero: \(2(w-z)+2\lambda w=0\), so \(w=\frac{z}{1+\lambda}\).<br>L2 <i>divides</i>: the result is zero only if \(z=0\).
+One standardised feature has best unpenalised weight \(z\). Minimise \((w-z)^2+\lambda |w|\).	\(w=\operatorname{sign}(z)\max(|z|-\lambda/2,\,0)\), the soft threshold.<br>L1 <i>subtracts</i> a fixed amount and stops at zero. For \(|z|\le\lambda/2\) the slope climbs on both sides of 0.
+Geometric picture: why does the L1 budget often give a solution with a zero weight?	The region \(|w_1|+|w_2|\le t\) is a diamond whose corners stick out along the axes. Loss contours arriving from many directions touch a corner first, and on a corner one weight is 0. The L2 circle has no corners.
+Under L2, which saves more penalty: shrinking a weight from 3 to 2, or from 1 to 0?	From 3 to 2: it saves \(9-4=5\). From 1 to 0 saves only 1.<br>So L2 works hardest on the largest weights. Under L1 both save exactly 1.
+What happens to training error and to error on unseen data as \(\lambda\) grows from 0?	Training error can only rise. Unseen error typically falls first (less overfitting), reaches a sweet spot, then rises (underfitting). So \(\lambda\) is chosen on validation data, never on training error.
+Why standardise features before an L1 or L2 penalty?	The penalty sees only the size of the weight, and that depends on the unit. Make a feature's numbers 10 times bigger and it needs a weight 10 times smaller, so it almost escapes the penalty.
+Two features are almost copies of each other. What do L1 and L2 tend to do?	L1 tends to keep one and drop the other; L2 tends to share the weight.<br>If both are equally useful, which one L1 keeps can change with the sample, so “dropped” doesn't mean “useless”.
+Why is the intercept \(b\) normally left out of the penalty?	It sets the average level of the predictions, not their complexity. Penalising it would pull every prediction towards zero and make the result depend on where the target's zero is.
+When is L1 a sensible first choice, and when L2?	L1: you believe only a few features matter, or you want a model with few active features.<br>L2: many features each help a little, or they are strongly correlated.<br>Either way, let validation data decide.
+In PyTorch, why does adding \(\lambda\sum|w|\) to the loss and running plain SGD not give exact zeros? What does?	Near zero the gradient of \(|w|\) is still \(\pm\lambda\), so each step jumps over 0 and back. Take the gradient step on the data loss only, then apply the soft threshold (<code>softshrink</code>): it stops at exactly 0.

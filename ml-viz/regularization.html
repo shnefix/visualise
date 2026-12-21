@@ -268,9 +268,11 @@ body.nomath .math{display:none !important}
 #tweak{left:auto;right:16px;top:auto;bottom:80px;width:384px;max-width:384px;z-index:3}
 #mathbtn{font:600 13px/1 Inter;font-style:italic}
 #hint{bottom:auto;top:16px}
-@media (min-width:900px){ body.codeopen #side,body.codeopen #predict,body.codeopen #tweak{right:calc(min(492px,40vw) + 4px);width:300px} }
+#chapname,#stage .card h4,.card h4{text-transform:none !important;letter-spacing:.02em !important;font-size:12px !important}
+@media (min-width:900px){ body.sidecard:not(.codeopen) #caption{left:16px;transform:none;width:min(880px,calc(100% - 432px))} body.codeopen #side,body.codeopen #predict,body.codeopen #tweak{right:calc(min(492px,40vw) + 4px);width:300px} }
 @media (min-width:761px) and (max-height:790px){ #tweak{right:auto;left:16px;bottom:auto;top:16px;width:320px} }
 @media (max-width:760px){
+  #recap{width:calc(100% - 28px);max-width:none;box-sizing:border-box}
   #side{width:auto;left:10px;right:10px;top:10px;gap:6px}
   #side .card{font-size:12.5px;padding:8px 12px;left:0;top:0} #card .katex{font-size:1.02em} #eqJ .katex{font-size:1.15em} #card .big{font-size:15px}
   #card p{font-size:12.5px;margin:3px 0} #card table{font-size:12px} #card td{padding:2px 6px 2px 0} #lab svg{max-height:92px}
@@ -491,11 +493,12 @@ const TUG = 0.6;
 const V = {
   front: { az: 0, el: 0.1, dist: 9.6, tx: 0, ty: 2.1, tz: 0 }, near: { az: -0.22, el: 0.16, dist: 7.4, tx: 0.9, ty: 2.4, tz: 0 }, left: { az: 0.3, el: 0.2, dist: 8.6, tx: -0.7, ty: 2.1, tz: 0 },
   land: { az: 0.78, el: 0.42, dist: 14, tx: -0.2, ty: 1.4, tz: -3.4 }, land2: { az: -0.7, el: 0.55, dist: 14, tx: 0.2, ty: 1.2, tz: -3.4 }, landTop: { az: 0.3, el: 0.95, dist: 13.5, tx: 0, ty: 1.5, tz: -3.2 },
-  net: { az: 0.18, el: 0.3, dist: 13, tx: -0.4, ty: 1.3, tz: 0 }, netL: { az: 0.35, el: 0.34, dist: 9.6, tx: -3, ty: 1.2, tz: 0 }, netL2: { az: -0.15, el: 0.4, dist: 9.6, tx: -2.6, ty: 1, tz: -0.4 }, netR: { az: 0.05, el: 0.24, dist: 9.4, tx: 2.4, ty: 1.6, tz: 0 },
+  leftL: { az: 0.2, el: 0.18, dist: 10.2, tx: 0.35, ty: 2.1, tz: 0 }, netX: { az: 0.18, el: 0.3, dist: 14.2, tx: 0.5, ty: 1.3, tz: 0 },
+  net: { az: 0.18, el: 0.3, dist: 13, tx: -0.4, ty: 1.3, tz: 0 }, netL: { az: 0.35, el: 0.34, dist: 9.6, tx: -3, ty: 1.2, tz: 0 }, netL2: { az: -0.15, el: 0.4, dist: 9.6, tx: -2.6, ty: 1, tz: -0.4 }, netR: { az: 0.05, el: 0.24, dist: 10.4, tx: 2, ty: 1.6, tz: 0 },
   bowl: { az: 0.55, el: 0.62, dist: 11, tx: 0, ty: 0.7, tz: 0 }, bowlLow: { az: 0.2, el: 0.36, dist: 10.5, tx: 0, ty: 1, tz: 0 }, bowlB: { az: -0.6, el: 0.5, dist: 10.5, tx: 0, ty: 0.8, tz: 0 }, top: { az: 0.0001, el: 1.4, dist: 10.6, tx: 0, ty: 0, tz: 0 }, topN: { az: 0.0001, el: 1.22, dist: 7.6, tx: -0.2, ty: 0.3, tz: 0.2 }, corner: { az: 0.35, el: 0.85, dist: 6, tx: -0.2, ty: 0.4, tz: 0 }, wall: { az: 0.75, el: 0.6, dist: 8.6, tx: 0, ty: 0.5, tz: 0 },
-  blocks: { az: 0.5, el: 0.7, dist: 8.6, tx: 0.2, ty: 0, tz: -0.2 }, blocks2: { az: -0.35, el: 0.85, dist: 8.6, tx: 0.3, ty: 0, tz: -0.4 }, blocks3: { az: 0.15, el: 1.1, dist: 8.2, tx: 0, ty: 0, tz: -0.5 },
+  blocks: { az: 0.5, el: 0.7, dist: 9.2, tx: 0, ty: 0, tz: -0.2 }, blocks2: { az: -0.35, el: 0.85, dist: 9.4, tx: 0, ty: 0, tz: -0.2 }, blocks3: { az: 0.15, el: 1.1, dist: 9, tx: -0.2, ty: 0, tz: -0.2 },
   trough: { az: 0.12, el: 0.36, dist: 10.6, tx: 0, ty: 1.1, tz: 0 }, trough2: { az: -0.18, el: 0.5, dist: 9.4, tx: 0, ty: 0.8, tz: 0 }, trough3: { az: 0.3, el: 0.42, dist: 7.6, tx: 1.8, ty: 0.7, tz: 0 },
-  bars: { az: 0.45, el: 0.42, dist: 11, tx: 0, ty: 0.4, tz: 0 }, bars2: { az: -0.35, el: 0.36, dist: 9.8, tx: 0, ty: 0.3, tz: 0.6 }, bars3: { az: 0.2, el: 0.62, dist: 11, tx: 0, ty: 0.2, tz: 0 }, bars1: { az: 0.3, el: 0.3, dist: 8.6, tx: 0, ty: 0.5, tz: 0 },
+  bars: { az: 0.45, el: 0.42, dist: 11, tx: 0, ty: 0.4, tz: 0 }, bars2: { az: -0.35, el: 0.5, dist: 10.4, tx: 0, ty: 0.3, tz: 0.6 }, bars3: { az: 0.2, el: 0.62, dist: 11, tx: 0, ty: 0.2, tz: 0 }, bars1: { az: 0.3, el: 0.3, dist: 8.6, tx: 0, ty: 0.5, tz: 0 },
 };
 const CHAPTERS = ['The problem', 'Weights', 'The penalty', 'L2', 'L1', 'L1 vs L2', 'The λ lab', 'Twin features', 'Myths', 'Mental model', 'Test yourself'];
 const W1 = '<b class="cw">w₁</b>', W2 = '<b class="cw2">w₂</b>', LL = '<b class="cl">L</b>', LA = '<b class="cp">λ</b>', L2n = '<b class="cp">L2</b>', L1n = '<b class="cp">L1</b>';
@@ -507,6 +510,10 @@ const BEATS = [
     cap: () => `${DATA.X.length} houses that were sold. Each <b class="cw">blue</b> dot is one: its area across, its price up. We want a rule that turns area into price, so we can price houses we haven't seen.` },
   { ch: 0, T: 6, set: { draw: 1, cam: V.left },
     cap: () => `So we give a model lots of freedom and one instruction: get close to these dots. Watch it bend, and bend again, until its average squared miss is just ${fmt(FIT0.tr)}. Impressive.` },
+  { ch: 0, T: 2, set: { cam: V.front }, cap: `But we don't want prices for these houses. We already know them. We want prices for houses that haven't been sold yet.`, tests: [3],
+    predict: { q: 'We try this curve on houses it has never seen. How big will its average squared miss be?', options: ['About the same: it learned the prices', 'A little bigger', 'Many times bigger'], correct: 2, retry: true,
+      whys: ['Fitting these dots this closely took some very odd bends. New houses have no reason to sit on them.', 'Some increase is normal. But look at the dips and humps between the dots: do prices really do that?', 'Right. Between the dots the curve swings wildly, and new houses won’t follow those swings.'],
+      explain: 'A small miss on data the model was fitted to says little about new data. Watch the new houses arrive.' } },
   { ch: 0, T: 2.5, set: { valN: 1, cam: V.front },
     cap: `Now the test that matters: houses the model has never seen, in <b class="cs">orange</b>. Same market, different sales.` },
   { ch: 0, T: 2.5, set: { errOp: 1, cam: V.near },
@@ -523,8 +530,9 @@ const BEATS = [
   { ch: 1, T: 3, set: { net: 3, card: 'm2', flow: 2, cam: V.netL2 },
     cap: () => `Distance has its own weight, ${W2} = −2. Negative, because the further out you live, the less you pay. The sign gives the direction, the size gives the strength.` },
   { ch: 1, T: 3, set: { net: 4, card: 'm3', flow: 4, cam: V.netR },
-    cap: () => `Add both contributions to a baseline b, the price of an average house, and out comes the prediction: ${euro(priceOf(3, -2))}. That's the whole model.` },
-  { ch: 1, T: 2, set: { cam: V.net, flow: 6 }, exp: 'weights',
+    cap: () => `Add both contributions to a baseline b, the price of an average house, and out comes the prediction: ${euro(priceOf(3, -2))}. That's the whole model.`,
+    say: () => `Add both contributions to a baseline b, the price of an average house, and out comes the prediction: ${Math.round(priceOf(3, -2) * 10)} thousand euros. That's the whole model.` },
+  { ch: 1, T: 2, set: { cam: V.netX, flow: 6 }, exp: 'weights',
     cap: `Try it: move the two weights and watch the pipes and the price. A thicker pipe means more influence, a fair comparison only because both features are on the same scale.` },
   { ch: 1, T: 3, set: { ...on('fitOp'), labOp: 1, cardOp: 0, cam: V.front },
     cap: `The wiggly curve is the same kind of model: a weighted sum, with 11 waves as its features. The slow waves carry the rise. The fast ones, further right, make the wiggles, and nothing stops their <b class="cw">weights</b> from growing.` },
@@ -622,7 +630,7 @@ const BEATS = [
 
   { ch: 6, T: 3, set: { ...on('fitOp'), labOp: 1, cardOp: 0, fk: 'none', lu: -3, valN: 1, cam: V.front }, code: 'sweep',
     cap: `But does any of this fix the wiggly curve? Back to our houses, with its 11 weights on the right. ${LA} is zero, so the model only minimises its training error.` },
-  { ch: 6, T: 4, set: { fk: 'l2', lu: Math.log10(LWEAK), cam: V.left },
+  { ch: 6, T: 4, set: { fk: 'l2', lu: Math.log10(LWEAK), cam: V.leftL },
     cap: `Add a small L2 penalty. The model begins to trade a bit of training accuracy for smaller weights, and the wildest swings calm down first. They cost a lot of weight and bought very little accuracy.` },
   { ch: 6, T: 4, set: { lu: Math.log10(BEST.l2.l), cam: V.front },
     cap: () => `A little more. The training error is higher than before, yet the error on unseen houses has dropped from ${fmt(FIT0.va, 1)} to ${fmt(BEST.l2.va, 1)}. Worse on paper, better in the real world.` },
@@ -633,7 +641,7 @@ const BEATS = [
         'Right: now the weights that carry the real pattern are squeezed too, so the model misses everywhere.',
         'Training error can only rise with λ: at λ = 0 it is already as low as this model can get.'],
       explain: 'Both rise. The model becomes too simple to follow the real rise in price.' } },
-  { ch: 6, T: 5, set: { lu: Math.log10(LSTRONG), cam: V.left }, role: 'limit',
+  { ch: 6, T: 5, set: { lu: Math.log10(LSTRONG), cam: V.leftL }, role: 'limit',
     cap: `Far too strong. The curve is almost flat: it says nearly the same price for every house. That's underfitting. The goal was never the smallest weights, it was a useful balance.` },
   { ch: 6, T: 5, set: { depth: 1, surfOp: 1, sk: 'l2', labOp: 0, lu: Math.log10(BEST.l2.l), cam: V.land },
     cap: `Now line up the curves for every ${LA}, from weak in front to strong at the back. Wild ripples, then a smooth slope, then a flat plain. Dark means low error on unseen houses.` },
@@ -650,8 +658,8 @@ const BEATS = [
     cap: `L1's diamond meets the valley at a corner. It keeps one of the twins and drops the other completely.` },
   { ch: 7, T: 5, set: { pp: 2, rr: 1.45, cam: V.topN, card: 'twin2' },
     cap: `L2's circle meets it near the middle. It shares the work, giving both twins a similar weight.` },
-  { ch: 7, T: 2.5, set: { cam: V.bowlB }, role: 'limit',
-    cap: `These are tendencies, not laws. And which twin L1 keeps can flip with a slightly different set of houses, so "L1 dropped it" doesn't mean "it was useless".` },
+  { ch: 7, T: 2.5, set: { cam: V.wall }, role: 'limit',
+    cap: `These are tendencies, not laws. When both twins matter equally, a slightly different set of houses can change which one L1 keeps. So "L1 dropped it" doesn't mean "it was useless".` },
 
   { ch: 8, T: 3, set: { plane: 'house', pp: 1, rr: R0, cam: V.wall, card: 'myth1' }, role: 'misconception',
     cap: () => `You can now take apart the usual myths. First: "L1 always makes zeros." With a generous budget the ring touches a flat edge, and both weights survive.` },
@@ -675,7 +683,7 @@ const BEATS = [
 
   { ch: 9, T: 4, set: { ...on('fitOp'), en: 0, fk: 'none', lu: -3, valN: 1, fin: 1, card: 'final', cam: V.front }, code: 'sklearn',
     cap: `Back to where we began. The <b class="cl">red</b> curve has no penalty: it chases every blue dot. The two <b class="cp">purple</b> ones, L2 and L1, miss a few of those dots and follow the real rise instead.` },
-  { ch: 9, T: 2, set: { cam: V.left }, code: 'sklearn', codeOpen: true, lines: [6, 8], role: 'apply',
+  { ch: 9, T: 2, set: { cam: V.left, cardOp: 0 }, code: 'sklearn', codeOpen: true, lines: [6, 8], role: 'apply',
     cap: `In practice it's two lines of scikit-learn. Watch the name: the library calls the strength alpha, and Ridge and Lasso each scale it differently, so the same number doesn't mean the same strength.` },
   { ch: 9, T: 4, set: { ...on('bowlOp'), fin: 0, valN: 0, pp: 2, rr: 1.5, card: 'eqs', cardOp: 1, cam: V.wall }, codeOpen: false,
     cap: `One idea, two shapes. A circle: the pull fades near zero, so weights shrink smoothly and stay. A diamond: the pull never fades and the corners sit on the axes, so weights can vanish.` },
@@ -687,7 +695,7 @@ const BEATS = [
       options: ['Increasing the number of weights', 'Regularization', 'Removing the validation dataset', 'Increasing the training error deliberately'], correct: 1,
       whys: ['More weights give it more freedom to memorise.', 'Right: it charges for large weights, so memorising noise has to be worth the price.', 'Then you’d no longer see the problem. It would still be there.', 'Training error usually does rise a bit, but as a side effect. Raising it for its own sake teaches nothing.'],
       explain: 'That gap is overfitting, and a penalty on the weights makes needless complexity expensive.' } },
-  { ch: 10, codeOpen: false, T: 5, set: { fk: 'l2', lu: Math.log10(BEST.l2.l), labOp: 1, cam: V.left },
+  { ch: 10, codeOpen: false, T: 5, set: { fk: 'l2', lu: Math.log10(BEST.l2.l), labOp: 1, cam: V.leftL },
     cap: `The penalty makes each needless bend cost something. The bends that only served the noise weren't worth it, so they go.` },
   { ch: 10, codeOpen: false, T: 2.5, set: { ...on('barOp'), barSet: 'quiz', barN: 0, cam: V.bars1 }, cap: `Second: L1 produced these five weights.`, tests: [2],
     predict: { kind: 'concept', q: () => `L1 gives the weights [${QUIZ5.map(v => fmt(v, v ? 1 : 0)).join(', ')}]. What is interesting about this result?`,
@@ -775,7 +783,9 @@ for step in range(${STEPS}):
 # subject to  sum(w ** 2) <= t      (L2: a circle)
 #        or   sum(abs(w)) <= t      (L1: a diamond)
 #
-# every lam > 0 matches some budget t: larger lam, smaller t`, { kind: 'pseudo' }],
+# circle of radius 1.5 -> w = ${n4(bestInside(PLANE.house, 1.5, 2))}
+# diamond of size 1    -> w = ${n4(bestInside(PLANE.house, 1, 1))}
+# larger lam = smaller budget`, { kind: 'pseudo' }],
   pull: ['How hard each penalty pulls on one weight', `def pull_l2(w): return 2 * w        # 1.2 -> 2.4,  0.05 -> 0.1
 def pull_l1(w): return np.sign(w)   # 1.2 -> 1,    0.05 -> 1
 
@@ -792,6 +802,7 @@ for step in range(${STEPS}):
     val = np.mean((predict(x_val, w) - y_val) ** 2)
 # lam = 0       val = ${tx(FIT0.va)}
 # lam = ${BEST.l2.l.toFixed(2)}    val = ${tx(BEST.l2.va)}   <- best L2
+# lam = ${BEST.l1.l.toFixed(2)}    val = ${tx(BEST.l1.va)}   <- best L1 (its own fit)
 # lam = 100     val = ${tx(SWEEP.l2[48].va)}`, { kind: 'educational' }],
   twin: ['Two features that say almost the same', `np.corrcoef(living, total)[0, 1]      # 0.95
 # no penalty   w = [ 3.40, -0.40]
@@ -1054,7 +1065,7 @@ for (const k of ['l2', 'l1']) { const rows = SWEEP[k], geo = new THREE.PlaneGeom
   const lp = []; rows.forEach((f, r) => { if (r % 4) return; for (let i = 0; i < SX - 1; i++) for (const j of [i, i + 1]) lp.push(P.getX(r * SX + j), P.getY(r * SX + j) + 0.012, P.getZ(r * SX + j)); });
   const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute(lp, 3)); const lm = mat('LineBasicMaterial', { color: 0xffffff, opacity: 0.3 }); g.add(new THREE.LineSegments(lg, lm)); SURF[k] = { g, m, lm, o }; }
 const fitCache = new Map();
-function fitAt(kind, lu) { const l = kind === 'none' || lu <= -2.6 ? 0 : 10 ** lu; if (!l) return FIT0; const key = kind + lu.toFixed(3); let f = fitCache.get(key); if (!f) { f = wavesFit(kind, 10 ** +lu.toFixed(3)); if (fitCache.size > 1500) fitCache.clear(); fitCache.set(key, f); } return f; }
+function fitAt(kind, lu) { const l = kind === 'none' || lu <= -2.6 ? 0 : 10 ** lu; if (!l) return FIT0; if (Math.abs(lu - Math.log10(BEST[kind].l)) < 0.001) return BEST[kind]; const key = kind + lu.toFixed(3); let f = fitCache.get(key); if (!f) { f = wavesFit(kind, 10 ** +lu.toFixed(3)); if (fitCache.size > 1500) fitCache.clear(); fitCache.set(key, f); } return f; }
 
 /* ---- net: the pricing machine ---- */
 const gNet = world(); gridLines(gNet, -7, 7, -3.5, 3.5, 0.5);
@@ -1211,7 +1222,7 @@ addLabel('<b class="cp">L2</b> cost: w²', 'tag', () => v3(TX[0], 3.75, -2.2), S
 for (const k of [0, 1]) addLabel('0', '', () => v3(TX[k], -0.25, 1.9), S => S.trOp);
 const twL = TX.map((x, k) => addLabel('', 'tag', S => { const w = k ? S.twB : S.twA; return v3(x + w * TSX + (w > 0.25 ? 0 : 0.15), trY(k, w) + 1.15, 1.62); }, S => S.trOp));
 const barV = Array.from({ length: 15 }, (_, i) => addLabel('', '', () => barInfo[i] ? barInfo[i].top : v3(0, 0, 0), S => S.barOp > 0.5 && barInfo[i] && barInfo[i].p < 6 ? S.barOp : 0));
-const barC = FN.map((nm, j) => addLabel(nm, '', () => { const b = barInfo.find(q => q.j === j); return v3(b ? b.x : 0, -0.05, barFront + 1.05); }, S => S.barOp > 0.5 && !['quiz', 'true20', 't20'].includes(S.barSet) ? S.barOp : 0));
+const barC = FN.map((nm, j) => addLabel(nm, 'tag', () => { const b = barInfo.find(q => q.j === j); return v3(b ? b.x : 0, -0.05, barFront + 1.05); }, S => S.barOp > 0.5 && !['quiz', 'true20', 't20'].includes(S.barSet) ? S.barOp : 0));
 let barFront = 0; const barR = [0, 1, 2].map(r => addLabel('', 'tag', () => { const b = barInfo.find(q => q.r === r); return v3(b ? 4.75 : 0, 0.1, b ? b.z : 0); }, S => barInfo.some(q => q.r === r) ? S.barOp : 0));
 
 /* =====================================================================
@@ -1251,6 +1262,8 @@ const CARDS = {
   t20: () => `<h4>20 features, 3 that matter</h4><table><tr><th></th><th>weights kept</th><th>unseen miss</th></tr><tr class="new"><td>No penalty</td><td>20</td><td>${fmt(T20.none.va)}</td></tr><tr class="new"><td>L2</td><td>${T20.l2.w.filter(Boolean).length}</td><td>${fmt(T20.l2.va)}</td></tr><tr class="new"><td>L1</td><td>${T20.l1.nz}</td><td>${fmt(T20.l1.va)}</td></tr></table><p>Each λ chosen on validation data. The noise alone accounts for about 4.</p>`,
 };
 let cardNow = null;
+// every card, rendered once off-stage: loads the maths fonts early and lets companion.mjs check the numbers the cards show
+{ const pre = document.createElement('div'); pre.hidden = true; pre.innerHTML = Object.values(CARDS).map(c => `<div>${typeof c === 'function' ? c({ tn: TABLE.length }) : c}</div>`).join(' ').replace(/<\/t[dh]>/g, '$& '); document.body.append(pre); }
 function drawCard(S) { const k = S.card + (S.card === 'tab' ? Math.round(S.tn) : ''); if (k !== cardNow) { cardNow = k; const c = CARDS[S.card]; $('card').innerHTML = typeof c === 'function' ? c(S) : c; } }
 
 /* the lab panel: 11 weights and the four quantities that must not be confused */
@@ -1692,13 +1705,13 @@ function drawBars(S) {
 function apply(S) {
   const beat = BEATS[S.beat], exp = beat.exp || null; if (exp !== lastExp) { lastExp = exp; openExp(exp); } if (exp && U.touched) Object.assign(S, U.v);
   setOp($('title'), S.titleOp); setOp($('recap'), S.recapOp);
-  const asking = !!beat.predict && S.local >= beat.T - 0.2, show = (id, op) => { setOp($(id), op); $(id).classList.toggle('gone', op < 0.01); };
+  document.body.classList.toggle('sidecard', !!beat.tweak); const asking = !!beat.predict && S.local >= beat.T - 0.2, show = (id, op) => { setOp($(id), op); $(id).classList.toggle('gone', op < 0.01); };
   drawCard(S); show('eqJ', asking || document.body.classList.contains('nomath') ? 0 : S.eqOp); if ($('eqnote')) $('eqnote').style.opacity = S.morph; show('card', asking || !S.card || (exp && !wide()) ? 0 : S.cardOp);
   show('lab', asking || (beat.tweak && innerHeight < 700) ? 0 : S.labOp * S.fitOp); show('exp', exp ? clamp(S.local / 0.6, 0, 1) : 0);
   // the picture sits in the space the right-hand column leaves free (phones: below the card)
   const W = canvas.clientWidth || innerWidth, H = innerHeight, used = Math.max(S.card ? S.cardOp : 0, S.eqOp, S.labOp * S.fitOp, exp || beat.predict || beat.tweak ? ease(clamp(S.local / beat.T, 0, 1)) : 0, S.beat && (BEATS[S.beat - 1].exp || BEATS[S.beat - 1].predict || BEATS[S.beat - 1].tweak) ? 1 - ease(clamp(S.local / beat.T, 0, 1)) : 0) * (1 - Math.max(S.mapOp, S.recapOp)),
-    ox = wide() ? Math.round(W * 0.115 * clamp(used, 0, 1)) : 0, oy = wide() ? Math.round(H * 0.06) : Math.round(-H * 0.035), key = [W, H, ox, oy].join(); if (key !== voKey) { voKey = key; camera.setViewOffset(W, H, ox, oy, W, H); }
-  S.cam = { ...S.cam, dist: S.cam.dist * (innerWidth < innerHeight ? 1.45 : 1.24) };
+    ox = wide() ? Math.round(W * 0.125 * clamp(used, 0, 1)) : 0, oy = wide() ? Math.round(H * 0.06) : Math.round(-H * 0.035), key = [W, H, ox, oy].join(); if (key !== voKey) { voKey = key; camera.setViewOffset(W, H, ox, oy, W, H); }
+  S.cam = { ...S.cam, dist: S.cam.dist * (innerWidth < innerHeight ? lerp(1.85, 1.5, S.bowlOp) : 1.24) };
   drawFit(S); drawNet(S); drawBowlWorld(S); drawBlocks(S); drawTrough(S); drawBars(S);
 }
 const TEST = { M4, M2, BEST, FIT0, SWEEP, wL1, wL2, T20, wMix, LAB, U, get sol() { return solNow; }, get fit() { return curFit; } };
