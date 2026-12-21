@@ -1,0 +1,1804 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>L1 vs L2 Regularization</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+<script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
+<style>
+/* @engine:core */
+/* ml-explainer engine CSS: player chrome shared by every explainer. Edit here, then run scripts/sync-engine.mjs. */
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);
+  font:15px/1.45 Inter,system-ui,sans-serif;overflow:hidden;-webkit-font-smoothing:antialiased}
+#app{position:fixed;inset:0}
+svg text{font-family:Inter,sans-serif}
+svg .mono{font-family:"JetBrains Mono",monospace}
+
+/* stage-anchored HTML labels (also the morph into the equation) */
+#labels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.lab{position:absolute;left:0;top:0;white-space:nowrap;font-size:12px;color:var(--dim);
+  transform:translate(-50%,-50%);will-change:transform,opacity;text-shadow:0 1px 3px #000}
+.lab.big{font-size:19px;font-weight:600}
+.lab.tag{background:rgba(11,13,16,.75);border:1px solid var(--line);padding:3px 8px;border-radius:6px;color:var(--fg)}
+.lab .katex{font-size:1.15em}
+.lab small{display:block;text-align:center;font-size:11px;opacity:.9}
+
+/* panels and cards */
+.panel,.card{position:absolute;background:var(--panel);border:1px solid var(--line);border-radius:12px;
+  backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.card{top:16px;left:16px;max-width:min(470px,calc(100vw - 32px));padding:14px 18px;pointer-events:auto}
+.card h4{margin:0 0 6px;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--dim);font-weight:600}
+.card .row{margin:5px 0}
+#recap{left:50%;top:44%;transform:translate(-50%,-50%);max-width:min(620px,calc(100vw - 32px));padding:22px 26px}
+#recap ol{margin:0;padding-left:22px} #recap li{margin:8px 0;font-size:17px}
+#title{position:absolute;left:50%;top:42%;transform:translate(-50%,-50%);text-align:center;pointer-events:none;width:calc(100% - 32px)}
+#title h1{font-size:clamp(30px,5vw,54px);margin:0;font-weight:700;letter-spacing:-.02em}
+#title p{color:var(--dim);font-size:clamp(15px,2vw,19px);margin:10px 0 0}
+
+/* concept map (TEACH.connects, state mapOp) */
+#cmap{left:50%;top:42%;transform:translate(-50%,-50%);max-width:min(880px,calc(100vw - 32px));width:max-content;padding:18px 22px}
+#cmap .cgrid{display:flex;align-items:center;gap:14px}
+#cmap .ccol{display:flex;flex-direction:column;gap:8px;min-width:0}
+#cmap .cl{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--dim)}
+#cmap .cn{border:1px solid var(--line);background:rgba(255,255,255,.04);border-radius:8px;padding:7px 11px;font-size:15px;min-width:150px;max-width:240px}
+#cmap .cn small{display:block;color:var(--dim);font-size:12.5px;margin-top:2px;line-height:1.35}
+#cmap .ccenter{border-color:var(--grad);color:var(--grad);font-weight:700;font-size:18px;padding:12px 16px;box-shadow:0 0 24px rgba(244,211,69,.18)}
+#cmap .carrow{color:var(--dim);font-size:22px}
+@media (max-width:760px){ #cmap{top:40%;width:calc(100vw - 32px);padding:12px 14px} #cmap .cgrid{flex-direction:column;gap:6px;align-items:stretch}
+  #cmap .carrow{transform:rotate(90deg);text-align:center;line-height:1} #cmap .cn{max-width:none;font-size:13.5px;padding:5px 9px} #cmap .cn small{font-size:11.5px} }
+
+/* predict + tweak */
+#predict{width:100%;max-width:min(540px,calc(100vw - 32px))}
+#predict .q{font-weight:600;margin-bottom:10px}
+#predict .kind{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--grad);font-weight:600;margin-bottom:6px}
+#predict .num{display:flex;gap:8px;align-items:center}
+#pnum{width:120px;background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:8px;padding:8px 10px;color:inherit;font:600 16px "JetBrains Mono",monospace}
+#ptxt{width:100%;box-sizing:border-box;background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:8px;padding:8px 10px;color:inherit;font:inherit;resize:vertical}
+#pnum:focus,#ptxt:focus{outline:none;border-color:var(--grad)}
+#predict .pts{margin:6px 0 0;padding-left:20px} #predict .pts li{margin:4px 0}
+.opts{display:flex;flex-direction:column;gap:8px}
+button{font:inherit;color:inherit}
+.opt{background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:8px;padding:9px 12px;text-align:left;cursor:pointer}
+.opt:hover:not(:disabled){border-color:var(--grad)}
+.opt.right{border-color:#83C167;background:rgba(131,193,103,.12)}
+.opt.wrong{border-color:var(--loss);background:rgba(252,98,85,.10)}
+.opt:disabled{cursor:default}
+.opt .why{display:block;margin-top:5px;font-size:13px;color:var(--dim);line-height:1.4}
+.fb{margin-top:10px;color:var(--dim);min-height:1em}
+.btn{background:rgba(255,255,255,.07);border:1px solid var(--line);border-radius:8px;padding:7px 12px;cursor:pointer}
+.btn:hover{background:rgba(255,255,255,.13)}
+.btn.primary{border-color:var(--grad);color:var(--grad)}
+.rate{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.btn:disabled{opacity:.4;cursor:default}
+.opt:focus-visible,.btn:focus-visible,.ib:focus-visible{outline:2px solid var(--grad);outline-offset:2px}
+#tweak{width:340px}
+#tweak label{display:flex;justify-content:space-between;font-size:13px;color:var(--dim)}
+#tweak input[type=range]{width:100%;accent-color:var(--step)}
+#tweak .res{font-size:13px;margin:8px 0 10px;min-height:2.8em}
+#tweak .row{display:flex;gap:8px}
+
+/* caption */
+#caption{position:absolute;left:50%;bottom:78px;transform:translateX(-50%);width:min(880px,calc(100% - 32px));
+  text-align:center;pointer-events:none}
+#chapname{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--dim);margin-bottom:4px}
+#captext{display:inline-block;font-size:clamp(15px,1.7vw,19px);line-height:1.5;background:rgba(11,13,16,.75);
+  padding:8px 16px;border-radius:10px;transition:opacity .35s}
+#captext.fade{opacity:0}
+#captext:empty{display:none}
+body.nocap #caption{opacity:0}
+#voicestart{position:absolute;left:50%;top:58%;transform:translate(-50%,-50%);font-size:17px;padding:12px 22px;display:none;z-index:5;background:var(--panel)}
+#voicestart.show{display:block}   /* transcript hidden: the chapter map still names the chapter */
+
+/* control bar + chapter map */
+#bar{transition:transform .3s,opacity .3s}
+body.nobar #bar{transform:translateY(100%);opacity:0;pointer-events:none}
+body.nobar #caption{bottom:20px}
+body.nobar #nextep,body.nobar #resend{bottom:24px}
+body.nobar #code{bottom:24px}
+body.nobar #hint{opacity:0}
+#barshow{position:absolute;right:12px;bottom:12px;z-index:6;display:none;opacity:.35;transition:opacity .2s}
+#barshow:hover,#barshow:focus-visible{opacity:1}
+body.nobar #barshow{display:flex}
+#bar{position:absolute;left:0;right:0;bottom:0;height:66px;display:flex;align-items:center;gap:10px;padding:0 16px;
+  background:linear-gradient(transparent,rgba(0,0,0,.75))}
+.ib{width:36px;height:36px;border-radius:50%;border:1px solid var(--line);background:rgba(255,255,255,.06);
+  display:grid;place-items:center;cursor:pointer;flex:none}
+.ib:hover{background:rgba(255,255,255,.14)}
+.ib svg{width:16px;height:16px;fill:currentColor}
+.ib.on{color:var(--grad);border-color:var(--grad)}
+#track{flex:1;position:relative;height:44px;cursor:pointer;min-width:80px}
+#segs{position:absolute;left:0;right:0;bottom:12px;height:6px;display:flex;gap:4px}
+.seg{position:relative;height:100%;background:rgba(255,255,255,.14);border-radius:3px}
+.seg i{position:absolute;inset:0;width:0;background:var(--fg);border-radius:3px}
+.seg .tick{position:absolute;top:0;bottom:0;width:1px;background:rgba(0,0,0,.6)}
+.seg span{position:absolute;bottom:12px;left:0;font-size:11px;color:var(--dim);white-space:nowrap;pointer-events:none;
+  overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.seg.cur span{color:var(--fg)}
+#time{font:12px "JetBrains Mono",monospace;color:var(--dim);flex:none;min-width:84px;text-align:right}
+#speed{background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:8px;color:var(--fg);padding:5px;font:12px Inter;flex:none}
+
+/* series: next-episode button on the last beat */
+#nextep{position:absolute;right:16px;bottom:84px;z-index:4;text-decoration:none;color:var(--grad);display:none}
+#nextep.show{display:inline-block}
+/* saved answers: the card (P) and its button on the last beat */
+#results{left:50%;top:46%;transform:translate(-50%,-50%);width:min(560px,calc(100vw - 32px));max-width:none;max-height:calc(100vh - 190px);overflow:auto;z-index:7;background:#0f1217}
+#results ul{list-style:none;margin:10px 0 0;padding:0} #results li{padding:6px 0;border-top:1px solid var(--line);font-size:14px}
+#results li span{display:block;font-size:12px;color:var(--dim)} #results .s2 span{color:var(--b,#83C167)} #results .s0 span{color:var(--loss)}
+#resend{position:absolute;left:16px;bottom:100px;z-index:4;display:none} #resend.show{display:inline-block}
+
+/* code panel */
+#code{position:absolute;top:16px;right:16px;bottom:84px;width:min(460px,calc(100vw - 32px));z-index:5;
+  background:rgba(10,12,16,.95);border:1px solid var(--line);border-radius:12px;padding:16px;
+  transform:translateX(calc(100% + 24px));transition:transform .35s ease;overflow:auto}
+#code.open{transform:none}
+@media (min-width:900px){ #code{width:min(460px,calc(40vw - 32px))}
+  body.codeopen #stage{width:calc(100% - min(492px,40vw)) !important}
+  body.codeopen #caption{left:calc((100% - min(492px,40vw)) / 2);width:min(880px,calc(100% - min(492px,40vw) - 32px))}
+  body.codeopen .card:not(#predict):not(#cmap){max-width:min(420px,calc(100vw - min(492px,40vw) - 32px))} }
+#code h4{margin:0 0 4px;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--dim)}
+#code p{color:var(--dim);font-size:13px;margin:0 0 10px}
+#code pre{margin:0;font:13px/1.6 "JetBrains Mono",monospace;white-space:pre;color:#d7dae0}
+#code .ln{display:block;padding:0 6px;margin:0 -6px;border-radius:4px}
+#code .ln.hot{background:rgba(244,211,69,.13);box-shadow:inset 3px 0 0 var(--grad)}
+#code .kind{display:inline-block;font-size:10px;letter-spacing:.08em;text-transform:uppercase;border:1px solid var(--line);border-radius:4px;padding:1px 6px;margin-right:6px;color:var(--fg)}
+#codevars{margin-top:12px;border-top:1px solid var(--line);padding-top:8px;font:12.5px/1.6 "JetBrains Mono",monospace}
+#codevars:empty{display:none}
+#codevars b{color:var(--grad);font-weight:500}
+#code .cm{color:#6b7480} #code .kw{color:#c792ea} #code .nu{color:#f78c6c}
+
+#tooltip{position:fixed;pointer-events:none;background:rgba(10,12,16,.95);border:1px solid var(--line);border-radius:8px;
+  padding:7px 10px;font:12px/1.5 "JetBrains Mono",monospace;opacity:0;transition:opacity .12s;z-index:10;white-space:nowrap}
+#hint{position:absolute;left:16px;bottom:74px;font-size:12px;color:var(--dim);pointer-events:none;transition:opacity .4s}
+#err{position:absolute;inset:auto 16px 90px 16px;color:var(--loss);font:13px monospace;display:none}
+.hidden{visibility:hidden}
+
+@media (max-width:760px){
+  .card{max-width:calc(100vw - 20px);left:10px;top:10px;padding:10px 12px;font-size:13px}
+  .seg span{display:none}
+  #time{display:none} #speed{display:none}
+  #caption{bottom:70px}
+  #tweak{width:calc(100vw - 20px)}
+  #bar{gap:6px;padding:0 10px}
+  #hint{display:none}
+  #resend,body.nobar #resend{bottom:188px}
+  #resbtn{display:none}   /* phones: the last beat has the button */
+  #recap{padding:14px 16px} #recap li{font-size:14px;margin:5px 0}
+}
+@media (prefers-reduced-motion:reduce){
+  #captext,#code,#tooltip,#hint{transition:none}
+}
+/* @end:core */
+/* @engine:formula-css */
+/* ml-explainer engine CSS: the Math Formula lab (formula.js). Edit here, then run scripts/sync-engine.mjs. */
+#mlab{position:absolute;inset:0;--in:0;--chalk:#f1ede4;--rule:rgba(241,237,228,.07);color:var(--chalk);pointer-events:none;
+  background:linear-gradient(var(--rule) 1px,transparent 1px) 0 0/36px 36px,linear-gradient(90deg,var(--rule) 1px,transparent 1px) 0 0/36px 36px,
+    radial-gradient(ellipse at 50% 30%,#181a24 0%,#0e0f15 60%,#090a0d 100%);
+  box-shadow:inset 0 0 0 1px rgba(241,237,228,.10)}
+#mlab>header{position:absolute;top:18px;left:0;right:0;display:flex;justify-content:center;align-items:baseline;gap:14px;opacity:var(--in)}
+#mlab .badge{font-size:12px;font-weight:700;letter-spacing:.22em;text-transform:uppercase;padding:5px 12px;border:1px solid rgba(241,237,228,.45);border-radius:4px}
+#mlabsub{font-size:13px;color:#a7adbd;letter-spacing:.02em}
+#mlabeq{position:absolute;left:50%;top:15%;transform:translate(-50%,calc((1 - var(--in)) * 18px)) scale(calc(.94 + .06 * var(--in)));
+  font-size:clamp(22px,3.3vw,46px);white-space:nowrap;max-width:calc(100vw - 24px);opacity:var(--in)}
+#mlabeq .katex-display{margin:0}
+#mlab .ft{color:var(--tc);transition:none}
+#mlab.focusing #mlabeq .ft{opacity:.22}
+#mlab.focusing #mlabeq .ft.on{opacity:1;text-shadow:0 0 18px var(--tc),0 0 2px var(--tc)}
+#mlab.focusing #mlabeq .ft.on .ft{opacity:1}
+#mlabnote{position:absolute;left:50%;top:calc(15% + clamp(90px,11vw,165px));transform:translateX(-50%);display:flex;gap:10px;
+  max-width:min(900px,calc(100vw - 32px));justify-content:center}
+#mlabnote>div{border-left:3px solid var(--tc);background:rgba(241,237,228,.05);padding:7px 12px;border-radius:0 8px 8px 0;font-size:14px;max-width:420px}
+#mlabnote b{color:var(--tc);margin-right:8px}
+#mlabnote b .katex-display,#mlabnote b .katex-inline{display:inline;margin:0}
+#mlabnote i{display:block;font-style:normal;color:#a7adbd;font-size:13px;margin-top:2px}
+#mlabnote u{text-decoration:none;font:500 12px "JetBrains Mono",monospace;color:#a7adbd;border:1px solid rgba(241,237,228,.2);border-radius:4px;padding:0 5px;margin-left:4px}
+#mlabnote em{font-style:normal;color:var(--step)}
+#mlabwrong{position:absolute;left:50%;top:calc(15% + clamp(90px,11vw,165px));transform:translateX(-50%);width:min(720px,calc(100vw - 32px));box-sizing:border-box;
+  border:1px solid rgba(252,98,85,.55);background:rgba(30,14,14,.92);border-radius:10px;padding:10px 16px;z-index:2}
+#mlabwrong h4{margin:0 0 4px;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--loss);font-weight:700}
+#mlabwrong .katex-display{margin:2px 0;text-align:left} #mlabwrong .katex-display>.katex{text-align:left}
+#mlabwrong .bad{color:var(--loss);position:relative;display:inline-block;font-size:clamp(15px,1.7vw,22px)}
+#mlabwrong .bad::after{content:"";position:absolute;left:-4px;right:-4px;top:52%;border-top:2px solid var(--loss);transform:rotate(-2deg)}
+#mlabwrong p{margin:4px 0;font-size:14px;color:var(--chalk)}
+#mlabwrong .good{color:#83C167;font-size:clamp(15px,1.7vw,22px)}
+#mlabbody{position:absolute;left:4%;right:4%;top:max(40%,calc(15% + clamp(90px,11vw,165px) + 100px));bottom:170px;display:flex;gap:3%;opacity:var(--in)}
+#mlabpad{flex:1 1 58%;min-width:0;height:100%}
+#mlabpad text:not([fill]){fill:var(--chalk)} #mlabpad text:not([font-size]){font-size:15px}
+#mlabboard{flex:1 1 40%;min-width:0;overflow:hidden}
+#mlabboard h4{margin:0 0 8px;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#a7adbd;font-weight:600}
+#mlabboard.empty h4{opacity:0}
+#mlabsteps{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}
+#mlabsteps li{display:grid;grid-template-columns:24px 1fr;column-gap:10px;align-items:center;padding:4px 8px;border-radius:8px}
+#mlabsteps li .n{grid-row:span 2;font:600 12px "JetBrains Mono",monospace;color:#a7adbd}
+#mlabsteps li .ex{font-size:clamp(15px,1.6vw,21px);overflow:hidden}
+#mlabsteps li .ex .katex-display{margin:0;text-align:left}
+#mlabsteps li .ex .katex-display>.katex{text-align:left}
+#mlabsteps li .op,#mlabsteps li .why{display:none;font-size:13px;color:#a7adbd}
+#mlabsteps li.cur{background:rgba(241,237,228,.05);outline:1px solid rgba(241,237,228,.14)}
+#mlabsteps li.cur .why{display:block;grid-column:2}
+#mlabsteps li.cur .fev{color:var(--grad);text-shadow:0 0 12px rgba(244,211,69,.55)}
+#mlabsteps li.cur .fres{color:var(--step);text-shadow:0 0 12px rgba(255,159,67,.55)}
+@media (max-width:760px){
+  #mlabeq{top:9%;font-size:clamp(17px,5.4vw,26px)} #mlabnote{top:calc(9% + 84px);flex-direction:column;align-items:stretch;width:calc(100vw - 32px)}
+  #mlabnote>div{max-width:none;font-size:13px;padding:5px 10px} #mlabwrong{top:calc(9% + 84px)}
+  #mlabbody{flex-direction:column;top:max(33%,calc(9% + 84px + 130px));bottom:200px;gap:8px} #mlabpad{flex:0 0 38%} #mlabboard{flex:1 1 auto}
+  #mlabsteps li .ex{font-size:13px;overflow-x:auto} #mlabpad text{font-size:20px}
+}
+/* @end:formula-css */
+/* ---------- [TOPIC] CSS: colour tokens, stage, this topic's panels and card positions ---------- */
+:root{
+  --bg:#0b0d10; --fg:#e6e8eb; --dim:#8b95a3; --faint:#454d58;
+  --panel:rgba(15,18,23,.9); --line:rgba(255,255,255,.09);
+  /* blue = model, weights, training data · orange = unseen (validation) data · red = error · green = good · purple = penalty */
+  --w:#58C4DD; --w2:#5CD0B3; --b:#83C167; --loss:#FC6255; --grad:#F4D345; --step:#FF9F43; --pen:#c792ea;
+}
+#gl{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none}
+.cw{color:var(--w)} .cw2{color:var(--w2)} .cb{color:var(--b)} .cl{color:var(--loss)} .cg{color:var(--grad)} .cs{color:var(--step)} .cp{color:var(--pen)}
+b.cw,b.cw2,b.cb,b.cl,b.cg,b.cs,b.cp{font-weight:600}
+#side{position:absolute;top:16px;right:16px;width:384px;display:flex;flex-direction:column;gap:10px;pointer-events:none;z-index:2}
+#side .card{position:relative;top:auto;left:auto;max-width:none;pointer-events:auto}
+#side .card.gone{display:none}
+#card .katex-display,#eqJ .katex-display{margin:.35em 0;text-align:left} #card .katex-display>.katex,#eqJ .katex-display>.katex{text-align:left}
+#card .katex{font-size:1.2em} #eqJ .katex{font-size:1.45em}
+#card p{margin:6px 0;color:var(--dim);font-size:14px} #card p b{font-weight:600} #card .big{font-size:18px;line-height:1.4;color:var(--fg);margin:2px 0}
+#card table{border-collapse:collapse;font-size:13.5px;width:100%} #card th{font-weight:600;text-align:left;padding:4px 8px 4px 0;color:var(--pen)}
+#card td{padding:5px 8px 5px 0;border-top:1px solid var(--line);vertical-align:top} #card td:first-child{color:var(--dim)} #card tr.new td{color:#fff}
+#card .bad,#card .good{display:flex;gap:10px;align-items:flex-start;font-size:15.5px;margin:4px 0;line-height:1.4}
+#card .bad i{color:var(--loss)} #card .good i{color:var(--b)} #card .bad i,#card .good i{font-style:normal;font-weight:700;font-size:19px;line-height:1.1} #card .good{margin-top:10px}
+#lab svg{display:block;width:100%;height:auto}
+#lab .met{display:grid;grid-template-columns:138px 1fr 48px;gap:4px 8px;align-items:center;font-size:12.5px;margin-top:4px}
+#lab .met .bar{height:9px;border-radius:4px;background:rgba(255,255,255,.06);overflow:hidden} #lab .met .bar i{display:block;height:100%;border-radius:4px}
+#lab .met span:nth-child(3n){font-family:"JetBrains Mono",monospace;text-align:right}
+body.nomath .math{display:none !important}
+#exp label,#tweak label{display:flex;justify-content:space-between;font-size:13px;color:var(--dim);margin-top:6px}
+#exp input[type=range],#tweak input[type=range]{width:100%;accent-color:var(--pen)}
+#exp .res{font-size:13px;margin:8px 0 10px;min-height:2.8em} .segm{display:flex;gap:6px;margin:4px 0;flex-wrap:wrap}
+.segm .btn{padding:4px 10px;font-size:13px} .segm .btn.on{border-color:var(--pen);color:var(--pen);background:rgba(199,146,234,.12)}
+#predict{left:auto;right:16px;top:16px;bottom:auto;transform:none;width:400px;max-width:400px;max-height:calc(100vh - 110px);overflow:auto;z-index:3}
+#tweak{left:auto;right:16px;top:auto;bottom:80px;width:384px;max-width:384px;z-index:3}
+#mathbtn{font:600 13px/1 Inter;font-style:italic}
+#hint{bottom:auto;top:16px}
+@media (min-width:761px) and (max-height:790px){ #tweak{right:auto;left:16px;bottom:auto;top:16px;width:320px} }
+@media (max-width:760px){
+  #side{width:auto;left:10px;right:10px;top:10px;gap:6px}
+  #side .card{font-size:12.5px;padding:8px 12px;left:0;top:0} #card .katex{font-size:1.02em} #eqJ .katex{font-size:1.15em} #card .big{font-size:15px}
+  #card p{font-size:12.5px;margin:3px 0} #card table{font-size:12px} #card td{padding:2px 6px 2px 0} #lab svg{max-height:92px}
+  #predict,#tweak{top:10px;bottom:auto;left:10px;right:10px;width:auto;max-width:none;z-index:3;max-height:62vh;overflow:auto}
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <canvas id="gl" tabindex="0" aria-label="3D view of the current scene. Drag to orbit, scroll or pinch to zoom."></canvas>
+  <div id="labels"></div>
+
+  <div id="title"><h1>L1 vs L2 regularization</h1><p>Why charging a model for its weights makes it better at what it hasn't seen</p></div>
+
+  <div id="side">
+    <div id="eqJ" class="card math"><h4>What training minimises</h4><div id="eqbody"></div></div>
+    <div id="card" class="card"></div>
+    <div id="lab" class="card">
+      <h4>The 11 weights · <span class="cp" id="labk"></span></h4>
+      <svg id="wSvg" viewBox="0 0 350 118" aria-label="Bar chart of the model's 11 weights"></svg>
+      <div class="met" id="met"></div>
+    </div>
+    <div id="exp" class="card"><h4>Try it</h4><div id="expbody"></div><div class="res" id="expres"></div>
+      <div class="row"><button class="btn" id="expreset">↺ Reset</button> <button class="btn primary" id="expnext">Continue ▸</button></div></div>
+  </div>
+
+  <div id="recap" class="card">
+    <h4>The mental model</h4>
+    <ol>
+      <li>Regularization adds a <b class="cp">price for large weights</b> to the training objective: J = <b class="cl">L</b> + λ·<b class="cp">P(w)</b>.</li>
+      <li><b class="cp">L2</b> (squares, a circle): its pull fades near zero, so weights shrink but rarely vanish.</li>
+      <li><b class="cp">L1</b> (absolute values, a diamond): its pull never fades and its corners sit on the axes, so weights can become exactly zero.</li>
+      <li>λ is a balance. Too small overfits, too large underfits. Unseen data decides.</li>
+    </ol>
+  </div>
+
+  <div id="tweak" class="card">
+    <h4>Laboratory · λ is a real hyperparameter</h4>
+    <div class="segm" id="tk"><button class="btn" data-k="none">None</button><button class="btn" data-k="l2">L2</button><button class="btn" data-k="l1">L1</button><button class="btn" id="tcmp" title="Draw the other penalty at the same λ">Compare</button></div>
+    <label><span>regularization strength <b class="cp">λ</b></span><b id="lamv" class="cp"></b></label>
+    <input id="lamr" type="range" min="0" max="100" step="1" value="0" aria-label="regularization strength lambda">
+    <div class="segm" id="tp"><button class="btn" data-l="0">Zero</button><button class="btn" data-l="0.03">Weak</button><button class="btn" data-l="0.3">Moderate</button><button class="btn" data-l="30">Strong</button></div>
+    <div class="res" id="tres"></div>
+    <div class="row"><button class="btn" id="trun">↺ Reset</button><button class="btn primary" id="tnext">Continue ▸</button></div>
+  </div>
+
+  <div id="hint">drag to orbit · scroll / pinch to zoom</div>
+
+  <!-- @engine:formula-html -->
+  <!-- ml-explainer engine HTML: the Math Formula lab (formula.js). Inert unless the topic declares FORMULA. Edit here, then run scripts/sync-engine.mjs. -->
+  <section id="mlab" class="hidden" aria-label="Math Formula" style="opacity:0">
+    <header><span class="badge">Math Formula</span><span id="mlabsub"></span></header>
+    <div id="mlabeq"></div>
+    <div id="mlabnote" class="hidden" style="opacity:0"></div>
+    <div id="mlabwrong" class="hidden" style="opacity:0"></div>
+    <div id="mlabbody"><svg id="mlabpad" viewBox="0 0 640 360" aria-label="Intuition pad"></svg><div id="mlabboard" class="empty"><h4>Worked example</h4><ol id="mlabsteps"></ol></div></div>
+  </section>
+<!-- @end:formula-html -->
+<!-- @engine:chrome -->
+  <!-- ml-explainer engine HTML: caption, code panel, control bar. Edit here, then run scripts/sync-engine.mjs. -->
+  <div id="predict" class="card" role="group" aria-label="Checkpoint"></div>
+  <div id="cmap" class="card" aria-label="Concept map" style="opacity:0"></div>
+  <aside id="code" aria-label="Code for this scene"><h4>The code for this scene</h4><p id="codenote"></p><pre id="codepre"></pre><div id="codevars" aria-label="Variables at this step"></div></aside>
+  <div id="caption" aria-live="polite"><div id="chapname"></div><div id="captext"></div></div>
+  <div id="results" class="card hidden" role="dialog" aria-label="Your answers"></div>
+  <button id="resend" class="btn">Your answers ▸</button>
+  <a id="nextep" class="btn primary" href="#">Next episode ▸</a>
+  <div id="err"></div>
+  <button id="voicestart" class="btn primary">▶ Play with narration</button>
+  <div id="bar">
+    <button class="ib" id="prev" title="Previous beat (←)" aria-label="Previous beat"><svg viewBox="0 0 16 16"><path d="M3 2h2v12H3zM14 2v12L6 8z"/></svg></button>
+    <button class="ib" id="play" title="Play / pause (space)" aria-label="Play"><svg viewBox="0 0 16 16" id="playicon"><path d="M4 2l10 6-10 6z"/></svg></button>
+    <button class="ib" id="next" title="Next beat (→)" aria-label="Next beat"><svg viewBox="0 0 16 16"><path d="M11 2h2v12h-2zM2 2v12l8-6z"/></svg></button>
+    <div id="track" role="slider" aria-label="Timeline" tabindex="0"><div id="segs"></div></div>
+    <div id="time">0:00 / 0:00</div>
+    <select id="speed" aria-label="Playback speed"><option value="0.75">0.75×</option><option value="1" selected>1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="2">2×</option></select>
+    <button class="ib" id="voicebtn" title="Turn on narration (V)" aria-label="Narration" aria-pressed="false"><svg viewBox="0 0 16 16" id="voiceicon"></svg></button>
+    <button class="ib on" id="capbtn" title="Hide transcript (T)" aria-label="Transcript" aria-pressed="true"><svg viewBox="0 0 16 16"><path d="M2 3h12a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H2a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zm.5 1.5v7h11v-7zM7 6.6l-.9.6A1.2 1.2 0 0 0 5 6.6a1.4 1.4 0 0 0 0 2.8 1.2 1.2 0 0 0 1.1-.6l.9.6A2.3 2.3 0 0 1 5 10.5a2.5 2.5 0 0 1 0-5 2.3 2.3 0 0 1 2 1.1zm5 0l-.9.6a1.2 1.2 0 0 0-1.1-.6 1.4 1.4 0 0 0 0 2.8 1.2 1.2 0 0 0 1.1-.6l.9.6a2.3 2.3 0 0 1-2 1.1 2.5 2.5 0 0 1 0-5 2.3 2.3 0 0 1 2 1.1z"/></svg></button>
+    <button class="ib" id="codebtn" title="Show code (C)" aria-label="Show code"><svg viewBox="0 0 16 16"><path d="M5.5 3.5L1 8l4.5 4.5 1.1-1.1L2.2 8l3.4-3.4zM10.5 3.5L9.4 4.6 12.8 8l-3.4 3.4 1.1 1.1L15 8z"/></svg></button>
+    <button class="ib" id="resbtn" title="Your answers (P)" aria-label="Your answers"><svg viewBox="0 0 16 16"><path d="M6 11.2L2.8 8l-1.2 1.2L6 13.6 14.4 5.2 13.2 4z"/></svg></button>
+    <button class="ib" id="viewbtn" title="Reset view to the script (R)" aria-label="Reset view"><svg viewBox="0 0 16 16"><path d="M8 2a6 6 0 1 0 6 6h-2a4 4 0 1 1-1.2-2.8L8.5 7.5H14V2l-1.8 1.8A6 6 0 0 0 8 2z"/></svg></button>
+    <button class="ib" id="barbtn" title="Hide controls (H)" aria-label="Hide controls"><svg viewBox="0 0 16 16"><path d="M8 3C4.4 3 1.7 5.4.6 8c1.1 2.6 3.8 5 7.4 5s6.3-2.4 7.4-5C14.3 5.4 11.6 3 8 3zm0 8.2A3.2 3.2 0 1 1 8 4.8a3.2 3.2 0 0 1 0 6.4zM8 6.4a1.6 1.6 0 1 0 0 3.2 1.6 1.6 0 0 0 0-3.2z"/></svg></button>
+  </div>
+  <button class="ib" id="barshow" title="Show controls (H)" aria-label="Show controls"><svg viewBox="0 0 16 16"><path d="M8 3C4.4 3 1.7 5.4.6 8c1.1 2.6 3.8 5 7.4 5s6.3-2.4 7.4-5C14.3 5.4 11.6 3 8 3zm0 8.2A3.2 3.2 0 1 1 8 4.8a3.2 3.2 0 0 1 0 6.4zM8 6.4a1.6 1.6 0 1 0 0 3.2 1.6 1.6 0 0 0 0-3.2z"/></svg></button>
+  <div id="tooltip"></div>
+<!-- @end:chrome -->
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+/* =====================================================================
+   1. [TOPIC] THE RUNNING EXAMPLE: house prices, in units of 10,000 euros.
+      A: price from area alone, as a sum of 11 waves (the wiggly curve).
+      B: price from standardised features (area, distance, condition, street noise).
+      Every curve, weight, error and surface on screen is computed below, live.
+      The data is synthetic; the seed was picked so overfitting is easy to see.
+   ===================================================================== */
+/* deterministic random numbers, so the learner always gets the same houses */
+function rng(s) { return () => { s |= 0; s = s + 0x6D2B79F5 | 0; let q = Math.imul(s ^ s >>> 15, 1 | s); q = q + Math.imul(q ^ q >>> 7, 61 | q) ^ q; return ((q ^ q >>> 14) >>> 0) / 4294967296; }; }
+const gauss = r => Math.sqrt(-2 * Math.log(1 - r())) * Math.cos(2 * Math.PI * r());
+const meanOf = a => a.reduce((s, v) => s + v, 0) / a.length;
+function solveLin(A, b) {                       // Gauss-Jordan with pivoting
+  const M = A.map((r, i) => [...r, b[i]]), k = b.length;
+  for (let i = 0; i < k; i++) { let p = i; for (let r = i; r < k; r++) if (Math.abs(M[r][i]) > Math.abs(M[p][i])) p = r; [M[i], M[p]] = [M[p], M[i]];
+    for (let r = 0; r < k; r++) if (r !== i) { const f = M[r][i] / M[i][i]; for (let q = i; q <= k; q++) M[r][q] -= f * M[i][q]; } }
+  return M.map((r, i) => r[k] / r[i]);
+}
+/* One linear model on rows F (features) and targets Y. Objective: mean squared miss + λ·penalty(w). The intercept b is never penalised. */
+function makeModel(F, Y) {
+  const n = F.length, p = F[0].length, idx = [...Array(p).keys()], m = idx.map(j => meanOf(F.map(r => r[j]))), my = meanOf(Y);
+  const Z = F.map(r => r.map((v, j) => v - m[j])), G = idx.map(i => idx.map(j => meanOf(Z.map(z => z[i] * z[j])))), c = idx.map(j => meanOf(Z.map((z, i) => z[j] * (Y[i] - my))));
+  const ridge = l => solveLin(G.map((r, i) => r.map((v, j) => v + (i === j ? l : 0))), c);      // L2: (G + λI) w = c
+  const lasso = l => {                                                                          // L1: coordinate descent with the soft threshold
+    let w = Array(p).fill(0);
+    for (let it = 0; it < 50000; it++) { let d = 0;
+      for (let j = 0; j < p; j++) { let r = c[j]; for (let i = 0; i < p; i++) if (i !== j) r -= G[j][i] * w[i];
+        const v = Math.sign(r) * Math.max(Math.abs(r) - l / 2, 0) / G[j][j]; d = Math.max(d, Math.abs(v - w[j])); w[j] = v; }
+      if (d < 1e-9) break; }
+    return w; };
+  const bias = w => my - w.reduce((s, v, j) => s + v * m[j], 0), pred = (w, f) => bias(w) + w.reduce((s, v, j) => s + v * f[j], 0);
+  const mse = (w, F2 = F, Y2 = Y) => meanOf(F2.map((f, i) => (pred(w, f) - Y2[i]) ** 2));
+  const fit = (kind, l) => kind === 'none' || l === 0 ? ridge(0) : kind === 'l1' ? lasso(l) : ridge(l);
+  // the training runs: gradient step on the data loss, then the penalty's own step (L1: the soft threshold, which can land exactly on 0)
+  const train = (kind, l, w0, lr, steps) => { const path = [w0.slice()]; let w = w0.slice();
+    for (let k = 0; k < steps; k++) { const g = idx.map(i => 2 * (idx.reduce((s, j) => s + G[i][j] * w[j], 0) - c[i]) + (kind === 'l2' ? 2 * l * w[i] : 0));
+      w = w.map((v, i) => { const u = v - lr * g[i]; return kind === 'l1' ? Math.sign(u) * Math.max(Math.abs(u) - lr * l, 0) : u; }); path.push(w); }
+    return path; };
+  return { n, p, G, c, my, ridge, lasso, fit, bias, pred, mse, train };
+}
+const P2 = w => w.reduce((s, v) => s + v * v, 0), P1 = w => w.reduce((s, v) => s + Math.abs(v), 0);
+const logGrid = (a, b, n) => Array.from({ length: n }, (_, i) => a * (b / a) ** (i / (n - 1)));
+
+/* A. price from area, as a sum of 11 waves (scenes 1, 7, 10). Prices in units of 10,000 euros. */
+const KW = 11, truth = x => 14 + 26 * (1 - Math.exp(-2.6 * x)) / (1 - Math.exp(-2.6)), waves = x => Array.from({ length: KW }, (_, k) => -Math.cos((k + 1) * Math.PI * x));
+const areaOf = x => 40 + 160 * x;
+const DATA = (() => { const r = rng(346), n = 14, sg = 2.6, X = [], Y = [], XV = [], YV = [];
+  for (let i = 0; i < n; i++) X.push((i + .12 + .76 * r()) / n); for (const x of X) Y.push(truth(x) + sg * gauss(r));
+  for (let i = 0; i < n; i++) XV.push((i + .1 + .8 * r()) / n); for (const x of XV) YV.push(truth(x) + sg * gauss(r));
+  return { X, Y, XV, YV }; })();
+const WM = makeModel(DATA.X.map(waves), DATA.Y), FV = DATA.XV.map(waves);
+function wavesFit(kind, l) { const w = WM.fit(kind, l); return { kind, l, w, tr: WM.mse(w), va: WM.mse(w, FV, DATA.YV), pen: kind === 'l1' ? P1(w) : kind === 'l2' ? P2(w) : 0, nz: w.filter(v => v !== 0).length, f: x => WM.pred(w, waves(x)) }; }
+const LAMS = logGrid(0.01, 100, 49), SWEEP = { l2: LAMS.map(l => wavesFit('l2', l)), l1: LAMS.map(l => wavesFit('l1', l)) };
+const bestOf = a => a.reduce((m, f) => f.va < m.va ? f : m);
+const FIT0 = wavesFit('none', 0), BEST = { l2: bestOf(SWEEP.l2), l1: bestOf(SWEEP.l1) };
+
+/* B. price from standardised features (scenes 2–6, 8, 9): built so the unpenalised optimum is exactly wStar */
+function houses(seed, n, corr, wStar, noise, b = 20) {
+  const r = rng(seed), p = wStar.length, cols = [];
+  for (let j = 0; j <= p; j++) { let v = Array.from({ length: n }, () => gauss(r)); const mv = meanOf(v); v = v.map(x => x - mv);
+    for (const u of cols) { const d = meanOf(v.map((x, i) => x * u[i])); v = v.map((x, i) => x - d * u[i]); }
+    const s = Math.sqrt(meanOf(v.map(x => x * x))); cols.push(v.map(x => x / s)); }
+  const e = cols.pop(); cols[1] = cols[1].map((v, i) => corr * cols[0][i] + Math.sqrt(1 - corr * corr) * v);
+  const F = Array.from({ length: n }, (_, i) => cols.map(c => c[i]));
+  return { F, Y: F.map((f, i) => b + f.reduce((s, v, j) => s + v * wStar[j], 0) + noise * e[i]) };
+}
+const W4 = [3, -2, 1.5, -0.8], H4 = houses(5, 40, 0.5, W4, 0.5), M4 = makeModel(H4.F, H4.Y);
+const M2 = makeModel(H4.F.map(f => f.slice(0, 2)), H4.Y);                 // the same houses, only area and distance
+const TW = houses(9, 40, 0.95, [3.4, -0.4], 1.5), MT = makeModel(TW.F, TW.Y);   // twin features
+// a fair comparison: each penalty may give up the same amount of training accuracy
+const LAM1 = 2.4, wL1 = M4.lasso(LAM1), GIVE = M4.mse(wL1) - M4.mse(W4);
+const LAM2 = (() => { let a = 0, b = 50; for (let i = 0; i < 80; i++) { const q = (a + b) / 2; M4.mse(M4.ridge(q)) - M4.mse(W4) > GIVE ? b = q : a = q; } return (a + b) / 2; })(), wL2 = M4.ridge(LAM2);
+/* C. twenty features, three that matter (the transfer) */
+const T20 = (() => { const r = rng(12), p = 20, tw = Array(p).fill(0); tw[2] = 3; tw[8] = -2.2; tw[15] = 1.6;
+  const mk = n => { const F = Array.from({ length: n }, () => Array.from({ length: p }, () => gauss(r))); return { F, Y: F.map(f => 20 + f.reduce((s, v, j) => s + v * tw[j], 0) + 2 * gauss(r)) }; };
+  const a = mk(30), v = mk(200), M = makeModel(a.F, a.Y), pick = k => logGrid(0.01, 10, 31).map(l => { const w = M.fit(k, l); return { l, w, va: M.mse(w, v.F, v.Y), nz: w.filter(Boolean).length }; }).reduce((m, q) => q.va < m.va ? q : m);
+  const w0 = M.ridge(0); return { tw, none: { w: w0, va: M.mse(w0, v.F, v.Y) }, l2: pick('l2'), l1: pick('l1') }; })();
+/* D. the same houses with area written in units ten times smaller, so its numbers are ten times bigger */
+const SCALE = 10, MS = makeModel(H4.F.map(f => [f[0] * SCALE, ...f.slice(1)]), H4.Y), wMix = MS.lasso(LAM1).map((v, j) => j ? v : v * SCALE);
+
+const fmt = (v, d = 2) => { const s = Math.abs(v).toFixed(d); return (v < 0 && +s !== 0 ? '−' : '') + s; };
+const tx = (v, d = 2) => fmt(v, d).replace('−', '-');
+const lamFmt = l => l === 0 ? '0' : l < 0.1 ? l.toFixed(3) : l < 10 ? l.toFixed(2) : l.toFixed(0);
+
+/* the two-weight problem on the stage: data loss above its minimum, L(w) − L(w*) = (w − w*)ᵀ G (w − w*) */
+const PLANE = { house: { G: M2.G, w: M2.ridge(0), hs: 0.1 }, twin: { G: MT.G, w: MT.ridge(0), hs: 0.05 } };
+const rise = (pl, a, b) => { const d = a - pl.w[0], e = b - pl.w[1]; return pl.G[0][0] * d * d + 2 * pl.G[0][1] * d * e + pl.G[1][1] * e * e; };
+// the size of a point under each shape: circle ‖w‖₂, diamond ‖w‖₁, or in between while one morphs into the other
+const sizeOf = (a, b, p) => (Math.abs(a) ** p + Math.abs(b) ** p) ** (1 / p);
+const edgeR = (th, r, p, en) => { const c = Math.cos(th), s = Math.sin(th), k = r / sizeOf(c, s, p); if (en < 1e-3) return k;
+  const A = 0.5 / (r * r), B = 0.5 * (Math.abs(c) + Math.abs(s)) / r; return lerp0(k, (-B + Math.sqrt(B * B + 4 * A)) / (2 * A), en); };   // en: elastic net, half L1 + half L2
+const lerp0 = (a, b, q) => a + (b - a) * q;
+/* lowest data loss inside the allowed region of size r */
+function bestInside(pl, r, p, en = 0) {
+  const w = pl.w; if (en < 1e-3 && sizeOf(w[0], w[1], p) <= r) return w.slice();
+  let best = null; const tryP = (a, b) => { const v = rise(pl, a, b); if (!best || v < best[2] - 1e-12) best = [a, b, v]; };
+  if (p < 1.001 && en < 1e-3) {                                  // diamond: exact minimum on each straight edge, ends included
+    for (const [x0, y0, x1, y1] of [[r, 0, 0, r], [0, r, -r, 0], [-r, 0, 0, -r], [0, -r, r, 0]]) {
+      const dx = x1 - x0, dy = y1 - y0, ex = x0 - w[0], ey = y0 - w[1], G = pl.G;
+      const num = -(G[0][0] * ex * dx + G[0][1] * (ex * dy + ey * dx) + G[1][1] * ey * dy), den = G[0][0] * dx * dx + 2 * G[0][1] * dx * dy + G[1][1] * dy * dy, q = Math.max(0, Math.min(1, num / den));
+      tryP(q === 0 ? x0 : q === 1 ? x1 : x0 + q * dx, q === 0 ? y0 : q === 1 ? y1 : y0 + q * dy); }
+    return best.slice(0, 2).map(v => Math.abs(v) < 1e-9 ? 0 : v);
+  }
+  let th = 0; const at = q => { const k = edgeR(q, r, p, en); return [k * Math.cos(q), k * Math.sin(q)]; };
+  for (let i = 0; i < 360; i++) { const q = i / 360 * 2 * Math.PI, b0 = best && best[2]; tryP(...at(q)); if (best[2] !== b0) th = q; }
+  for (let s = Math.PI / 180; s > 1e-6; s *= 0.6) for (const q of [th - s, th + s]) { const b0 = best[2]; tryP(...at(q)); if (best[2] < b0) th = q; }
+  return best.slice(0, 2);
+}
+/* the minimum of loss + λ·penalty (kind 0 = squares, 1 = absolute values) */
+const jMin = (key, l, kind) => kind ? (key === 'twin' ? MT : M2).lasso(l) : (key === 'twin' ? MT : M2).ridge(l);
+
+/* the training runs of scene 6 (and 4): same houses, same start, same step size */
+const STEPS = 60, LR = 0.05, RUN = { none: M4.train('none', 0, W4, LR, STEPS), l2: M4.train('l2', LAM2, W4, LR, STEPS), l1: M4.train('l1', LAM1, W4, LR, STEPS) };
+const LAMW = 0.5, RUNW = M4.train('l2', LAMW, W4, LR, STEPS), wWk = RUNW[STEPS];            // a gentler L2 run for scene 4
+const WHUGE = M4.ridge(30), QUIZ5 = [2.4, 0, -1.3, 0, 0.7];
+const HOUSE = { x1: 1.5, x2: 1, b: 20 }, priceOf = (w1, w2) => HOUSE.b + w1 * HOUSE.x1 + w2 * HOUSE.x2;
+const euro = v => `€${Math.round(v * 10)}k`;
+const FN = ['area', 'distance', 'condition', 'noise'];
+const R0 = 3, SOL = { c3: bestInside(PLANE.house, R0, 2), c15: bestInside(PLANE.house, 1.5, 2), d3: bestInside(PLANE.house, R0, 1), d1: bestInside(PLANE.house, 1, 1) };
+const TR = 2.4, TS = { l1: bestInside(PLANE.twin, TR, 1), l2: bestInside(PLANE.twin, 1.45, 2) };
+const LWEAK = 0.03, LSTRONG = 30, FW = wavesFit('l2', LWEAK), FS = wavesFit('l2', LSTRONG);
+const TUG = 0.6;
+
+/* =====================================================================
+   2. [TOPIC] THE SCRIPT: beats, grouped into chapters.
+   ===================================================================== */
+const V = {
+  front: { az: 0, el: 0.1, dist: 9.6, tx: 0, ty: 2.1, tz: 0 }, near: { az: -0.22, el: 0.16, dist: 7.4, tx: 0.9, ty: 2.4, tz: 0 }, left: { az: 0.3, el: 0.2, dist: 8.6, tx: -0.7, ty: 2.1, tz: 0 },
+  land: { az: 0.78, el: 0.42, dist: 14, tx: -0.2, ty: 1.4, tz: -3.4 }, land2: { az: -0.7, el: 0.55, dist: 14, tx: 0.2, ty: 1.2, tz: -3.4 }, landTop: { az: 0.3, el: 0.95, dist: 13.5, tx: 0, ty: 1.5, tz: -3.2 },
+  net: { az: 0.18, el: 0.3, dist: 13, tx: -0.4, ty: 1.3, tz: 0 }, netL: { az: 0.35, el: 0.34, dist: 9.6, tx: -3, ty: 1.2, tz: 0 }, netL2: { az: -0.15, el: 0.4, dist: 9.6, tx: -2.6, ty: 1, tz: -0.4 }, netR: { az: 0.05, el: 0.24, dist: 9.4, tx: 2.4, ty: 1.6, tz: 0 },
+  bowl: { az: 0.55, el: 0.62, dist: 11, tx: 0, ty: 0.7, tz: 0 }, bowlLow: { az: 0.2, el: 0.36, dist: 10.5, tx: 0, ty: 1, tz: 0 }, bowlB: { az: -0.6, el: 0.5, dist: 10.5, tx: 0, ty: 0.8, tz: 0 }, top: { az: 0.0001, el: 1.4, dist: 10.6, tx: 0, ty: 0, tz: 0 }, topN: { az: 0.0001, el: 1.22, dist: 7.6, tx: -0.2, ty: 0.3, tz: 0.2 }, corner: { az: 0.35, el: 0.85, dist: 6, tx: -0.2, ty: 0.4, tz: 0 }, wall: { az: 0.75, el: 0.6, dist: 8.6, tx: 0, ty: 0.5, tz: 0 },
+  blocks: { az: 0.5, el: 0.7, dist: 8.6, tx: 0.2, ty: 0, tz: -0.2 }, blocks2: { az: -0.35, el: 0.85, dist: 8.6, tx: 0.3, ty: 0, tz: -0.4 }, blocks3: { az: 0.15, el: 1.1, dist: 8.2, tx: 0, ty: 0, tz: -0.5 },
+  trough: { az: 0.12, el: 0.36, dist: 10.6, tx: 0, ty: 1.1, tz: 0 }, trough2: { az: -0.18, el: 0.5, dist: 9.4, tx: 0, ty: 0.8, tz: 0 }, trough3: { az: 0.3, el: 0.42, dist: 7.6, tx: 1.8, ty: 0.7, tz: 0 },
+  bars: { az: 0.45, el: 0.42, dist: 11, tx: 0, ty: 0.4, tz: 0 }, bars2: { az: -0.35, el: 0.36, dist: 9.8, tx: 0, ty: 0.3, tz: 0.6 }, bars3: { az: 0.2, el: 0.62, dist: 11, tx: 0, ty: 0.2, tz: 0 }, bars1: { az: 0.3, el: 0.3, dist: 8.6, tx: 0, ty: 0.5, tz: 0 },
+};
+const CHAPTERS = ['The problem', 'Weights', 'The penalty', 'L2', 'L1', 'L1 vs L2', 'The λ lab', 'Twin features', 'Myths', 'Mental model', 'Test yourself'];
+const W1 = '<b class="cw">w₁</b>', W2 = '<b class="cw2">w₂</b>', LL = '<b class="cl">L</b>', LA = '<b class="cp">λ</b>', L2n = '<b class="cp">L2</b>', L1n = '<b class="cp">L1</b>';
+// one world is on stage at a time
+const on = k => ({ fitOp: 0, surfOp: 0, netOp: 0, bowlOp: 0, blkOp: 0, trOp: 0, barOp: 0, labOp: 0, [k]: 1 });
+const BEATS = [
+  { ch: 0, dur: 4.5, T: 1, set: { titleOp: 1, cam: V.front }, cap: '' },
+  { ch: 0, T: 2.5, set: { titleOp: 0, ...on('fitOp'), ptN: 1 }, code: 'waves',
+    cap: () => `${DATA.X.length} houses that were sold. Each <b class="cw">blue</b> dot is one: its area across, its price up. We want a rule that turns area into price, so we can price houses we haven't seen.` },
+  { ch: 0, T: 6, set: { draw: 1, cam: V.left },
+    cap: () => `So we give a model lots of freedom and one instruction: get close to these dots. Watch it bend, and bend again, until its average squared miss is just ${fmt(FIT0.tr)}. Impressive.` },
+  { ch: 0, T: 2.5, set: { valN: 1, cam: V.front },
+    cap: `Now the test that matters: houses the model has never seen, in <b class="cs">orange</b>. Same market, different sales.` },
+  { ch: 0, T: 2.5, set: { errOp: 1, cam: V.near },
+    cap: () => `Each <b class="cl">red square</b> is one squared miss. On these houses the average is ${fmt(FIT0.va, 1)}, more than ${Math.floor(FIT0.va / FIT0.tr / 10) * 10} times worse. And look where: in the very bends it added to reach the blue dots.` },
+  { ch: 0, T: 2.5, set: { errOp: 0, truOp: 1, cam: V.left, card: 'why', cardOp: 1 },
+    cap: `Behind this toy data is one gentle rise (<b class="cb">green</b>) plus random luck. The curve didn't learn only the rise. It memorised the luck too. That's called overfitting.` },
+  { ch: 0, T: 2, set: { cam: V.front, truOp: 0.35 },
+    cap: `So how do we push a model to keep the pattern and drop the luck, when we can't tell it which is which? One important answer is regularization.` },
+
+  { ch: 1, T: 2.5, set: { ...on('netOp'), net: 1, cam: V.netL, cardOp: 0, valN: 0, truOp: 0 }, code: 'model',
+    cap: `First, what would we even push on? Take a smaller model that prices a house from two facts: its <b class="cw">area</b>, and its <b class="cw2">distance</b> from the city centre.` },
+  { ch: 1, T: 3, set: { net: 2, card: 'm1', cardOp: 1, flow: 1, cam: V.netL },
+    cap: () => `Area comes in and is multiplied by a number, its weight ${W1}. Here ${W1} = ${W4[0]}: every step up in area adds ${W4[0]} to the price, in units of €10,000.` },
+  { ch: 1, T: 3, set: { net: 3, card: 'm2', flow: 2, cam: V.netL2 },
+    cap: () => `Distance has its own weight, ${W2} = −2. Negative, because the further out you live, the less you pay. The sign gives the direction, the size gives the strength.` },
+  { ch: 1, T: 3, set: { net: 4, card: 'm3', flow: 4, cam: V.netR },
+    cap: () => `Add both contributions to a baseline b, the price of an average house, and out comes the prediction: ${euro(priceOf(3, -2))}. That's the whole model.` },
+  { ch: 1, T: 2, set: { cam: V.net, flow: 6 }, exp: 'weights',
+    cap: `Try it: move the two weights and watch the pipes and the price. A thicker pipe means more influence, a fair comparison only because both features are on the same scale.` },
+  { ch: 1, T: 3, set: { ...on('fitOp'), labOp: 1, cardOp: 0, cam: V.front },
+    cap: `The wiggly curve is the same kind of model: a weighted sum, with 11 waves as its features. Its wild swings come from <b class="cw">big weights</b> on the fast waves. So that's what we should push on.` },
+
+  { ch: 2, T: 3, set: { ...on('bowlOp'), lossA: 1, mode: 'w', bw1: 3, bw2: -2, cam: V.bowl }, code: 'loss', role: 'bridge',
+    cap: () => `What did training ask for? Only a small error. Here is every pair (${W1}, ${W2}): the height is the <b class="cl">data loss</b>, and the best pair, (3, −2), sits at the bottom. Nothing here cares how big the weights are.` },
+  { ch: 2, T: 3, set: { lossA: 0, lam: 1, pk: 0, bw1: 0, bw2: 0, cam: V.bowlLow },
+    cap: `So add a second cost that looks only at the weights: the <b class="cp">penalty</b>. With both weights at zero it costs nothing. The further you go from zero, the more you pay.` },
+  { ch: 2, T: 5, set: { bw1: 4.4, cam: V.bowlB },
+    cap: `Push one weight up: 1, then 3, then beyond 4. The penalty climbs, and it climbs faster and faster.` },
+  { ch: 2, T: 5, set: { bw1: -2.4, cam: V.bowlLow },
+    cap: () => `Go to the negative side and it climbs just the same. The penalty ignores the sign: only the distance from zero counts. It also knows nothing about houses, so a high penalty doesn't mean bad predictions.` },
+  { ch: 2, T: 2.5, set: { lossA: 1, lam: 0, bw1: 3, bw2: -2, cam: V.bowl, eqOp: 1, jstep: 1 }, code: 'objective',
+    cap: `Now put the two together. This was the original goal: J, the thing training minimises, is just the <b class="cl">data loss</b>, how badly we predict the training houses.` },
+  { ch: 2, T: 3, set: { morph: 1, cam: V.bowlB }, role: 'derive', say: 'Then we add the penalty, P of w, multiplied by a number called lambda. Lambda is the exchange rate between the two: how much prediction accuracy one unit of penalty is worth.',
+    cap: `Then we add the <b class="cp">penalty P(w)</b>, times a number ${LA} (lambda). ${LA} is the exchange rate between the two: how much prediction accuracy one unit of penalty is worth.` },
+  { ch: 2, T: 6, set: { mode: 'lam', lam: 2, cam: V.bowl },
+    cap: () => `Turn ${LA} up and the landscape itself changes. The bottom of the bowl slides from the old best pair towards zero, and training simply follows it down.` },
+  { ch: 2, T: 2, set: { lam: 0, cam: V.bowlLow }, exp: 'lambda',
+    cap: `Try it. At ${LA} = 0 the penalty has no say and we're back where we started. The larger ${LA} gets, the more expensive big weights become.` },
+  { ch: 2, T: 3, set: { lam: 0.6, cam: V.bowlB, card: 'take', cardOp: 1 }, role: 'misconception',
+    cap: `Notice what regularization does not do: it doesn't grab a weight and set it to zero. It changes the goal, and the weights settle wherever the new goal is lowest.` },
+
+  { ch: 3, T: 2.5, set: { ...on('blkOp'), eqOp: 0, b1: 1, card: 'sq1', cam: V.blocks }, code: 'l2',
+    cap: () => `We've been vague about how the penalty is measured. There are two famous ways. ${L2n} squares each weight: ${W1} is 3, so it costs a 3 by 3 square, nine blocks.`, role: 'derive' },
+  { ch: 3, T: 2.5, set: { b2: 1, card: 'sq2', cam: V.blocks2 }, role: 'derive',
+    cap: () => `${W2} is −2. Squared, that's four. The minus sign is gone: plus two and minus two cost exactly the same.` },
+  { ch: 3, T: 2, set: { card: 'sq3', cam: V.blocks3 }, role: 'derive', say: 'Add them up: thirteen. With more weights you keep adding squares, and that sum is the whole L2 penalty. Its common name is ridge.',
+    cap: () => `Add them up: ${P2([3, -2])}. With more weights you keep adding squares, and that sum is the whole ${L2n} penalty. Its other name is ridge.` },
+  { ch: 3, T: 1.5, set: { cam: V.blocks }, cap: () => `Suppose training can shrink ${W1} from 3 to 2.`, tests: [1],
+    predict: { kind: 'numeric', q: 'w₁ goes from 3 to 2. By how much does the L2 penalty fall?', answer: () => 9 - 4, tol: 0.01, hint: 'Compare 3² with 2².', explain: '3² − 2² = 9 − 4 = 5. Shrinking a weight from 1 to 0 would save only 1² − 0² = 1.' } },
+  { ch: 3, T: 3, set: { cut: 1, card: 'cut', cam: V.blocks2 },
+    cap: `Five blocks gone for one step. The same step from 1 down to 0 saves only one block. So L2 cares most about the biggest weights, and hardly at all about ones that are already small.` },
+  { ch: 3, T: 2, set: { cut: 0, card: 'l2obj', cam: V.blocks3 }, say: 'Drop it into the objective: data loss, plus lambda times the sum of squares. Some libraries put a one half in front. That only rescales lambda. The idea is the same.',
+    cap: () => `Drop it into the objective: data loss plus ${LA} times the sum of squares. Some libraries put a ½ in front; that only rescales ${LA}. The idea is the same.` },
+  { ch: 3, T: 2, set: { ...on('barOp'), barSet: 'one', barN: 0, cardOp: 0, cam: V.bars1 }, code: 'train',
+    cap: `Now let it act. Here is a trained model with four features, each bar one weight: up for positive, down for negative. Then we switch the penalty on and keep training.` },
+  { ch: 3, T: 7, set: { barN: STEPS, cam: V.bars2 },
+    cap: `Watch: every weight gets shorter, and the <b class="cp">purple</b> part is what the penalty removed. The long bars lose the most. And training stops with every one of them still there.` },
+  { ch: 3, T: 2.5, set: { ...on('bowlOp'), plane: 'house', lossA: 1, lam: 0, mode: 'r', rr: 4.4, pp: 2, wallOp: 0, cam: V.top },
+    cap: `Here's another way to see it, from above. Each ring joins weight pairs with the same data loss, and the centre is the best solution without regularization.` },
+  { ch: 3, T: 3.5, set: { wallOp: 1, rr: R0, ringOp: 1, cam: V.wall }, code: 'budget',
+    cap: `A penalty works like a budget: the weights may only be so big. For L2 the allowed region is a <b class="cp">circle</b>, because all pairs with the same sum of squares lie the same distance from zero.` },
+  { ch: 3, T: 7, set: { rr: 1.5, cam: V.topN },
+    cap: `A stronger penalty means a smaller circle. The model takes the lowest loss it can still reach, where a ring just touches the wall. That point slides inwards, and both weights shrink.` },
+  { ch: 3, T: 3, set: { rr: 0.8, cam: V.corner, card: 'l2take', cardOp: 1 },
+    cap: () => `A circle is round, with no special points, so the touch lands somewhere along its side, almost never exactly on an axis. ${W2} gets small. It doesn't get to zero.` },
+
+  { ch: 4, T: 2.5, set: { ...on('blkOp'), flat: 0, card: 'abs0', cam: V.blocks }, code: 'l1',
+    cap: `So L2 shrinks everything and removes nothing. What if we'd like some features gone completely? Go back to the same two weights and change one thing: how we measure size.` },
+  { ch: 4, T: 3.5, set: { flat: 1, card: 'abs', cam: V.blocks2 }, role: 'derive', say: 'L1 doesn\'t square. It just takes the length: three blocks for the first weight, two for the second. Together, five. That\'s the L1 penalty, also called lasso.',
+    cap: () => `${L1n} doesn't square. It just takes the length: three blocks for ${W1}, two for ${W2}. Together, ${P1([3, -2])}. That's the L1 penalty, also called lasso.` },
+  { ch: 4, T: 2, set: { card: 'l1obj', cam: V.blocks3 },
+    cap: `The objective is built the same way, with absolute values where the squares were. It looks like a tiny change. It isn't, and the difference shows up close to zero.` },
+  { ch: 4, T: 2.5, set: { ...on('trOp'), twA: 1.2, twB: 1.2, cardOp: 0, cam: V.trough }, code: 'pull',
+    cap: `Follow one weight on its way to zero. On the left, the L2 cost of that weight; on the right, the L1 cost. The slope under the ball is how hard the penalty pulls.` },
+  { ch: 4, T: 8, set: { twA: 0.05, twB: 0.05, card: 'pull', cardOp: 1, cam: V.trough2 },
+    cap: `On the left the floor flattens out, so the pull fades as the weight gets small. On the right the slope never changes. L1 pulls just as hard on a tiny weight as on a big one.` },
+  { ch: 4, T: 2.5, set: { twA: 0, twB: 0, cam: V.trough3 },
+    cap: `And right at zero, L1 has a sharp corner. The slope is negative on one side and positive on the other, so both sides push the weight back into the corner.` },
+  { ch: 4, T: 2, set: { cam: V.trough, tug: 1, cardOp: 0 }, cap: () => `Now let the data pull too. This weight helps the predictions a little, so the <b class="cw">data</b> tugs it away from zero, with strength ${TUG}. L1 pulls back with 1.`, tests: [2],
+    predict: { q: `The data tugs with ${TUG}; near zero L1 pulls back with 1, L2 with twice the weight. Where do the two weights end up?`,
+      options: ['Both settle at small nonzero values', 'L2 settles at a small value, L1 stays at exactly zero', 'Both end at exactly zero, since both pull towards it'], correct: 1, retry: true,
+      whys: ['True for L2. But L1 pulls back harder than the data tugs, even for the tiniest weight, so it never leaves the corner.',
+        'Right: L2 has no pull at zero, so the weight moves until the two balance. L1’s pull is already stronger at zero, so nothing moves.',
+        'L2’s pull is zero at zero. With no pull to hold it, any tug from the data moves the weight away.'],
+      explain: () => `L2 balances where 2w = ${TUG}, so w = ${fmt(TUG / 2, 1)}. For L1 the tug (${TUG}) is weaker than the pull (1), so the weight stays in the corner, at exactly 0.` } },
+  { ch: 4, T: 3.5, set: { twA: TUG / 2, card: 'tug', cardOp: 1, cam: V.trough2 }, role: 'derive',
+    cap: () => `On the left the ball climbs until the two forces balance. On the right the tug is too weak to leave the corner. Not a small weight: exactly zero. That feature is out of the model.` },
+  { ch: 4, T: 2.5, set: { ...on('bowlOp'), rr: R0, pp: 2, cardOp: 0, cam: V.top },
+    cap: `The picture from above tells the same story. Same houses, same rings, same centre as before, and here is the L2 circle.` },
+  { ch: 4, T: 4, set: { pp: 1, cam: V.wall },
+    cap: `Switch to L1 and the circle becomes a <b class="cp">diamond</b>, because now the sum of the two lengths is what's limited. Its four corners lie exactly on the axes, where one weight is zero.` },
+  { ch: 4, T: 7, set: { rr: 1, cam: V.topN },
+    cap: () => `Shrink the budget as before and follow the touching point. It slides along the edge, and then it reaches the corner. There, ${W2} is exactly zero.` },
+  { ch: 4, T: 2.5, set: { cam: V.corner, rr: 0.8, card: 'l1take', cardOp: 1 },
+    cap: `And it stays there. A corner sticks out, so rings arriving from many different directions all touch it first. That's how L1 produces sparse models: some weights gone, the rest at work.` },
+  { ch: 4, T: 2, set: { cam: V.wall, rr: 2, cardOp: 0 }, exp: 'budget',
+    cap: `Try it: switch between the two shapes and change the budget. Watch when a weight reaches exactly zero, and when it only gets close.` },
+
+  { ch: 5, T: 2.5, set: { ...on('barOp'), barSet: 'three', barN: 0, cam: V.bars }, code: 'fair',
+    cap: `Time to put them side by side: no penalty at the back, then L2, then L1 in front. Same houses, same starting weights, same training steps.` },
+  { ch: 5, T: 2, set: { cam: V.bars3, card: 'fair', cardOp: 1 },
+    cap: `To keep it fair, both may give up the same amount of training accuracy. So neither is simply pushing harder. The only difference is how they spend it.` },
+  { ch: 5, T: 9, set: { barN: STEPS, cam: V.bars2, card: 'tab', tn: 2 },
+    cap: `Without a penalty nothing moves: those weights were already best for the training data. L2 shortens every bar at once. L1 keeps pulling just as hard on the short ones, until two of them run out.` },
+  { ch: 5, T: 2.5, set: { tn: 4, cam: V.bars },
+    cap: `Look at the result. L2 keeps all four features, each quieter. L1 has dropped distance and street noise completely, and kept more of area.` },
+  { ch: 5, T: 2, set: { tn: 6, cam: V.bars3 }, role: 'limit',
+    cap: `So L1 suits you when you want a simpler model with fewer active features. L2 suits you when many features each help a little. Neither is better in general: the data decides.` },
+
+  { ch: 6, T: 3, set: { ...on('fitOp'), labOp: 1, cardOp: 0, fk: 'none', lu: -3, valN: 1, cam: V.front }, code: 'sweep',
+    cap: `But does any of this fix the wiggly curve? Back to our houses, with its 11 weights on the right. ${LA} is zero, so the model only minimises its training error.` },
+  { ch: 6, T: 4, set: { fk: 'l2', lu: Math.log10(LWEAK), cam: V.left },
+    cap: `Add a small L2 penalty. The model begins to trade a bit of training accuracy for smaller weights, and the wildest swings calm down first. They were the most expensive ones.` },
+  { ch: 6, T: 4, set: { lu: Math.log10(BEST.l2.l), cam: V.front },
+    cap: () => `A little more. The training error is higher than before, yet the error on unseen houses has dropped from ${fmt(FIT0.va, 1)} to ${fmt(BEST.l2.va, 1)}. Worse on paper, better in the real world.` },
+  { ch: 6, T: 2, set: { cam: V.near }, cap: `If some penalty helps, would a lot more help a lot more?`, tests: [3],
+    predict: { q: () => `We raise λ from ${lamFmt(BEST.l2.l)} to ${LSTRONG}. What happens to the two errors?`,
+      options: ['Training error rises, but unseen error keeps falling', 'Both errors rise', 'Both errors fall, as the model gets simpler'], correct: 1, retry: true,
+      whys: ['That held while the penalty was removing noise. Once the noise is gone, it starts removing the pattern as well.',
+        'Right: now the weights that carry the real pattern are squeezed too, so the model misses everywhere.',
+        'Training error can only rise with λ: at λ = 0 it is already as low as this model can get.'],
+      explain: 'Both rise. The model becomes too simple to follow the real rise in price.' } },
+  { ch: 6, T: 5, set: { lu: Math.log10(LSTRONG), cam: V.left }, role: 'limit',
+    cap: `Far too strong. The curve is almost flat: it says nearly the same price for every house. That's underfitting. The goal was never the smallest weights, it was a useful balance.` },
+  { ch: 6, T: 5, set: { depth: 1, surfOp: 1, sk: 'l2', labOp: 0, lu: Math.log10(BEST.l2.l), cam: V.land },
+    cap: `Now line up the curves for every ${LA}, from weak in front to strong at the back. Wild ripples, then a smooth slope, then a flat plain. Dark means low error on unseen houses.` },
+  { ch: 6, T: 4, set: { fk: 'l1', sk: 'l1', lu: Math.log10(BEST.l1.l), cam: V.land2, labOp: 1 },
+    cap: () => `With L1 the same journey happens in a different way: waves switch off one by one. At its best ${LA}, only ${BEST.l1.nz} of the 11 are still in use. On this data that beats L2, because the true curve is simple.` },
+  { ch: 6, T: 2, set: { depth: 0, surfOp: 0, fk: 'user', cam: V.front }, tests: [3], tweak: true,
+    cap: `Your laboratory. Choose a penalty, move ${LA}, and find the setting with the lowest error on the <b class="cs">orange</b> houses. Everything is refitted live on the same data.` },
+
+  { ch: 7, T: 3, set: { ...on('bowlOp'), plane: 'twin', valN: 0, wallOp: 0, ringOp: 0, rr: 4, pp: 1, cam: V.bowl, card: 'twin', cardOp: 1 }, code: 'twin',
+    cap: `One more difference, and it matters in real data. Suppose two features say almost the same thing: living area and total area. They rise and fall together.` },
+  { ch: 7, T: 3, set: { cam: V.top },
+    cap: () => `The bowl turns into a long valley. Raise one weight, lower the other, and the loss barely changes. Without a penalty the model lands on a lopsided pair: ${fmt(PLANE.twin.w[0], 1)} and ${fmt(PLANE.twin.w[1], 1)}.` },
+  { ch: 7, T: 5, set: { wallOp: 1, ringOp: 1, rr: TR, cam: V.wall, card: 'twin1' },
+    cap: `L1's diamond meets the valley at a corner. It keeps one of the twins and drops the other completely.` },
+  { ch: 7, T: 5, set: { pp: 2, rr: 1.45, cam: V.topN, card: 'twin2' },
+    cap: `L2's circle meets it near the middle. It shares the work, giving both twins a similar weight.` },
+  { ch: 7, T: 2.5, set: { cam: V.bowlB }, role: 'limit',
+    cap: `These are tendencies, not laws. And which twin L1 keeps can flip with a slightly different set of houses, so "L1 dropped it" doesn't mean "it was useless".` },
+
+  { ch: 8, T: 3, set: { plane: 'house', pp: 1, rr: R0, cam: V.wall, card: 'myth1' }, role: 'misconception',
+    cap: () => `You can now take apart the usual myths. First: "L1 always makes zeros." With a generous budget the ring touches a flat edge, and both weights survive.` },
+  { ch: 8, T: 3, set: { ...on('barOp'), barSet: 'huge', barN: 0, card: 'myth2', cam: V.bars1 }, role: 'misconception',
+    cap: `Second: "L2 sets weights to zero." Here the L2 penalty is enormous. The bars are tiny, but look closely: every one of them is still there.` },
+  { ch: 8, T: 3, set: { ...on('fitOp'), surfOp: 1, sk: 'l2', fk: 'l2', depth: 1, lu: 1, card: 'myth3', cam: V.landTop }, role: 'misconception',
+    cap: `Third: "More is always better." Unseen error falls and then rises again. The dark band in the middle is the sweet spot, and past it the model underfits.` },
+  { ch: 8, T: 6, set: { lu: -2, card: 'myth4', cam: V.land }, role: 'misconception',
+    cap: `Fourth: "It improves training accuracy." The opposite: training error is lowest with no penalty at all. We give some of it up, hoping to do better on new data.` },
+  { ch: 8, T: 2, set: { ...on('barOp'), depth: 0, surfOp: 0, barSet: 'scaleA', barN: 0, cardOp: 0, cam: V.bars }, cap: `And one that bites in practice.`, tests: [4],
+    predict: { kind: 'error', q: () => `A classmate writes area in a unit ${SCALE} times smaller, so its numbers are ${SCALE} times bigger, and runs the same L1 penalty. What goes wrong?`,
+      options: ['Nothing: the unit only relabels the axis', 'Area now needs a tiny weight, so it almost escapes the penalty', 'Area now needs a huge weight, so it gets penalised much more'], correct: 1, retry: true,
+      whys: ['Without a penalty that would be true. The penalty, though, looks at the size of the weight, and that depends on the unit.',
+        'Right: bigger numbers need a smaller weight for the same effect, and a small weight costs almost nothing.',
+        'The other way round: the numbers got bigger, so the weight that multiplies them gets smaller.'],
+      explain: 'Bigger numbers need a smaller weight to do the same job, and the penalty only sees the weight.' } },
+  { ch: 8, T: 3.5, set: { barSet: 'scale', card: 'myth5', cardOp: 1, cam: V.bars2 }, role: 'misconception',
+    cap: `Same houses, same penalty, only the unit changed. Area now gets off almost free, and distance is back in the model. So put features on the same scale before you penalise them.` },
+  { ch: 8, T: 4, set: { ...on('bowlOp'), pp: 1, rr: 1.6, en: 1, card: 'prac', cam: V.topN },
+    cap: `Three habits: leave the baseline b out of the penalty, choose ${LA} on validation data, and if you want both effects, mix them. This rounded diamond is the elastic net.` },
+
+  { ch: 9, T: 4, set: { ...on('fitOp'), en: 0, fk: 'none', lu: -3, valN: 1, fin: 1, card: 'final', cam: V.front }, code: 'sklearn',
+    cap: `Back to where we began. The <b class="cl">red</b> curve has no penalty: it chases every blue dot. The two <b class="cp">purple</b> ones, L2 and L1, miss a few of those dots and follow the real rise instead.` },
+  { ch: 9, T: 2, set: { cam: V.left }, code: 'sklearn', codeOpen: true, lines: [5, 7], role: 'apply',
+    cap: `In practice it's two lines of scikit-learn. Watch the name: the library calls the strength alpha, and Ridge and Lasso each scale it differently, so the same number doesn't mean the same strength.` },
+  { ch: 9, T: 4, set: { ...on('bowlOp'), fin: 0, valN: 0, pp: 2, rr: 1.5, card: 'eqs', cardOp: 1, cam: V.wall }, codeOpen: false,
+    cap: `One idea, two shapes. A circle: the pull fades near zero, so weights shrink smoothly and stay. A diamond: the pull never fades and the corners sit on the axes, so weights can vanish.` },
+  { ch: 9, T: 2, set: { bowlOp: 0.15, wallOp: 0, ringOp: 0, cardOp: 0, mapOp: 1, cam: V.bowl }, role: 'connect',
+    cap: `Where it sits: it needs a loss and a way to minimise it. From here it leads to elastic net, to weight decay in neural networks, and to choosing ${LA} by cross-validation.` },
+
+  { ch: 10, T: 2.5, set: { ...on('fitOp'), mapOp: 0, valN: 1, cam: V.front }, cap: `Your turn to explain. Six questions, and the stage shows you each answer. Here's the first.`, tests: [3],
+    predict: { kind: 'concept', q: 'A model does extremely well on its training data but poorly on unseen data. What can help discourage the excess complexity?',
+      options: ['Increasing the number of weights', 'Regularization', 'Removing the validation dataset', 'Increasing the training error deliberately'], correct: 1,
+      whys: ['More weights give it more freedom to memorise.', 'Right: it charges for large weights, so memorising noise has to be worth the price.', 'Then you’d no longer see the problem. It would still be there.', 'Training error usually does rise a bit, but as a side effect. Raising it for its own sake teaches nothing.'],
+      explain: 'That gap is overfitting, and a penalty on the weights makes needless complexity expensive.' } },
+  { ch: 10, T: 5, set: { fk: 'l2', lu: Math.log10(BEST.l2.l), labOp: 1, cam: V.left },
+    cap: `The penalty makes each needless bend cost something. The bends that only served the noise weren't worth it, so they go.` },
+  { ch: 10, T: 2.5, set: { ...on('barOp'), barSet: 'quiz', barN: 0, cam: V.bars1 }, cap: `Second: L1 produced these five weights.`, tests: [2],
+    predict: { kind: 'concept', q: () => `L1 gives the weights [${QUIZ5.map(v => fmt(v, v ? 1 : 0)).join(', ')}]. What is interesting about this result?`,
+      options: ['Every weight has become smaller than one', 'Two weights have become exactly zero', 'The model has no prediction error', 'The model has stopped training'], correct: 1,
+      whys: ['Two of them are still larger than one in size: 2.4 and −1.3.', 'Right: two features have left the model. That is sparsity.', 'Weights alone don’t tell you the error, and a penalty usually adds a little.', 'Zero weights are a result of training, not a sign that it stopped.'],
+      explain: 'Two of the five are exactly zero, so the model uses only three features. That’s called a sparse model.' } },
+  { ch: 10, T: 2.5, set: { cam: V.bars3, zeroHi: 1 }, cap: `Two empty places: those features are switched off, and you can stop collecting them. A model with many exact zeros is called sparse.` },
+  { ch: 10, T: 2, set: { barSet: 'one', barN: 0, zeroHi: 0, cam: V.bars1 }, cap: `Third: here are our four weights again, and L2 is about to start.`, tests: [1, 2],
+    predict: { kind: 'predict', q: 'What is the typical behaviour of L2 regularization?', options: ['It removes all features', 'It increases every weight', 'It shrinks weights towards zero', 'It only changes the intercept'], correct: 2,
+      whys: ['Its pull fades near zero, so features rarely leave completely.', 'Bigger weights cost more, so it pushes the other way.', 'Right: and the largest ones shrink the most.', 'The intercept is usually the one thing it leaves alone.'],
+      explain: 'It shrinks weights towards zero, usually without reaching it.' } },
+  { ch: 10, T: 5, set: { barN: STEPS, cam: V.bars2 }, cap: `Every bar shorter, none gone. The pull weakens as a weight gets small, and it runs out before the weight does.` },
+  { ch: 10, T: 2.5, set: { ...on('fitOp'), fk: 'l2', lu: Math.log10(BEST.l2.l), cam: V.front }, cap: `Fourth: this is a good fit. Now imagine turning ${LA} far up.`, tests: [3],
+    predict: { kind: 'predict', q: 'What happens when λ becomes excessively large?', options: ['The model may underfit', 'The model always becomes more accurate', 'The regularization penalty disappears', 'The model memorizes every training example'], correct: 0,
+      whys: ['Right: it can’t afford the weights it needs to follow the pattern.', 'Only up to a point. Past it, both errors rise.', 'It takes over instead: it becomes almost all the model cares about.', 'That’s the other extreme, λ near zero.'],
+      explain: 'Weights become so expensive that even the useful ones are squeezed out.' } },
+  { ch: 10, T: 5, set: { lu: 2, labOp: 1, cam: V.near }, cap: `Flat. Every house gets nearly the same price. It has almost no weights left to describe the pattern with.` },
+  { ch: 10, T: 3, set: { ...on('bowlOp'), plane: 'house', wallOp: 1, ringOp: 0.01, pp: 1, rr: 2.6, cam: V.top }, cap: `Fifth: think about this shape.`, tests: [2],
+    predict: { kind: 'concept', q: 'Why can L1 produce exact zero coefficients more readily than L2?', options: ['Its constraint region is a diamond with corners on the axes', 'L1 never allows negative weights', 'L2 does not use weights', 'L1 does not require training'], correct: 0,
+      whys: ['Right: a corner on an axis is a point where one weight is exactly zero, and corners are touched easily.', 'It does allow them: only the size counts, not the sign.', 'Both penalise the same weights. Only the way of measuring size differs.', 'It is trained like any other model, with one more term in the objective.'],
+      explain: 'The corners sit on the axes, where one weight is zero, and they stick out towards the rings.' } },
+  { ch: 10, T: 6, set: { rr: 0.9, ringOp: 1, cam: V.corner }, cap: `The ring catches on the corner, and at that corner one weight is exactly zero. A circle has no corner to catch on.` },
+  { ch: 10, T: 3, set: { ...on('barOp'), barSet: 'true20', barN: 0, cam: V.bars1 }, cap: () => `Sixth, a new problem: ${T20.tw.length} features and only 30 examples. These are the true weights: just three features really matter. Of course, you wouldn't know which.`, role: 'transfer', tests: [4],
+    predict: { kind: 'apply', q: 'Many features, and you believe only a few are genuinely useful. Which technique is a reasonable starting point?', options: ['L1', 'L2', 'Neither technique can be used', 'Set every weight to one'], correct: 0,
+      whys: ['Right: it prefers sparse solutions, which matches what you believe. Then check it on validation data.', 'It can work, but it would keep a small weight on every useless feature.', 'Both can be used here. The question is which one fits your belief.', 'Then the model would learn nothing from the data.'],
+      explain: 'L1 encourages sparse solutions. Whether it actually helps is something to check on validation data.' } },
+  { ch: 10, T: 5, set: { barSet: 't20', cam: V.bars, card: 't20', cardOp: 1 },
+    cap: () => `L2, in the middle, keeps all ${T20.tw.length}. L1, in front, finds the three that matter, plus a few small extras: not perfect, but its error on unseen data is the lowest of the three.` },
+  { ch: 10, T: 3, set: { ...on('trOp'), cardOp: 0, tug: 0, twA: 0.6, twB: 0.6, cam: V.trough }, cap: `Last one, and the only one that really counts. No formulas.`, role: 'check', tests: [2, 4],
+    predict: { kind: 'explain', q: 'Explain to a friend the difference between L1 and L2, and why only one of them tends to produce exact zeros.',
+      points: ['both charge the model for large weights, so it only keeps what earns its price', 'L2’s pull fades as a weight gets small, so weights shrink but stay', 'L1’s pull stays the same all the way to zero (or: its diamond has corners on the axes), so weak weights end at exactly zero', 'L1 for few useful features, L2 when many help a little, and validation data decides'] } },
+  { ch: 10, T: 5, set: { twA: 0.12, twB: 0, cam: V.trough2 }, cap: `One last look. On the left the slope fades away before the weight reaches zero. On the right it never does, all the way into the corner. If you can say that in your own words, you've got it.` },
+  { ch: 10, dur: 14, T: 1.5, set: { trOp: 0, recapOp: 1 }, cap: `That's regularization: a price on large weights, and two ways to measure large.` },
+];
+const LINEAR = new Set(['barN', 'flow', 'draw']);
+const DEFAULTS = {
+  cam: V.front, titleOp: 0, recapOp: 0, mapOp: 0, card: '', cardOp: 0, eqOp: 0, jstep: 0, morph: 0, labOp: 0, tn: 0,
+  fitOp: 0, ptN: 0, valN: 0, draw: 0, errOp: 0, truOp: 0, fk: 'none', lu: -3, sk: 'l2', surfOp: 0, depth: 0, fin: 0,
+  netOp: 0, net: 0, flow: 0, nw1: 3, nw2: -2,
+  bowlOp: 0, plane: 'house', lossA: 1, lam: 0, pk: 0, mode: 'w', bw1: 3, bw2: -2, wallOp: 0, ringOp: 0, rr: 4, pp: 2, en: 0,
+  blkOp: 0, b1: 0, b2: 0, flat: 0, cut: 0, trOp: 0, twA: 1.2, twB: 1.2, tug: 0,
+  barOp: 0, barSet: 'one', barN: 0, zeroHi: 0,
+  fl: 0, flFocus: '', flStep: 0, flPad: 0,
+};
+const n4 = w => '[' + w.map(v => tx(v)).join(', ') + ']';
+const CODE = {
+  waves: ['The flexible model: 11 waves of the area', `import numpy as np
+k = np.arange(1, 12)
+def features(x):                 # x = area, scaled to 0..1
+    return -np.cos(np.pi * np.outer(x, k))   # (14, 11)
+F = features(x_train)
+Z, c = F - F.mean(0), y_train - y_train.mean()
+w = np.linalg.solve(Z.T @ Z, Z.T @ c)   # no penalty
+# train miss ${tx(FIT0.tr)}   unseen miss ${tx(FIT0.va)}`, { kind: 'educational' }],
+  model: ['Two features, two weights, one baseline', `b, w = 20.0, np.array([3.0, -2.0])
+x = np.array([1.5, 1.0])   # bigger and further out than average
+contrib = w * x            # [4.5, -2.0]
+y_hat = b + contrib.sum()  # ${tx(priceOf(3, -2), 1)}  (x 10,000 euros)`, { kind: 'educational' }],
+  loss: ['The data loss', `def data_loss(w, b):
+    r = b + X @ w - y          # one miss per house
+    return np.mean(r ** 2)
+
+# lowest at w = [3, -2]. The size of w plays no part`, { kind: 'educational' }],
+  objective: ['The regularized objective', `def J(w, b, lam):
+    return data_loss(w, b) + lam * P(w)
+
+# lam = 0   -> plain training
+# lam large -> big weights become expensive
+# b is not inside P: the baseline stays free`, { kind: 'educational' }],
+  l2: ['The L2 penalty (ridge)', `def P(w):
+    return np.sum(w ** 2)
+
+P(np.array([3, -2]))   # 9 + 4 = 13`, { kind: 'educational' }],
+  l1: ['The L1 penalty (lasso)', `def P(w):
+    return np.sum(np.abs(w))
+
+P(np.array([3, -2]))   # 3 + 2 = 5`, { kind: 'educational' }],
+  train: ['Training with the L2 penalty on', `lr, lam = ${LR}, ${LAMW}
+w = np.array([3, -2, 1.5, -0.8])   # already trained
+for step in range(${STEPS}):
+    g = 2 * X.T @ (X @ w + b - y) / n   # slope of the data loss
+    w = w - lr * (g + 2 * lam * w)      # plus the L2 pull
+# w = ${n4(wWk)}`, { kind: 'educational', note: 'X is centred, so the best b is simply the mean price' }],
+  budget: ['The same idea, written as a budget', `# minimise data_loss(w)
+# subject to  sum(w ** 2) <= t      (L2: a circle)
+#        or   sum(abs(w)) <= t      (L1: a diamond)
+#
+# every lam > 0 matches some budget t: larger lam, smaller t`, { kind: 'pseudo' }],
+  pull: ['How hard each penalty pulls on one weight', `def pull_l2(w): return 2 * w        # 1.2 -> 2.4,  0.05 -> 0.1
+def pull_l1(w): return np.sign(w)   # 1.2 -> 1,    0.05 -> 1
+
+# at w = 0:  L2 pull is 0
+#            L1 can hold any tug between -1 and +1`, { kind: 'educational' }],
+  fair: ['L1 training: shrink, then cut at zero', `lr, lam = ${LR}, ${LAM1}
+for step in range(${STEPS}):
+    u = w - lr * 2 * X.T @ (X @ w + b - y) / n
+    w = np.sign(u) * np.maximum(np.abs(u) - lr * lam, 0)
+# L1  w = ${n4(wL1)}
+# L2  w = ${n4(wL2)}   (lam = ${LAM2.toFixed(2)})`, { kind: 'educational', note: 'the max(…, 0) is the "soft threshold": it is what lets a weight land on exactly 0' }],
+  sweep: ['Refit for every lambda, score on unseen houses', `for lam in np.logspace(-2, 2, 49):
+    w = np.linalg.solve(Z.T @ Z / n + lam * np.eye(11), Z.T @ c / n)
+    val = np.mean((predict(x_val, w) - y_val) ** 2)
+# lam = 0       val = ${tx(FIT0.va)}
+# lam = ${BEST.l2.l.toFixed(2)}    val = ${tx(BEST.l2.va)}   <- best L2
+# lam = 100     val = ${tx(SWEEP.l2[48].va)}`, { kind: 'educational' }],
+  twin: ['Two features that say almost the same', `np.corrcoef(living, total)[0, 1]      # 0.95
+# no penalty   w = [ 3.40, -0.40]
+# L1 budget ${TR}  w = ${n4(TS.l1)}
+# L2 budget ${1.45}  w = ${n4(TS.l2)}`, { kind: 'educational' }],
+  sklearn: ['In practice: scikit-learn', `from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import StandardScaler
+from sklearn.linear_model import Ridge, Lasso
+
+n = len(y)
+ridge = make_pipeline(StandardScaler(), Ridge(alpha=n * lam))
+lasso = make_pipeline(StandardScaler(), Lasso(alpha=lam / 2))`, { kind: 'library', note: 'Ridge uses the summed squared error, Lasso half the mean, so matching our λ takes n·λ and λ/2. Pick λ with RidgeCV / LassoCV.' }],
+};
+
+const TEACH = {
+  name: 'L1 and L2 regularization', subject: 'ml',
+  objectives: [
+    'compute the L1 and L2 penalty of a set of weights by hand, and say which weight is cheapest to shrink',
+    'explain, from the pull near zero or from the shapes, why L1 gives exact zeros and L2 usually does not',
+    'predict what raising λ does to the weights, the training error and the error on unseen data',
+    'choose between L1 and L2 for a problem, and spot when unscaled features spoil the penalty',
+  ],
+  why: 'A flexible model that only minimises training error memorises noise, so it predicts unseen data badly.',
+  what: 'An extra term in the training objective, λ·P(w), that charges the model for large weights: squares for L2, absolute values for L1.',
+  how: 'Training minimises data loss plus penalty, so each weight settles where the data’s tug and the penalty’s pull balance. L2’s pull fades near zero, L1’s does not.',
+  stages: [['hook', 'problem'], 'build', ['intuition', 'formal'], ['example', 'formal'], ['example', 'mechanism'], 'mechanism', ['mechanism', 'limits'], 'limits', 'limits', 'apply', 'consolidate'],
+  skip: {},
+  examples: { worked: 'house prices with w = (3, −2): both penalties, both budgets, then the four-weight training run',
+    contrast: 'the same weights, houses and rings under the circle and the diamond', edge: 'λ = 30 underfits; twin features; an unscaled area',
+    transfer: '20 features and 30 examples, where only three matter' },
+  misconceptions: [
+    { belief: 'L1 always makes some weights zero', fix: 'the diamond with a generous budget: the ring touches an edge' },
+    { belief: 'L2 sets weights to zero', fix: 'the bars at a huge λ: tiny, all present' },
+    { belief: 'stronger regularization is always better', fix: 'the landscape of curves over λ with its dark band in the middle' },
+    { belief: 'regularization improves training accuracy', fix: 'the training error rising along λ in the same landscape' },
+    { belief: 'features can be penalised without looking at their scale', fix: 'the find-the-mistake checkpoint, then the two rows of bars' },
+  ],
+  analogy: null,
+  simplified: ['synthetic houses, seed picked to make overfitting visible', 'linear models with 2, 4, 11 or 20 weights', 'one validation set instead of cross-validation plus a separate test set'],
+  connects: {
+    needs: [{ name: 'Loss function', why: 'the training error we trade against' }, { name: 'Gradient descent', why: 'what follows the changed landscape down' }, { name: 'Bias and variance', why: 'why a bit more training error can pay off' }],
+    next: [{ name: 'Elastic net', why: 'L1 and L2 mixed' }, { name: 'Weight decay', why: 'the L2 pull inside neural-network training' }, { name: 'Cross-validation', why: 'the usual way to choose λ' }],
+  },
+};
+
+
+/* @engine:timeline */
+/* ml-explainer engine: TIMELINE MATHS. The scene is a pure function of time.
+   Needs from the topic (declared earlier): BEATS, DEFAULTS. Optional: LINEAR (Set of keys that advance linearly).
+   Edit here, then run scripts/sync-engine.mjs. */
+const plain = c => String(typeof c === 'function' ? c() : c).replace(/<[^>]+>/g, '');
+// narration: per-beat audio baked in by scripts/voice.mjs (a JSON script element with id mlx-voice). Optional.
+const VOICE = (() => { try { const v = document.getElementById('mlx-voice'); return v ? JSON.parse(v.textContent) : null; } catch { return null; } })();
+const starts = []; let TOTAL = 0;
+// dur defaults to reading time: max(T + 2.5, characters / 16 + 1.5). With narration, a beat also lasts its clip + 0.9 s.
+BEATS.forEach((b, i) => {
+  b.T = b.T ?? 1.5; b.dur = b.dur ?? Math.round(Math.max(b.T + 2.5, plain(b.cap).length / 16 + 1.5));
+  const vd = VOICE && VOICE.clips[i] && VOICE.clips[i].dur; if (vd) b.dur = Math.max(b.dur, Math.ceil((vd + 0.9) * 2) / 2);
+  starts.push(TOTAL); TOTAL += b.dur;
+});
+const ends = []; {
+  let prev = { ...DEFAULTS };
+  BEATS.forEach((b, i) => { const e = { ...prev, ...b.set }; ends.push(e); prev = e; });
+}
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const ease = t => t < .5 ? 4*t*t*t : 1 - Math.pow(-2*t + 2, 3) / 2;
+const lerp = (a, b, t) => a + (b - a) * t;
+const LINEAR_KEYS = typeof LINEAR !== 'undefined' ? LINEAR : new Set();
+function beatAt(t) { let i = 0; while (i < BEATS.length - 1 && t >= starts[i + 1]) i++; return i; }
+
+// cameras are objects of numbers; 'z' (2D zoom) and 'dist' (3D distance) interpolate in log space so zooms feel even
+function lerpCam(a, b, q) {
+  const c = {};
+  for (const k in b) c[k] = (k === 'z' || k === 'dist') && a[k] > 0 && b[k] > 0 ? Math.exp(lerp(Math.log(a[k]), Math.log(b[k]), q)) : lerp(a[k] ?? b[k], b[k], q);
+  return c;
+}
+function stateAt(t) {
+  const i = beatAt(t), beat = BEATS[i], local = t - starts[i];
+  const from = i === 0 ? DEFAULTS : ends[i - 1], to = ends[i];
+  const ql = clamp(local / beat.T, 0, 1), q = ease(ql);
+  const S = { beat: i, local };
+  for (const k in to) {
+    const a = from[k], b = to[k];
+    if (k === 'cam') S.cam = lerpCam(a, b, q);
+    else if (typeof b === 'string' || typeof b === 'boolean') S[k] = b;
+    else if (k === 'pathN') S.pathN = lerp(from.pathKey === to.pathKey ? a : 0, b, ql);   // steps advance at a steady rate; a new path starts at 0
+    else if (LINEAR_KEYS.has(k)) S[k] = lerp(a, b, ql);
+    else S[k] = lerp(a, b, q);
+  }
+  return S;
+}
+/* @end:timeline */
+/* @engine:dom */
+/* ml-explainer engine: DOM + SVG helpers, tooltip, KaTeX, hero transform.
+   Edit here, then run scripts/sync-engine.mjs. */
+const $ = id => document.getElementById(id);
+const NS = 'http://www.w3.org/2000/svg';
+const svgEl = (tag, attrs, parent) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); parent && parent.appendChild(e); return e; };
+const attr = (e, a) => { for (const k in a) e.setAttribute(k, a[k]); return e; };
+function setOp(el, v) { el.style.opacity = v; el.classList.toggle('hidden', v < 0.01); }
+const tex = (src, opt = {}) => window.katex ? katex.renderToString(src, { throwOnError: false, ...opt }) : src;
+const REDUCED = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+
+const tooltip = $('tooltip');
+function showTip(html, x, y) {
+  tooltip.innerHTML = html; tooltip.style.opacity = 1;
+  tooltip.style.left = Math.max(8, Math.min(x + 14, innerWidth - tooltip.offsetWidth - 8)) + 'px';
+  tooltip.style.top = Math.min(y + 14, innerHeight - tooltip.offsetHeight - 8) + 'px';
+}
+function hideTip() { tooltip.style.opacity = 0; }
+
+/* a panel can fly to the centre of the screen and back (h: 0 → 1) */
+function heroTransform(el, h) {
+  if (h < 0.001) { el.style.transform = ''; return; }
+  const W = innerWidth, Hh = innerHeight, w = el.offsetWidth, hh = el.offsetHeight, r = el.getBoundingClientRect();
+  const cur = new DOMMatrixReadOnly(getComputedStyle(el).transform === 'none' ? undefined : getComputedStyle(el).transform);
+  const left = r.left - cur.e, top = r.top - cur.f;   // untransformed position
+  const s = Math.min(2.3, (W * 0.72) / w, (Hh * 0.52) / hh);
+  const dx = W / 2 - s * w / 2 - left, dy = Hh * 0.40 - s * hh / 2 - top;
+  const e = ease(h); el.style.transform = `translate(${dx * e}px, ${dy * e}px) scale(${1 + (s - 1) * e})`;
+}
+/* @end:dom */
+/* @engine:stage3d */
+/* ml-explainer engine: 3D STAGE (Three.js). Renderer with a no-WebGL fallback, camera + OrbitControls hand-off,
+   lights, thick rods/arrows, label projection, resize. Needs: <canvas id="gl">, THREE and OrbitControls imported.
+   Cameras are { az, el, dist, tx, ty, tz } (spherical around a target). Edit here, then run scripts/sync-engine.mjs. */
+const canvas = $('gl');
+let renderer;
+try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true }); }
+catch (e) {
+  window.__noWebGL = true;
+  $('app').innerHTML = `<div style="position:absolute;inset:0;display:grid;place-items:center;padding:24px;text-align:center">
+    <div><h2 style="margin:0 0 8px">This explainer needs WebGL (3D graphics)</h2>
+    <p style="color:#8b95a3;max-width:520px">Your browser has WebGL turned off or unavailable. Open this file in an up-to-date Chrome, Firefox or Edge with hardware acceleration turned on.</p></div></div>`;
+  throw e;
+}
+renderer.setPixelRatio(Math.min(2, devicePixelRatio));
+renderer.setClearColor(0x0b0d10);
+const scene = new THREE.Scene();
+scene.fog = new THREE.Fog(0x0b0d10, 30, 60);
+const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 200);
+const controls = new OrbitControls(camera, canvas);
+controls.enableDamping = true; controls.dampingFactor = 0.08;
+controls.minDistance = 2.5; controls.maxDistance = 60; controls.maxPolarAngle = Math.PI * 0.495;
+scene.add(new THREE.AmbientLight(0xffffff, 0.55));
+{ const sun = new THREE.DirectionalLight(0xffffff, 1.0); sun.position.set(4, 10, 6); scene.add(sun);
+  const rim = new THREE.DirectionalLight(0x88aaff, 0.35); rim.position.set(-6, 4, -6); scene.add(rim); }
+
+const basic = (color, op = 1) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity: op });
+function setMatOp(mat, op, base = 1) { mat.opacity = op * base; mat.visible = op > 0.005; }
+const v3 = (x, y, z) => new THREE.Vector3(x, y, z);
+
+/* rods & arrows: thick lines that work everywhere (WebGL lines are 1px) */
+const CYL = new THREE.CylinderGeometry(1, 1, 1, 10, 1).translate(0, 0.5, 0);
+const CONE = new THREE.ConeGeometry(1, 1, 16).translate(0, 0.5, 0);
+const UP = new THREE.Vector3(0, 1, 0), tmpV = new THREE.Vector3();
+function makeRod(color, r = 0.02, mat) {
+  const mesh = new THREE.Mesh(CYL, mat || basic(color));
+  return { mesh, set(a, b, rr = r) {
+    tmpV.subVectors(b, a); const len = tmpV.length();
+    mesh.position.copy(a); mesh.scale.set(rr, Math.max(len, 1e-4), rr);
+    if (len > 1e-6) mesh.quaternion.setFromUnitVectors(UP, tmpV.divideScalar(len));
+  } };
+}
+function makeArrow(color, r = 0.035) {
+  const mat = basic(color), group = new THREE.Group();
+  const shaft = new THREE.Mesh(CYL, mat), head = new THREE.Mesh(CONE, mat); group.add(shaft, head);
+  return { group, mat, set(a, b) {
+    tmpV.subVectors(b, a); const len = tmpV.length(), hl = Math.min(0.28, len * 0.4);
+    group.position.copy(a); if (len > 1e-6) group.quaternion.setFromUnitVectors(UP, tmpV.clone().divideScalar(len));
+    shaft.scale.set(r, Math.max(len - hl, 1e-4), r); head.position.y = len - hl; head.scale.set(r * 2.6, hl, r * 2.6);
+  } };
+}
+
+/* camera: scripted until the viewer grabs it; reset (button or R) blends back over 0.9 s */
+let userCam = false, camBlend = null;
+controls.addEventListener('start', () => { userCam = true; camBlend = null; $('viewbtn').classList.add('on'); const h = $('hint'); if (h) h.style.opacity = 0; });
+function camPose() {
+  const tg = controls.target, d = camera.position.clone().sub(tg), dist = d.length();
+  return { az: Math.atan2(d.x, d.z), el: Math.asin(clamp(d.y / dist, -1, 1)), dist, tx: tg.x, ty: tg.y, tz: tg.z };
+}
+function resetView() { if (!userCam) return; camBlend = REDUCED ? null : { from: camPose(), t0: performance.now() }; userCam = false; $('viewbtn').classList.remove('on'); }
+function applyCam(c) {
+  if (userCam) { controls.update(); return; }
+  if (camBlend) {
+    const k = ease(clamp((performance.now() - camBlend.t0) / 900, 0, 1)), f = camBlend.from;
+    let daz = c.az - f.az; daz = Math.atan2(Math.sin(daz), Math.cos(daz));
+    c = { az: f.az + daz * k, el: lerp(f.el, c.el, k), dist: lerp(f.dist, c.dist, k), tx: lerp(f.tx, c.tx, k), ty: lerp(f.ty, c.ty, k), tz: lerp(f.tz, c.tz, k) };
+    if (k >= 1) camBlend = null;
+  }
+  controls.target.set(c.tx, c.ty, c.tz);
+  camera.position.set(c.tx + c.dist * Math.cos(c.el) * Math.sin(c.az), c.ty + c.dist * Math.sin(c.el), c.tz + c.dist * Math.cos(c.el) * Math.cos(c.az));
+  camera.lookAt(controls.target);
+}
+
+/* labels: posFn returns a THREE.Vector3 in world space */
+const projV = new THREE.Vector3();
+function labelScreen(p) {
+  projV.copy(p).project(camera);
+  if (projV.z > 1) return null;
+  const w = canvas.clientWidth || innerWidth;   // the canvas narrows while the code panel is open
+  return { x: (projV.x + 1) / 2 * w, y: (1 - projV.y) / 2 * innerHeight };
+}
+
+/* picking: ray from a pointer event */
+const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+function pick(e) {
+  const r = canvas.getBoundingClientRect(); ndc.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1);
+  ray.setFromCamera(ndc, camera);
+}
+
+function stageResize() {
+  const w = canvas.clientWidth || innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h;
+  camera.fov = w < h ? 58 : 42; camera.updateProjectionMatrix();
+}
+function stageRender() { renderer.render(scene, camera); }
+/* @end:stage3d */
+/* =====================================================================
+   4. [TOPIC] THE SCENE OBJECTS: six small worlds, one on stage at a time
+   ===================================================================== */
+const COL = { w: 0x58C4DD, w2: 0x5CD0B3, good: 0x83C167, loss: 0xFC6255, val: 0xFF9F43, pen: 0xc792ea, grey: 0x5b6472, white: 0xffffff };
+const ramp = stops => { const S = stops.map(([p, c]) => [p, new THREE.Color(c)]); return (q, out) => { q = clamp(q, 0, 1); for (let i = 1; i < S.length; i++) if (q <= S[i][0]) return out.copy(S[i - 1][1]).lerp(S[i][1], (q - S[i - 1][0]) / (S[i][0] - S[i - 1][0])); return out.copy(S[S.length - 1][1]); }; };
+const lossRamp = ramp([[0, '#0f3a48'], [0.35, '#256f86'], [0.65, '#7d5aa6'], [1, '#FC6255']]), penRamp = ramp([[0, '#241a33'], [0.45, '#7d5aa6'], [1, '#c792ea']]);
+const tmpC = new THREE.Color();
+// a world is a group whose materials share one opacity
+function world() { const g = new THREE.Group(); scene.add(g); return g; }
+function mat(kind, o) { const base = o.opacity ?? 1, m = new THREE[kind]({ ...o, transparent: true, opacity: base }); m.userData.base = base; return m; }
+const solid = (color, o = {}) => mat('MeshStandardMaterial', { color, roughness: 0.6, metalness: 0, emissive: color, emissiveIntensity: 0.18, ...o });
+const flatM = (color, o = {}) => mat('MeshBasicMaterial', { color, side: THREE.DoubleSide, ...o });
+function fade(g, op) { g.visible = op > 0.005; if (!g.visible) return; g.traverse(o => { const m = o.material; if (!m || !m.userData) return; const b = (m.userData.base ?? 1) * (m.userData.k ?? 1); m.opacity = b * op; if (!m.userData.noDepth) m.depthWrite = b * op > 0.95; }); }
+const BOX = new THREE.BoxGeometry(1, 1, 1), SPH = new THREE.SphereGeometry(1, 24, 16);
+const add = (g, geo, m) => { const o = new THREE.Mesh(geo, m); g.add(o); return o; };
+function gridLines(g, x0, x1, z0, z1, step, y = 0, color = 0x2b323c) { const p = []; for (let x = x0; x <= x1 + 1e-6; x += step) p.push(x, y, z0, x, y, z1); for (let z = z0; z <= z1 + 1e-6; z += step) p.push(x0, y, z, x1, y, z);
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); const o = new THREE.LineSegments(geo, mat('LineBasicMaterial', { color })); g.add(o); return o; }
+// a strip between two polylines of N points, updated in place
+function strip(g, N, m) { const geo = new THREE.BufferGeometry(), pos = new Float32Array(N * 6), idx = []; for (let i = 0; i < N - 1; i++) { const a = 2 * i; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setIndex(idx); const o = add(g, geo, m); o.frustumCulled = false;
+  return { o, geo, set(fn) { for (let i = 0; i < N; i++) { const q = fn(i); pos.set(q, i * 6); } geo.attributes.position.needsUpdate = true; geo.computeVertexNormals(); }, upto(q) { geo.setDrawRange(0, Math.floor(clamp(q, 0, 1) * (N - 1)) * 6); } }; }
+
+/* ---- fit: houses and curves. x = area, y = price, depth = log λ ---- */
+const gFit = world(), fx = x => (x - 0.5) * 9, fy = y => (y - 5) * 0.1, DEEP = 8, uOf = lu => clamp((lu + 2) / 4, 0, 1);
+{ const back = add(gFit, new THREE.PlaneGeometry(9.6, 4.6), flatM(0x11161d, { opacity: 0.9 })); back.position.set(0, 2.2, -0.25); back.name = 'back'; }
+const fitBack = gFit.getObjectByName('back'), fitGrid = (() => { const g = new THREE.Group(); gFit.add(g); const p = []; for (let y = 0; y <= 4.01; y += 1) p.push(-4.8, y + 0.5, -0.2, 4.8, y + 0.5, -0.2); for (let x = 0; x <= 1.001; x += 0.25) p.push(fx(x), 0, -0.2, fx(x), 4.5, -0.2);
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.add(new THREE.LineSegments(geo, mat('LineBasicMaterial', { color: 0x2b323c }))); return g; })();
+const NC = 181, fitNow = new THREE.Group(); gFit.add(fitNow);
+function curve(color, w = 0.045, z = 0.02) { const m = flatM(color), s = strip(fitNow, NC, m); return { m, s, set(f, op, upto = 1) { m.userData.k = op; s.o.visible = op > 0.01; if (!s.o.visible) return;
+  s.set(i => { const x = i / (NC - 1), h = 0.004, y = fy(f(x)), sl = (fy(f(Math.min(1, x + h))) - fy(f(Math.max(0, x - h)))) / (fx(Math.min(1, x + h)) - fx(Math.max(0, x - h))), L = Math.hypot(1, sl), a = -sl / L * w, b = w / L; return [fx(x) + a, y + b, z, fx(x) - a, y - b, z]; }); s.upto(upto); } }; }
+const under = strip(fitNow, NC, flatM(COL.w, { opacity: 0.32 })), cvMain = curve(COL.w, 0.055, 0.04), cvTrue = curve(COL.good, 0.045, 0.03), cvGhost = curve(COL.loss, 0.032, 0.02), cvB = curve(COL.pen, 0.05, 0.05), cvC = curve(0x9A72AC, 0.05, 0.06);
+const mTr = solid(COL.w, { emissiveIntensity: 0.45 }), mVa = solid(COL.val, { emissiveIntensity: 0.45 }), mErr = flatM(COL.loss, { opacity: 0.38 }), mErrL = flatM(COL.loss);
+const trPts = DATA.X.map((x, i) => { const o = add(fitNow, SPH, mTr); o.position.set(fx(x), fy(DATA.Y[i]), 0.1); o.userData = { set: 'training', i }; return o; });
+const vaPts = DATA.XV.map((x, i) => { const o = add(fitNow, SPH, mVa); o.position.set(fx(x), fy(DATA.YV[i]), 0.1); o.userData = { set: 'unseen', i }; return o; });
+const errSq = DATA.XV.map(() => ({ q: add(fitNow, new THREE.PlaneGeometry(1, 1), mErr), l: add(fitNow, BOX, mErrL) }));
+// every fitted curve at once: one row per λ, height = price, colour = error on unseen houses
+const SX = 91, SURF = {}, vaT = v => Math.log(v / BEST.l1.va) / Math.log(48 / BEST.l1.va);
+for (const k of ['l2', 'l1']) { const rows = SWEEP[k], geo = new THREE.PlaneGeometry(1, 1, SX - 1, rows.length - 1), P = geo.attributes.position, C = [];
+  rows.forEach((f, r) => { for (let i = 0; i < SX; i++) { P.setXYZ(r * SX + i, fx(i / (SX - 1)), fy(f.f(i / (SX - 1))), -DEEP * r / (rows.length - 1)); lossRamp(vaT(f.va), tmpC); C.push(tmpC.r, tmpC.g, tmpC.b); } });
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); geo.computeVertexNormals();
+  const g = new THREE.Group(); gFit.add(g); const m = mat('MeshStandardMaterial', { vertexColors: true, roughness: 0.7, side: THREE.DoubleSide }), o = add(g, geo, m); o.userData.sweep = k;
+  const lp = []; rows.forEach((f, r) => { if (r % 4) return; for (let i = 0; i < SX - 1; i++) for (const j of [i, i + 1]) lp.push(P.getX(r * SX + j), P.getY(r * SX + j) + 0.012, P.getZ(r * SX + j)); });
+  const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute(lp, 3)); const lm = mat('LineBasicMaterial', { color: 0xffffff, opacity: 0.3 }); g.add(new THREE.LineSegments(lg, lm)); SURF[k] = { g, m, lm, o }; }
+const fitCache = new Map();
+function fitAt(kind, lu) { const l = kind === 'none' || lu <= -2.6 ? 0 : 10 ** lu; if (!l) return FIT0; const key = kind + lu.toFixed(3); let f = fitCache.get(key); if (!f) { f = wavesFit(kind, 10 ** +lu.toFixed(3)); if (fitCache.size > 1500) fitCache.clear(); fitCache.set(key, f); } return f; }
+
+/* ---- net: the pricing machine ---- */
+const gNet = world(); gridLines(gNet, -7, 7, -3.5, 3.5, 0.5);
+const nHouse = new THREE.Group(); gNet.add(nHouse);
+{ const plot = add(nHouse, BOX, solid(COL.w, { opacity: 0.85 })); plot.scale.set(2.1, 0.06, 1.9); plot.position.y = 0.04; const b = add(nHouse, BOX, solid(0xd7dae0, { emissiveIntensity: 0.05 })); b.scale.set(1.3, 0.9, 1.1); b.position.y = 0.52;
+  const roof = add(nHouse, new THREE.ConeGeometry(1.08, 0.75, 4), solid(0x8b95a3, { emissiveIntensity: 0.05 })); roof.rotation.y = Math.PI / 4; roof.position.y = 1.35; nHouse.position.set(-5.4, 0, 0.9); }
+const nCity = new THREE.Group(); gNet.add(nCity);
+for (const [x, z, h] of [[-0.5, 0, 1.2], [0, -0.35, 1.9], [0.45, 0.1, 1.4], [0.05, 0.45, 0.9]]) { const o = add(nCity, BOX, solid(0x8b95a3, { emissiveIntensity: 0.05 })); o.scale.set(0.38, h, 0.38); o.position.set(x, h / 2, z); } nCity.position.set(-5.4, 0, -2.7);
+const mRoad = solid(COL.w2), road = add(gNet, BOX, mRoad); road.scale.set(0.16, 0.05, 2.1); road.position.set(-5.4, 0.05, -1.2);
+const NP = { f1: v3(-2.6, 1.9, 0.9), f2: v3(-2.6, 0.7, -1.2), s: v3(0.6, 1.4, 0), t: v3(2.0, 1.4, 0) };
+const mW1 = solid(COL.w, { emissiveIntensity: 0.35 }), mW2 = solid(COL.w2, { emissiveIntensity: 0.35 }), mSum = solid(0xffffff, { emissiveIntensity: 0.25 });
+const nF1 = add(gNet, SPH, mW1), nF2 = add(gNet, SPH, mW2), nS = add(gNet, SPH, mSum); nF1.position.copy(NP.f1); nF2.position.copy(NP.f2); nS.position.copy(NP.s); nF1.scale.setScalar(0.34); nF2.scale.setScalar(0.34);
+const pipe = m => { const r = makeRod(0, 0.1, m); gNet.add(r.mesh); return r; }, pW1 = pipe(mW1), pW2 = pipe(mW2), mThin = solid(0x8b95a3), pA = pipe(mThin), pB = pipe(mThin), pO = pipe(mThin);
+const mPulse = flatM(0xffffff), pulses = Array.from({ length: 9 }, () => add(gNet, SPH, mPulse));
+const PX = [2.7, 3.8, 4.9, 6.0], PH = 0.13, mBase = solid(0x8b95a3), mTot = solid(COL.w, { emissiveIntensity: 0.3 }), tower = [mBase, mW1, mW2, mTot].map(m => add(gNet, BOX, m));
+
+/* ---- bowl: the plane of two weights. Height = data loss + λ·penalty, rescaled by 1/(1+λ) so it stays in frame ---- */
+const gBowl = world(), BD = { a0: -2.5, a1: 4.5, b0: -4, b1: 3 }, bx = a => a - 1, bz = b => -(b + 0.5), SEG = 84;
+gridLines(gBowl, -3.5, 3.5, -3.5, 3.5, 0.5, -0.02);
+const bowlGeo = new THREE.PlaneGeometry(7, 7, SEG, SEG).rotateX(-Math.PI / 2); bowlGeo.setAttribute('color', new THREE.BufferAttribute(new Float32Array((SEG + 1) ** 2 * 3), 3));
+const bowlMat = mat('MeshStandardMaterial', { vertexColors: true, roughness: 0.72, side: THREE.DoubleSide }), bowl = add(gBowl, bowlGeo, bowlMat);
+function heightAt(S, a, b) { const pl = PLANE[S.plane], pen = lerp(a * a + b * b, Math.abs(a) + Math.abs(b), S.pk); return (S.lossA * rise(pl, a, b) + S.lam * pen) * pl.hs / (S.lossA + S.lam || 1); }
+let bowlKey = '';
+function drawBowl(S) {
+  const wall = S.wallOp > 0.02, key = [S.plane, S.lossA, S.lam, S.pk, wall ? S.wallOp : 0, wall ? S.rr : 0, wall ? S.pp : 0, wall ? S.en : 0].map(v => typeof v === 'number' ? v.toFixed(4) : v).join(); if (key === bowlKey) return; bowlKey = key;
+  const P = bowlGeo.attributes.position, C = bowlGeo.attributes.color, hs = PLANE[S.plane].hs, rows = 9;
+  for (let i = 0; i < P.count; i++) { const a = P.getX(i) + 1, b = -P.getZ(i) - 0.5, h = heightAt(S, a, b); P.setY(i, h);
+    const q = Math.sqrt(clamp(h / 3.6, 0, 1)); lossRamp(q, tmpC); if (S.lossA < 1) { const c2 = penRamp(q, new THREE.Color()); tmpC.lerp(c2, 1 - S.lossA); }
+    let k = 1; const lv = q * rows, fr = Math.abs(lv - Math.round(lv)); if (fr < 0.05 && lv > 0.5) k = 1.55;            // level rings: every point on one has the same height
+    if (wall) { const out = Math.hypot(a, b) > edgeR(Math.atan2(b, a), S.rr, S.pp, S.en); if (out) k *= 1 - 0.62 * S.wallOp; else k *= 1 + 0.5 * S.wallOp; }
+    C.setXYZ(i, tmpC.r * k, tmpC.g * k, tmpC.b * k); }
+  P.needsUpdate = C.needsUpdate = true; bowlGeo.computeVertexNormals();
+}
+const NW = 241, mWall = flatM(COL.pen, { opacity: 0.42 }), mEdge = flatM(COL.pen), wallS = strip(gBowl, NW, mWall), edgeS = strip(gBowl, NW, mEdge), mRing = flatM(0xffffff), ringS = strip(gBowl, NW, mRing);
+const mAx = solid(COL.w), mAy = solid(COL.w2), axA = makeRod(0, 0.025, mAx), axB = makeRod(0, 0.025, mAy); gBowl.add(axA.mesh, axB.mesh); axA.set(v3(-3.5, 0, 3.5), v3(3.6, 0, 3.5)); axB.set(v3(-3.5, 0, 3.5), v3(-3.5, 0, -3.6));
+// the two zero lines (w1 = 0, w2 = 0), draped on the surface: this is where a feature switches off
+const mZero = flatM(0xffffff, { opacity: 0.55 }), zA = strip(gBowl, 85, mZero), zB = strip(gBowl, 85, mZero);
+const mBall = solid(0xffffff, { emissiveIntensity: 0.5 }), ball = add(gBowl, SPH, mBall), mOpt = flatM(COL.good), optR = add(gBowl, new THREE.TorusGeometry(0.2, 0.035, 10, 36).rotateX(Math.PI / 2), mOpt); ball.scale.setScalar(0.15);
+const mTrail = flatM(0xffffff, { opacity: 0.75 }), trail = Array.from({ length: 26 }, () => add(gBowl, SPH, mTrail));
+for (const m of [mEdge, mRing, mTrail, mZero, mOpt]) { m.userData.noDepth = true; m.depthWrite = false; }
+let solNow = [3, -2];
+
+/* ---- blocks: the penalty counted in unit blocks ---- */
+const gBlk = world(); gridLines(gBlk, -5, 5, -3, 3, 1.1);
+const mBlk = solid(COL.pen, { emissiveIntensity: 0.28 }), BL = []; for (const [o, n] of [[1, 3], [2, 2]]) for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) BL.push({ o, r, c, m: add(gBlk, BOX, mBlk) });
+const bar1 = add(gBlk, BOX, mW1), bar2 = add(gBlk, BOX, mW2);
+
+/* ---- troughs: the cost of one weight, L2 left and L1 right. Colour = how hard it pulls ---- */
+const gTr = world(), TX = [-2.6, 2.6], TSX = 1.35, tcost = [w => w * w, w => Math.abs(w)], tpull = [w => 2 * w, w => Math.sign(w)];
+const trY = (k, w) => tcost[k](w) * 1.35;
+for (const k of [0, 1]) { const N = 81, geo = new THREE.PlaneGeometry(1, 1, N - 1, 1), P = geo.attributes.position, C = []; for (let r = 0; r < 2; r++) for (let i = 0; i < N; i++) { const w = -1.6 + 3.2 * i / (N - 1); P.setXYZ(r * N + i, TX[k] + w * TSX, trY(k, w), r ? 1.6 : -2.2); penRamp(Math.abs(k ? 1 : 2 * w) / 1.15, tmpC); C.push(tmpC.r, tmpC.g, tmpC.b); }
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); geo.computeVertexNormals(); add(gTr, geo, mat('MeshStandardMaterial', { vertexColors: true, roughness: 0.6, side: THREE.DoubleSide }));
+  const e = strip(gTr, N, flatM(COL.pen)); e.set(i => { const w = -1.6 + 3.2 * i / (N - 1), x = TX[k] + w * TSX, y = trY(k, w); return [x, y + 0.03, 1.62, x, y - 0.05, 1.62]; }); const z = makeRod(0, 0.014, flatM(0xffffff, { opacity: 0.5 })); z.set(v3(TX[k], 0.01, 1.62), v3(TX[k], 3.2, 1.62)); gTr.add(z.mesh); }
+gridLines(gTr, -5.5, 5.5, -2.5, 2, 0.5, -0.04);
+const tBall = TX.map(() => { const o = add(gTr, SPH, solid(0xffffff, { emissiveIntensity: 0.5 })); o.scale.setScalar(0.2); return o; });
+function fatArrow(g, color) { const m = solid(color, { emissiveIntensity: 0.4 }), sh = add(g, CYL, m), hd = add(g, CONE, m); return { m, set(x0, x1, y, z) { const L = Math.abs(x1 - x0), s = Math.sign(x1 - x0) || 1, on = L > 0.03, hl = Math.min(0.3, L * 0.5); sh.visible = hd.visible = on; if (!on) return;
+  for (const o of [sh, hd]) o.rotation.z = -s * Math.PI / 2; sh.position.set(x0, y, z); sh.scale.set(0.07, Math.max(L - hl, 1e-3), 0.07); hd.position.set(x1 - s * hl, y, z); hd.scale.set(0.18, hl, 0.18); } }; }
+const aPull = TX.map(() => fatArrow(gTr, COL.pen)), aTug = TX.map(() => fatArrow(gTr, COL.w));
+
+/* ---- bars: weights as pillars above and below zero. Purple = what the penalty removed ---- */
+const gBar = world(), HS = 0.62;
+{ const pl = add(gBar, new THREE.PlaneGeometry(11, 6.4).rotateX(-Math.PI / 2), flatM(0x18202a, { opacity: 0.55 })); pl.userData.plane = 1; gridLines(gBar, -5.5, 5.5, -3.2, 3.2, 0.5, 0.004, 0x36404d); }
+const one = w => () => w, BSET = {
+  one: { from: W4, rows: [['with L2', n => RUNW[n]]] }, three: { from: W4, rows: [['no penalty', n => RUN.none[n]], ['L2', n => RUN.l2[n]], ['L1', n => RUN.l1[n]]] },
+  huge: { from: W4, rows: [[`L2, λ = 30`, one(WHUGE)]] }, quiz: { from: QUIZ5, rows: [['L1 result', one(QUIZ5)]] },
+  scaleA: { from: W4, rows: [['no penalty', one(W4)], ['L1, same scale', one(wL1)]] }, scale: { from: W4, rows: [['no penalty', one(W4)], ['L1, same scale', one(wL1)], ['L1, area × 10', one(wMix)]] },
+  true20: { from: T20.tw, rows: [['true weights', one(T20.tw)]] }, t20: { from: null, rows: [['true weights', one(T20.tw)], ['L2', one(T20.l2.w)], ['L1', one(T20.l1.w)]] },
+};
+const mBar = solid(COL.w, { emissiveIntensity: 0.25 }), mGhost = solid(COL.pen, { opacity: 0.4, emissiveIntensity: 0.4 }), mOff = flatM(0xffffff, { opacity: 0.9 }), POOLB = 60;
+const barsM = Array.from({ length: POOLB }, () => ({ v: add(gBar, BOX, mBar), g: add(gBar, BOX, mGhost), z: add(gBar, new THREE.TorusGeometry(1, 0.1, 8, 28).rotateX(Math.PI / 2), mOff) }));
+let barInfo = [];
+
+/* @engine:labels */
+/* ml-explainer engine: LABELS anchored to stage points, and the morph into the equation.
+   Needs from the stage block: labelScreen(pos) → { x, y } in screen px, or null when off-screen/behind the camera.
+   addLabel(html, cls, posFn(S), opFn(S), { target: 'eq-id' }) — a label with a target flies into that DOM element as S.morph goes 0 → 1.
+   Edit here, then run scripts/sync-engine.mjs. */
+const labelsEl = $('labels');
+const labels = [];
+function addLabel(html, cls, pos, op, extra = {}) {
+  const el = document.createElement('div'); el.className = 'lab ' + (cls || ''); el.innerHTML = html; labelsEl.appendChild(el);
+  const L = { el, pos, op, ...extra }; labels.push(L); return L;
+}
+// a label that takes part in the morph: KaTeX symbol in its colour, optional value underneath (fades during flight)
+const morphLab = (src, color, val, pos, target, op) =>
+  addLabel(`<span style="color:${color}">${tex(src)}</span>${val ? `<small style="color:${color}">${val}</small>` : ''}`, 'big', pos, op, { target });
+let morphTerms = [];   // set by the topic: the equation elements (\htmlId) that appear when the morph lands
+// a label never sits half off the screen, under the control bar or under an open question/tweak card: a boxed tag is nudged
+// back inside; a plain one (an axis tick) hides
+function fitLabel(L, x, y, blocks) {
+  const w = L.el.offsetWidth / 2, h = L.el.offsetHeight / 2, W = innerWidth, H = innerHeight - (document.body.classList.contains('nobar') ? 0 : 68);
+  if (x < 0 || y < 0 || x > W || y > H) return null;
+  if (x - w < 2 || x + w > W - 2 || y - h < 2 || y + h > H) {
+    if (!L.el.classList.contains('tag') || 2 * w > W - 8) return null;
+    x = clamp(x, w + 4, W - w - 4); y = clamp(y, h + 4, H - h - 2);
+  }
+  for (const r of blocks) if (x + w > r.left && x - w < r.right && y + h > r.top && y - h < r.bottom) return null;
+  return { x, y };
+}
+function updateLabels(S) {
+  const blocks = ['predict', 'tweak'].map($).filter(e => e && !e.classList.contains('hidden') && +e.style.opacity > 0.3).map(e => e.getBoundingClientRect());
+  const m = ease(clamp(S.morph ?? 0, 0, 1));
+  for (const L of labels) {
+    let op = clamp(L.op(S), 0, 1);
+    if (L.target && m >= 0.995) op = 0;                       // the equation term has taken over
+    if (op < 0.01) { L.el.style.opacity = 0; continue; }
+    const p = labelScreen(L.pos(S));
+    if (!p) { L.el.style.opacity = 0; continue; }
+    let sx = p.x, sy = p.y;
+    if (L.target && m > 0) {
+      const el = document.getElementById(L.target);
+      if (el) { const r = el.getBoundingClientRect(); sx = lerp(sx, r.left + r.width / 2, m); sy = lerp(sy, r.top + r.height / 2, m); }
+      const sm = L.el.querySelector('small'); if (sm) sm.style.opacity = 1 - m;
+    }
+    if (!(L.target && m > 0)) { const f = fitLabel(L, sx, sy, blocks); if (!f) { L.el.style.opacity = 0; continue; } sx = f.x; sy = f.y; }
+    L.el.style.opacity = op;
+    L.el.style.transform = `translate(${sx}px, ${sy}px) translate(-50%,-50%)`;
+  }
+  morphTerms.forEach(e => e.style.opacity = m >= 0.995 ? 1 : 0);
+}
+/* @end:labels */
+/* =====================================================================
+   5. LABELS
+   ===================================================================== */
+const fitF = S => S.fitOp * (1 - S.depth), pt = S => v3(bx(solNow[0]), heightAt(S, ...solNow), bz(solNow[1]));
+const wide = () => innerWidth > 760;
+for (const a of [0, 0.25, 0.5, 0.75, 1]) addLabel(`${areaOf(a)}${a === 1 ? ' m²' : ''}`, '', () => v3(fx(a), -0.18, 0), fitF);
+for (const y of [10, 20, 30, 40]) addLabel(`€${y * 10}k`, '', () => v3(-5.15, fy(y), 0), S => wide() ? fitF(S) : 0);
+addLabel('the true pattern', 'tag', () => v3(fx(0.86), fy(truth(0.86)) + 0.85, 0.1), S => S.truOp > 0.9 ? fitF(S) : 0);
+addLabel('<span class="cl">no penalty</span>', 'tag', () => v3(fx(0.03), fy(FIT0.f(0.03)) - 0.55, 0.1), S => S.fin); addLabel('<span class="cp">L2 and L1</span>', 'tag', () => v3(fx(0.32), fy(truth(0.32)) + 0.9, 0.1), S => S.fin);
+addLabel('λ weak', 'tag', () => v3(fx(1) + 0.75, 1, -0.4), S => S.fitOp * S.surfOp); addLabel('λ strong', 'tag', () => v3(fx(1) + 0.75, 1, -DEEP + 0.4), S => S.fitOp * S.surfOp);
+addLabel('area →', '', () => v3(0, 0.2, 0.9), S => S.fitOp * S.surfOp);
+const lamTag = addLabel('', 'tag', S => v3(-5.05, 3.9, -DEEP * uOf(S.lu)), S => S.fitOp * S.surfOp);
+addLabel('<b class="cw">area</b>', 'tag', () => NP.f1.clone().add(v3(0, 0.62, 0)), S => S.netOp); addLabel('<b class="cw2">distance</b>', 'tag', () => NP.f2.clone().add(v3(0, -0.6, 0)), S => S.netOp);
+addLabel('city centre', '', () => v3(-5.4, 2.25, -3.1), S => S.netOp);
+const netW1 = addLabel('', 'tag', () => NP.f1.clone().lerp(NP.s, 0.45).add(v3(0, 0.5, 0)), S => clamp(S.net - 1, 0, 1) * S.netOp), netW2 = addLabel('', 'tag', () => NP.f2.clone().lerp(NP.s, 0.45).add(v3(0, -0.45, 0)), S => clamp(S.net - 2, 0, 1) * S.netOp);
+const TOWN = ['baseline b', 'area', 'distance', 'price'], towTop = [0, 0, 0, 0], towL = TOWN.map((nm, i) => addLabel('', i === 3 ? 'tag' : '', () => v3(PX[i], towTop[i] + 0.34, 0), S => clamp(S.net - 3, 0, 1) * S.netOp));
+const axOp = S => S.bowlOp > 0.3 ? S.bowlOp : 0;
+addLabel('<b class="cw" style="font-size:15px">w₁</b> area', '', () => v3(3.7, 0, 3.8), S => axOp(S) * (S.plane === 'house' ? 1 : 0)); addLabel('<b class="cw2" style="font-size:15px">w₂</b> distance', '', () => v3(-3.5, 0, -3.95), S => axOp(S) * (S.plane === 'house' ? 1 : 0));
+addLabel('<b class="cw" style="font-size:15px">w₁</b> living area', '', () => v3(3.6, 0, 3.85), S => axOp(S) * (S.plane === 'twin' ? 1 : 0)); addLabel('<b class="cw2" style="font-size:15px">w₂</b> total area', '', () => v3(-3.5, 0, -3.95), S => axOp(S) * (S.plane === 'twin' ? 1 : 0));
+addLabel('best without regularization', 'tag', S => { const w = PLANE[S.plane].w; return v3(bx(w[0]), heightAt(S, ...w) + 0.05, bz(w[1]) + 0.62); }, S => S.lossA > 0.9 ? axOp(S) * (S.mode === 'w' || S.mode === 'r' && Math.hypot(solNow[0] - PLANE[S.plane].w[0], solNow[1] - PLANE[S.plane].w[1]) > 0.9 || S.mode === 'r' && S.wallOp < 0.1 || S.lam > 0.5 ? 1 : 0) : 0);
+const solTag = addLabel('', 'tag', S => pt(S).add(v3(0, 0.62, -0.25)), S => S.bowlOp > 0.5 && (S.mode !== 'w' && (S.wallOp > 0.5 || S.mode === 'lam') || S.lossA < 0.1) ? 1 : 0);
+morphLab('L_{\\text{data}}', 'var(--loss)', '', () => v3(2.6, 2.2, -2.4), 'eq-l', S => S.jstep >= 0.99 && S.morph > 0.002 && S.eqOp > 0.5 ? 1 : 0); morphLab('\\lambda P(\\mathbf{w})', 'var(--pen)', '', () => v3(0, 2.7, 1), 'eq-p', S => S.morph > 0.002 && S.eqOp > 0.5 ? 1 : 0);
+const blkL = [addLabel('', 'tag', () => v3(-2.2, 0.95, 1.9), S => S.b1 * S.blkOp), addLabel('', 'tag', () => v3(2.6, 0.95, 1.9), S => S.b2 * S.blkOp)];
+addLabel('<b class="cp">L2</b> cost: w²', 'tag', () => v3(TX[0], 3.75, -2.2), S => S.trOp); addLabel('<b class="cp">L1</b> cost: |w|', 'tag', () => v3(TX[1], 3.75, -2.2), S => S.trOp);
+for (const k of [0, 1]) addLabel('0', '', () => v3(TX[k], -0.25, 1.9), S => S.trOp);
+const twL = TX.map((x, k) => addLabel('', 'tag', S => { const w = k ? S.twB : S.twA; return v3(x + w * TSX + (w > 0.25 ? 0 : 0.15), trY(k, w) + 1.15, 1.62); }, S => S.trOp));
+const barV = Array.from({ length: 15 }, (_, i) => addLabel('', '', () => barInfo[i] ? barInfo[i].top : v3(0, 0, 0), S => S.barOp > 0.5 && barInfo[i] && barInfo[i].p < 6 ? S.barOp : 0));
+const barC = FN.map((nm, j) => addLabel(nm, '', () => { const b = barInfo.find(q => q.j === j); return v3(b ? b.x : 0, -0.05, barFront + 1.05); }, S => S.barOp > 0.5 && !['quiz', 'true20', 't20'].includes(S.barSet) ? S.barOp : 0));
+let barFront = 0; const barR = [0, 1, 2].map(r => addLabel('', 'tag', () => { const b = barInfo.find(q => q.r === r); return v3(b ? -4.95 : 0, 0.05, b ? b.z : 0); }, S => barInfo.some(q => q.r === r) ? S.barOp : 0));
+
+/* =====================================================================
+   6. [TOPIC] CARDS
+   ===================================================================== */
+const K = (s, o = {}) => tex(s, { displayMode: true, trust: true, strict: false, ...o }), cL = '\\textcolor{#FC6255}{L_{\\text{data}}}', cW1 = '\\textcolor{#58C4DD}{w_1}', cW2 = '\\textcolor{#5CD0B3}{w_2}', cP = s => `\\textcolor{#c792ea}{${s}}`;
+const m = s => `<div class="math">${K(s)}</div>`;
+$('eqbody').innerHTML = K(`J_{\\text{total}} = \\htmlId{eq-l}{${cL}} \\;\\htmlId{eq-p}{+\\;${cP('\\lambda\\, P(\\mathbf{w})')}}`) + `<p style="margin:4px 0 0;color:var(--dim);font-size:14px"><b class="cl">L</b>: how badly it predicts the training houses. <span id="eqnote"><b class="cp">P(w)</b>: how big the weights are. <b class="cp">λ</b>: how much that matters. The baseline b is normally left out of P.</span></p>`;
+morphTerms = [document.getElementById('eq-p')].filter(Boolean);
+const myth = (a, b) => `<div class="bad"><i>✗</i><span>${a}</span></div><div class="good"><i>✓</i><span>${b}</span></div>`;
+const TABLE = [['Penalty', 'absolute values', 'squares'], ['Pull near zero', 'stays the same', 'fades away'], ['Exact zeros', 'common', 'rare'], ['Features kept', 'some: a sparse model', 'usually all'], ['Shape', 'diamond', 'circle'], ['Also called', 'lasso', 'ridge']];
+const CARDS = {
+  '': '', why: `<h4>Remember this</h4><div class="big">A model shouldn't memorise the training data. It should learn patterns that carry over to data it hasn't seen.</div>`,
+  m1: `<h4>The model so far</h4>${m(`\\hat y = ${cW1}x_1`)}<p><b class="cw">x₁</b> is the area and ŷ the predicted price.</p>`, m2: `<h4>The model so far</h4>${m(`\\hat y = ${cW1}x_1 + ${cW2}x_2`)}<p><b class="cw2">x₂</b> is the distance from the centre.</p>`,
+  m3: () => `<h4>The whole model</h4>${m(`\\hat y = b + ${cW1}x_1 + ${cW2}x_2`)}${m(`${tx(priceOf(3, -2), 1)} = 20 + 3(1.5) - 2(1)`)}<p>x is measured in standard steps from the average house: this one is 1.5 steps larger and 1 step further out.</p>`,
+  take: `<h4>Remember this</h4><div class="big">Regularization doesn't force weights to zero. It changes the <b class="cp">objective</b> the model tries to minimise.</div>`,
+  sq1: `<h4>L2: square each weight</h4>${m(`${cW1}^2 = 3^2 = ${cP('9')}`)}`, sq2: `<h4>L2: square each weight</h4>${m(`${cW1}^2 = 3^2 = ${cP('9')}`)}${m(`${cW2}^2 = (-2)^2 = ${cP('4')}`)}`,
+  sq3: () => `<h4>L2: add the squares</h4>${m(`${cP('P_{L2}')} = 9 + 4 = ${cP(P2([3, -2]))}`)}${m(`${cP('P_{L2}')} = \\sum_{j=1}^{n} w_j^2`)}<p>Σ just means: do this for every weight, then add up.</p>`,
+  cut: `<h4>What one step saves</h4>${m(`3^2 - 2^2 = ${cP('5')}`)}${m(`1^2 - 0^2 = ${cP('1')}`)}`,
+  l2obj: `<h4>The L2 objective (ridge)</h4>${m(`J_{L2} = ${cL} + ${cP('\\lambda \\sum_j w_j^2')}`)}<p>Same data loss as before. Only the second part is new.</p>`, l2take: `<h4>Remember this</h4><div class="big"><b class="cp">L2</b> spreads the shrinking over all weights. Large ones are discouraged; most stay above zero in size.</div>`,
+  abs0: `<h4>Same weights as before</h4>${m(`${cW1} = 3 \\qquad ${cW2} = -2`)}`, abs: () => `<h4>L1: just the length</h4>${m(`|3| = ${cP('3')} \\qquad |{-2}| = ${cP('2')}`)}${m(`${cP('P_{L1}')} = |${cW1}| + |${cW2}| = ${cP(P1([3, -2]))}`)}`,
+  l1obj: `<h4>The L1 objective (lasso)</h4>${m(`${cP('P_{L1}')} = \\sum_{j=1}^{n} |w_j|`)}${m(`J_{L1} = ${cL} + ${cP('\\lambda \\sum_j |w_j|')}`)}`,
+  pull: `<h4>How hard it pulls (λ = 1)</h4>${m(`\\text{L2: } ${cP('2w')} \\qquad \\text{L1: } ${cP('1')}`)}<p>The pull is the slope of the cost. It's drawn as the <b class="cp">purple</b> arrow and as the colour of the floor.</p>`,
+  tug: () => `<h4>Data's tug against the pull</h4>${m(`\\text{L2: } ${cP('2w')} = ${TUG} \\;\\Rightarrow\\; w = ${tx(TUG / 2, 1)}`)}${m(`\\text{L1: } ${TUG} < ${cP('1')} \\;\\Rightarrow\\; w = 0`)}`,
+  l1take: `<h4>Remember this</h4><div class="big"><b class="cp">L1</b> encourages sparsity: it can remove some weights entirely.</div><p>It isn't guaranteed. That depends on the data and on λ.</p>`,
+  fair: () => `<h4>A fair fight</h4><p style="color:var(--fg)">Each λ is set so the training loss rises by the same amount, ${fmt(GIVE)}.</p>${m(`${cP('\\lambda_{L1}')} = ${tx(LAM1, 1)} \\qquad ${cP('\\lambda_{L2}')} = ${tx(LAM2)}`)}`,
+  tab: S => { const n = Math.round(S.tn); return `<h4>Side by side</h4><table><tr><th></th><th>L1</th><th>L2</th></tr>${TABLE.slice(0, n).map((r, i) => `<tr class="${i >= n - 2 ? 'new' : ''}">${r.map(c => `<td>${c}</td>`).join('')}</tr>`).join('')}</table>`; },
+  twin: () => `<h4>The twins</h4><svg viewBox="0 0 340 120" aria-label="Scatter plot of the two correlated features">${TW.F.map(f => `<circle cx="${(170 + f[0] * 52).toFixed(1)}" cy="${(60 - f[1] * 21).toFixed(1)}" r="4" fill="#58C4DD" opacity=".85"/>`).join('')}<text x="334" y="114" fill="#8b95a3" font-size="11" text-anchor="end">living area →</text><text x="6" y="14" fill="#8b95a3" font-size="11">total area ↑</text></svg><p>Correlation ${fmt(MT.G[0][1])}: each dot is a house.</p>`,
+  twin1: () => `<h4>The twins under L1</h4>${m(`\\mathbf w = (${TS.l1.map(v => tx(v)).join(',\\; ')})`)}<p>One twin does all the work.</p>`, twin2: () => `<h4>The twins under L2</h4>${m(`\\mathbf w = (${TS.l2.map(v => tx(v)).join(',\\; ')})`)}<p>Both twins share it.</p>`,
+  myth1: myth('L1 always makes some weights zero.', 'L1 encourages zeros. With weak regularization, or when every feature matters, there may be none.'), myth2: myth('L2 makes all weights zero.', 'L2 shrinks weights towards zero. It usually doesn’t get them there.'),
+  myth3: myth('Stronger regularization is always better.', 'Too much causes underfitting.'),
+  myth4: () => myth('Regularization improves training accuracy.', `Training error goes up: ${fmt(FIT0.tr)} without a penalty, ${fmt(BEST.l2.tr)} at the best L2 setting. Unseen error is what may improve.`),
+  myth5: () => myth('You can penalise features without checking their scale.', `The size of a weight depends on the feature's unit. Here area keeps ${fmt(wMix[0])} instead of ${fmt(wL1[0])}. Standardise first.`),
+  prac: `<h4>In practice</h4><p style="color:var(--fg)">Leave the baseline <b>b</b> unpenalised. Choose <b class="cp">λ</b> on validation data or by cross-validation.</p>${m(`${cP('P_{\\text{elastic}}')} = \\alpha \\sum_j |w_j| + (1-\\alpha) \\sum_j w_j^2`)}<p>Elastic net: α mixes the two.</p>`,
+  final: () => `<h4>Average squared miss</h4><table><tr><th></th><th>training</th><th>unseen</th></tr>${[['No penalty', FIT0], ['Best L2', BEST.l2], ['Best L1', BEST.l1]].map(([a, f]) => `<tr class="new"><td>${a}</td><td>${fmt(f.tr)}</td><td>${fmt(f.va)}</td></tr>`).join('')}</table><p>Each λ was chosen on these same unseen houses, so for an honest final score you'd use a third, untouched set.</p>`,
+  eqs: `<h4>The whole idea</h4>${m(`\\boxed{\\,J = ${cL} + ${cP('\\lambda P(\\mathbf w)')}\\,}`)}${m(`${cP('P_{L1}')} = \\sum_j |w_j| \\qquad ${cP('P_{L2}')} = \\sum_j w_j^2`)}`,
+  t20: () => `<h4>20 features, 3 that matter</h4><table><tr><th></th><th>weights kept</th><th>unseen miss</th></tr><tr class="new"><td>No penalty</td><td>20</td><td>${fmt(T20.none.va)}</td></tr><tr class="new"><td>L2</td><td>${T20.l2.w.filter(Boolean).length}</td><td>${fmt(T20.l2.va)}</td></tr><tr class="new"><td>L1</td><td>${T20.l1.nz}</td><td>${fmt(T20.l1.va)}</td></tr></table><p>Each λ chosen on validation data. The noise alone accounts for about 4.</p>`,
+};
+let cardNow = null;
+function drawCard(S) { const k = S.card + (S.card === 'tab' ? Math.round(S.tn) : ''); if (k !== cardNow) { cardNow = k; const c = CARDS[S.card]; $('card').innerHTML = typeof c === 'function' ? c(S) : c; } }
+
+/* the lab panel: 11 weights and the four quantities that must not be confused */
+const wsvg = $('wSvg'), wx = j => 22 + j * 30, wy = v => 58 - clamp(v, -12, 12) * 4.3;
+svgEl('line', { x1: 6, x2: 346, y1: 58, y2: 58, stroke: '#5b6472' }, wsvg);
+const wBars = FIT0.w.map((w0, j) => { const g = svgEl('rect', { x: wx(j) - 9, width: 18, y: Math.min(58, wy(w0)), height: Math.abs(wy(w0) - 58), fill: '#c792ea', opacity: 0.25 }, wsvg), b = svgEl('rect', { x: wx(j) - 9, width: 18, fill: '#58C4DD', rx: 2 }, wsvg), z = svgEl('text', { x: wx(j), y: 74, fill: '#83C167', 'font-size': 13, 'font-weight': 700, 'text-anchor': 'middle' }, wsvg); z.textContent = '0';
+  const hit = svgEl('rect', { x: wx(j) - 15, width: 30, y: 0, height: 118, fill: 'transparent' }, wsvg); hit.addEventListener('pointermove', e => showTip(`wave ${j + 1}<br><span class="cw">w = ${fmt(curFit.w[j], 3)}</span><br><span class="cp">without penalty ${fmt(w0, 3)}</span>`, e.clientX, e.clientY)); hit.addEventListener('pointerleave', hideTip); return { b, z }; });
+let curFit = FIT0, labKey = '';
+function drawLab(f) { curFit = f; const key = f.kind + f.l; if (key === labKey) return; labKey = key;
+  f.w.forEach((v, j) => { const y = wy(v); attr(wBars[j].b, { y: Math.min(58, y), height: Math.max(Math.abs(y - 58), v === 0 ? 0 : 1) }); wBars[j].z.style.display = v === 0 ? '' : 'none'; });
+  $('labk').textContent = f.l === 0 ? 'no penalty' : `${f.kind === 'l1' ? 'L1' : 'L2'}, λ = ${lamFmt(f.l)}`;
+  const J = f.tr + f.l * f.pen, row = (nm, v, mx, c) => `<span>${nm}</span><span class="bar"><i style="width:${clamp(v / mx * 100, 0, 100)}%;background:${c}"></i></span><span>${v > 999 ? v.toFixed(0) : fmt(v, v > 99 ? 0 : 2)}</span>`;
+  $('met').innerHTML = row('Training loss', f.tr, 80, 'var(--w)') + row('Unseen loss', f.va, 80, 'var(--step)') + row('Penalty λ·P(w)', f.l * f.pen, 80, 'var(--pen)') + row('Objective J', J, 80, 'var(--dim)'); }
+
+/* @engine:player */
+/* ml-explainer engine: PLAYER. Timeline state, chapter map, transport + keys, pause-and-predict, captions, code panel.
+   Needs from the topic: BEATS, CHAPTERS, CODE. Optional (function declaration): rerunUser() for the tweak beat.
+   Edit here, then run scripts/sync-engine.mjs. */
+let t = 0, playing = false, speed = 1, lastBeat = -1, S_now = null;
+const answered = new Map();      // beat index → the learner's answer (option index, number, or 'said')
+let userAnimStart = performance.now();   // the tweak beat's own clock (the viewer's run animates while paused)
+
+// chapter map: one segment per chapter sized by duration, a tick per beat; click or drag to scrub
+const segs = $('segs'); const chDur = CHAPTERS.map(() => 0), chStart = CHAPTERS.map(() => Infinity);
+BEATS.forEach((b, i) => { chDur[b.ch] += b.dur; chStart[b.ch] = Math.min(chStart[b.ch], starts[i]); });
+const segEls = CHAPTERS.map((name, c) => {
+  const s = document.createElement('div'); s.className = 'seg'; s.style.flex = chDur[c];
+  s.innerHTML = `<i></i><span>${name}</span>`;
+  BEATS.forEach((b, i) => { if (b.ch === c && starts[i] > chStart[c]) { const tk = document.createElement('div'); tk.className = 'tick'; tk.style.left = ((starts[i] - chStart[c]) / chDur[c] * 100) + '%'; s.appendChild(tk); } });
+  segs.appendChild(s); return s;
+});
+function timeFromX(clientX) {
+  for (let c = 0; c < segEls.length; c++) {
+    const r = segEls[c].getBoundingClientRect();
+    if (clientX <= r.right + 2 || c === segEls.length - 1) return clamp(chStart[c] + clamp((clientX - r.left) / r.width, 0, 1) * chDur[c], 0, TOTAL - 0.01);
+  }
+}
+let scrubbing = false;
+$('track').addEventListener('pointerdown', e => { scrubbing = true; $('track').setPointerCapture(e.pointerId); seek(timeFromX(e.clientX)); });
+$('track').addEventListener('pointermove', e => { if (scrubbing) seek(timeFromX(e.clientX)); });
+$('track').addEventListener('pointerup', () => scrubbing = false);
+$('track').addEventListener('keydown', e => { if (e.key === 'Home') seek(0); else if (e.key === 'End') seek(TOTAL); });
+
+function seek(nt) { t = clamp(nt, 0, TOTAL - 0.01); holdVoice = false; if (typeof audio !== 'undefined') { audio.pause(); audioBeat = -1; } }   // the voice restarts from the new spot
+function setPlaying(p) {
+  playing = p; if (p) { holdVoice = false; const vs = $('voicestart'); if (vs) vs.classList.remove('show'); }
+  $('playicon').innerHTML = p ? '<path d="M3 2h4v12H3zM9 2h4v12H9z"/>' : '<path d="M4 2l10 6-10 6z"/>';
+  $('play').setAttribute('aria-label', p ? 'Pause' : 'Play');
+}
+function gotoBeat(i) { i = clamp(i, 0, BEATS.length - 1); seek(starts[i] + 0.001); }
+// waiting at an unanswered checkpoint: play / space goes to the question instead of running past it (→ still skips it)
+function atOpenQuestion() { const i = beatAt(t), b = BEATS[i]; return !!b.predict && !answered.has(i) && t >= starts[i] + b.T - 0.05; }
+$('play').onclick = () => {
+  if (!playing && atOpenQuestion()) { const f = $('predict').querySelector('.opt:not([disabled]), input:not([disabled]), textarea, button'); if (f) f.focus(); return; }
+  if (t >= TOTAL - 0.05) seek(0); setPlaying(!playing); };
+$('next').onclick = () => gotoBeat(beatAt(t) + 1);
+$('prev').onclick = () => { const i = beatAt(t); gotoBeat(t - starts[i] > 1.5 ? i : i - 1); };
+$('speed').onchange = e => speed = +e.target.value;
+// the code panel never covers the scene: on wide screens the stage narrows to the space beside it (phones: it overlays)
+function setCode(o) { $('code').classList.toggle('open', o); $('codebtn').classList.toggle('on', o); document.body.classList.toggle('codeopen', o); stageResize(); }
+let codeByViewer = false;   // once the viewer toggles the panel, beats stop opening/closing it
+$('codebtn').onclick = () => { codeByViewer = true; setCode(!$('code').classList.contains('open')); };
+$('viewbtn').onclick = () => resetView();
+// transcript on/off: remembered per viewer (storage can be blocked: then it just resets on reload)
+const store = { get(k) { try { return localStorage.getItem('mlx.' + k); } catch { return null; } }, set(k, v) { try { localStorage.setItem('mlx.' + k, v); } catch {} } };
+function setCaptions(on) {
+  document.body.classList.toggle('nocap', !on); const b = $('capbtn');
+  b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); b.title = on ? 'Hide transcript (T)' : 'Show transcript (T)';
+  store.set('captions', on ? '1' : '0');
+}
+$('capbtn').onclick = () => setCaptions(document.body.classList.contains('nocap'));
+setCaptions(store.get('captions') !== '0');
+
+// narration: one <audio> follows the timeline (seek, pause, speed). At a predict/tweak pause the sentence is allowed to finish.
+let holdVoice = false, voiceOn = !!VOICE && store.get('voice') !== '0', voiceStarting = false, voiceTried = false;
+const audio = new Audio(); audio.preload = 'auto';
+let audioBeat = -1;
+$('voicebtn').style.display = VOICE ? '' : 'none';
+function setVoice(on) {
+  voiceOn = on && !!VOICE; const b = $('voicebtn');
+  b.classList.toggle('on', voiceOn); b.setAttribute('aria-pressed', voiceOn); b.title = voiceOn ? 'Mute narration (V)' : 'Turn on narration (V)';
+  $('voiceicon').innerHTML = voiceOn ? '<path d="M2 6h3l4-3v10l-4-3H2zM11 5.2a4 4 0 0 1 0 5.6l-.9-.9a2.7 2.7 0 0 0 0-3.8zM12.8 3.4a6.5 6.5 0 0 1 0 9.2l-.9-.9a5.2 5.2 0 0 0 0-7.4z"/>'
+                                    : '<path d="M2 6h3l4-3v10l-4-3H2zM10.6 6.1l.9-.9L13 6.7l1.5-1.5.9.9L13.9 7.6l1.5 1.5-.9.9L13 8.5 11.5 10l-.9-.9 1.5-1.5z"/>';
+  if (VOICE) store.set('voice', voiceOn ? '1' : '0');
+  if (!voiceOn) audio.pause();
+}
+$('voicebtn').onclick = () => setVoice(!voiceOn);
+setVoice(voiceOn);
+$('voicestart').onclick = () => setPlaying(true);
+// test once at load whether this browser lets sound start before a click; if not, wait at the start with a big play button
+if (VOICE && voiceOn && !REDUCED) {
+  const probe = new Audio(VOICE.clips.find(Boolean).src); probe.volume = 0;
+  probe.play().then(() => { probe.pause(); voiceTried = true; }).catch(e => {
+    if (e.name !== 'NotAllowedError') return; voiceTried = true; seek(0); setPlaying(false); $('voicestart').classList.add('show'); });
+}
+// the narration's position on the timeline, when a clip of beat i is audibly playing (else null)
+function voiceClock(i) {
+  if (!voiceOn || voiceStarting || audioBeat !== i || !(audio.currentTime > 0) || (audio.paused && !audio.ended)) return null;
+  return starts[i] + audio.currentTime;
+}
+function voiceTick(S) {
+  const clip = VOICE && VOICE.clips[S.beat];
+  if (!voiceOn || !clip) { if (!audio.paused) audio.pause(); return; }
+  if (audioBeat !== S.beat) { audio.pause(); audio.src = clip.src; audioBeat = S.beat; voiceStarting = false; }
+  if (playing) {
+    audio.playbackRate = speed;
+    if (S.local >= clip.dur - 0.05 || audio.ended) return;   // a finished clip is never replayed
+    if (audio.paused) {
+      if (voiceStarting) return; voiceStarting = true;
+      const go = () => { try { audio.currentTime = S_now ? S_now.local : S.local; } catch {}
+        audio.play().then(() => { voiceStarting = false; voiceTried = true; }).catch(e => {
+          voiceStarting = false;
+          // the browser blocks sound until the viewer interacts: the first time, wait at the start with a big play button
+          if (e.name === 'NotAllowedError' && !voiceTried) { voiceTried = true; setPlaying(false); $('voicestart').classList.add('show'); }
+        }); };
+      audio.readyState >= 1 ? go() : audio.addEventListener('loadedmetadata', go, { once: true });
+    } else if (Math.abs(audio.currentTime - S.local) > 0.35 * Math.max(1, speed)) audio.currentTime = S.local;
+  } else if (!holdVoice && !audio.paused) audio.pause();
+}
+addEventListener('keydown', e => {
+  if (['INPUT', 'SELECT', 'TEXTAREA'].includes(e.target.tagName)) return;
+  if (e.ctrlKey || e.metaKey || e.altKey) return;                               // leave browser shortcuts alone
+  if (e.code === 'Space' && e.target.closest && e.target.closest('button, a')) return;   // a focused button or answer option is pressed, not the video
+  if (e.code === 'Space') { e.preventDefault(); $('play').click(); }
+  else if (e.code === 'ArrowRight') $('next').click();
+  else if (e.code === 'ArrowLeft') $('prev').click();
+  else if (e.key === 'c' || e.key === 'C') $('codebtn').click();
+  else if (e.key === 'r' || e.key === 'R') resetView();
+  else if (e.key === 't' || e.key === 'T') $('capbtn').click();
+  else if (e.key === 'v' || e.key === 'V') $('voicebtn').click();
+  else if (e.key === 'h' || e.key === 'H') toggleBar();
+  else if (e.key === 'p' || e.key === 'P') toggleResults();
+  else if (e.key === 'Escape') toggleResults(false);
+});
+// a mouse click on the bar doesn't keep the focus, so space afterwards still means play / pause
+$('bar').addEventListener('click', e => { if (e.detail && document.activeElement && document.activeElement.tagName === 'BUTTON') document.activeElement.blur(); });
+// hide / show the control bar (H): the caption drops into the freed space; remembered per viewer
+function toggleBar(hide = !document.body.classList.contains('nobar')) {
+  const inBar = document.activeElement && document.activeElement.closest && document.activeElement.closest('#bar, #barshow');
+  document.body.classList.toggle('nobar', hide);
+  try { localStorage.setItem('mlx-nobar', hide ? '1' : '0'); } catch (_) {}
+  if (inBar) (hide ? $('barshow') : $('barbtn')).focus({ preventScroll: true });   // keyboard focus follows the button; the H key leaves it alone
+}
+$('barbtn').onclick = () => toggleBar(true);
+$('barshow').onclick = () => toggleBar(false);
+try { if (localStorage.getItem('mlx-nobar') === '1') document.body.classList.add('nobar'); } catch (_) {}
+if ($('tnext')) $('tnext').onclick = () => { gotoBeat(beatAt(t) + 1); setPlaying(true); };
+
+// checkpoints (pause-and-predict): the beat with `predict` asks and the video waits; the next beat answers on the stage.
+// predict = { kind?, q, explain, … }. kind picks the question type (instructional-design.md § 8):
+//   'predict' (default) | 'concept' | 'apply' | 'error'   multiple choice: { options, correct, whys: [why per option], retry?: true }
+//       whys: each option's own reason (a wrong option names the misconception it holds); shown for the picked option, all on reveal
+//       retry: a first wrong pick shows its why and lets the learner think again before the answer is revealed
+//   'numeric'   the learner computes a value: { answer, tol?, unit?, hint?, show? }. One retry (with the hint), then the answer
+//       options are shown in a random order (the answer's place in the source gives nothing away); order: 'fixed' keeps a natural scale in order
+//   'explain'   the learner says it in their own words: { points: [what a good answer contains] }, then rates it. The text itself is never stored
+// tests: [1, 3] on the beat names the TEACH.objectives (1-based) the question tests; the saved results use it to find weak spots
+const tried = new Map();         // beat index → wrong answers already given (retry)
+const val = x => typeof x === 'function' ? x() : x;
+const KIND_LABEL = { predict: 'Predict', concept: 'Check the idea', apply: 'Apply it', error: 'Find the mistake', numeric: 'Work it out', explain: 'In your own words' };
+const orders = new Map();        // beat index → the order its options are shown in (stable until the page reloads)
+function optionOrder(i) {
+  if (orders.has(i)) return orders.get(i);
+  const p = BEATS[i].predict, o = p.options.map((_, j) => j);
+  if (p.order !== 'fixed') {
+    const last = o.length - 1, pin = /^(both|neither|none of|all (of|two|three|four))\b/i.test(plain(p.options[last]));   // "Both" reads right only at the end
+    for (let k = pin ? last - 1 : last; k > 0; k--) { const r = Math.floor(Math.random() * (k + 1)); [o[k], o[r]] = [o[r], o[k]]; }
+  }
+  orders.set(i, o); return o;
+}
+function renderPredict(i) {
+  const b = BEATS[i], p = b.predict, el = $('predict'), ans = answered.get(i), wrong = tried.get(i) || [], done = ans !== undefined;
+  const kind = p.kind || 'predict', head = `<div class="kind">${KIND_LABEL[kind] || kind}</div><div class="q">${val(p.q)}</div>`;
+  const cont = '<div style="margin-top:10px"><button class="btn primary" id="pcont">Show me ▸</button></div>';
+  if (kind === 'numeric') {
+    const target = +val(p.answer), tol = p.tol ?? 0.01, good = v => Math.abs(v - target) <= tol + 1e-9;
+    el.innerHTML = `${head}<div class="num"><input id="pnum" type="text" inputmode="decimal" autocomplete="off" aria-label="Your answer" ${done ? 'disabled' : ''} value="${done ? ans : wrong.length ? wrong[wrong.length - 1] : ''}">
+      ${p.unit ? `<span>${val(p.unit)}</span>` : ''}${done ? '' : '<button class="btn" id="pchk">Check</button>'}</div>
+      <div class="fb">${done ? (good(+ans) ? '✓ ' : `The answer is <b>${p.show ? val(p.show) : target}</b>. `) + val(p.explain)
+        : wrong.length ? 'Not quite. ' + (p.hint ? val(p.hint) : 'Go through it once more, then check again.') : 'Work it out, type it, press Enter. The video waits for you.'}</div>${done ? cont : ''}`;
+    const inp = $('pnum'), check = () => {
+      const v = parseFloat(inp.value.replace(',', '.').replace(/[−–]/g, '-')); if (!isFinite(v)) return;
+      if (good(v) || wrong.length >= 1) { answered.set(i, v); logAnswer(i, good(v) ? (wrong.length ? 1 : 2) : 0, String(v)); } else tried.set(i, [v]);
+      renderPredict(i); };
+    if (!done) { $('pchk').onclick = check; inp.addEventListener('keydown', e => { if (e.key === 'Enter') check(); }); }
+  } else if (kind === 'explain') {
+    el.innerHTML = head + (done
+      ? `<div class="fb">Compare with what you said. A good answer has:</div><ul class="pts">${(p.points || []).map(x => `<li>${val(x)}</li>`).join('')}</ul>${p.explain ? `<div class="fb">${val(p.explain)}</div>` : ''}
+         <div class="fb">How close were you?</div><div class="rate"><button class="btn" data-r="2">I had it</button><button class="btn" data-r="1">Partly</button><button class="btn" data-r="0">I missed it</button></div>${cont}`
+      : `<textarea id="ptxt" rows="3" aria-label="Your explanation" placeholder="Say it out loud, or type it here. Your text is not saved."></textarea>
+         <div class="fb">Answer before you look. The video waits for you.</div><div style="margin-top:10px"><button class="btn primary" id="pshow">I've answered. Compare ▸</button></div>`);
+    if (!done) $('pshow').onclick = () => { answered.set(i, 'said'); renderPredict(i); };
+    else el.querySelectorAll('.rate .btn').forEach(btn => { btn.classList.toggle('primary', rated.get(i) === +btn.dataset.r);
+      btn.onclick = () => { rated.set(i, +btn.dataset.r); logAnswer(i, +btn.dataset.r, 'self-rated'); renderPredict(i); }; });
+  } else {
+    const whys = p.whys ? p.whys.map(val) : null;
+    el.innerHTML = `${head}<div class="opts">${optionOrder(i).map(j => { const o = p.options[j];
+        const cls = done ? (j === p.correct ? 'right' : (j === ans || wrong.includes(j) ? 'wrong' : '')) : (wrong.includes(j) ? 'wrong' : '');
+        const why = whys && (done || wrong.includes(j)) ? `<span class="why">${whys[j]}</span>` : '';
+        return `<button class="opt ${cls}" data-j="${j}" ${done || wrong.includes(j) ? 'disabled' : ''}>${val(o)}${why}</button>`; }).join('')}</div>
+      <div class="fb">${done ? (ans === p.correct ? '✓ ' : 'The answer: ') + val(p.explain)
+        : wrong.length ? 'Not quite. Read why, then pick again.' : 'Pick one. The video waits for you.'}</div>${done ? cont : ''}`;
+    el.querySelectorAll('.opt:not([disabled])').forEach(btn => btn.onclick = () => {
+      const j = +btn.dataset.j;
+      if (j !== p.correct && p.retry && wrong.length === 0 && p.options.length > 2) { tried.set(i, [j]); renderPredict(i); return; }
+      answered.set(i, j); logAnswer(i, j === p.correct ? (wrong.length ? 1 : 2) : 0, plain(p.options[j])); renderPredict(i); });
+  }
+  const pc = $('pcont'); if (pc) pc.onclick = () => { gotoBeat(i + 1); setPlaying(true); };
+}
+
+// results: every answer is kept in this browser (localStorage), so weak spots survive a reload. "Save results file" downloads
+// <slug>.mlx-results.json, which scripts/review.mjs imports. Score: 2 = right first time, 1 = after a retry / partly, 0 = missed.
+const rated = new Map();
+const SLUG = decodeURIComponent(location.pathname.split('/').pop() || 'explainer').replace(/(\.offline)?\.html?$/, '');
+const objectives = () => (typeof TEACH !== 'undefined' && TEACH && TEACH.objectives) || [];
+function readLog() { try { const L = JSON.parse(store.get('log.' + SLUG)); if (L && Array.isArray(L.log)) return L; } catch {} return { v: 1, slug: SLUG, title: document.title, log: [] }; }
+let sessionLog = readLog();      // also works when storage is blocked: then it lasts until the page closes
+const sitting = new Date().toISOString();
+function logAnswer(i, score, picked) {
+  const b = BEATS[i], entry = { at: new Date().toISOString(), sitting, beat: i, kind: b.predict.kind || 'predict', q: plain(b.predict.q), picked, score, tests: [].concat(b.tests || []) };
+  sessionLog.log = sessionLog.log.filter(e => !(e.sitting === sitting && e.beat === i)).concat(entry).slice(-300);
+  store.set('log.' + SLUG, JSON.stringify(sessionLog)); renderResults();
+}
+function renderResults() {
+  const el = $('results'); if (!el) return;
+  const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  const latest = new Map(); for (const e of sessionLog.log) latest.set(e.q, e);
+  const rows = [...latest.values()].sort((a, b) => a.beat - b.beat), O = objectives(), nq = BEATS.filter(b => b.predict).length;
+  const weak = O.filter((_, k) => rows.some(e => e.tests.includes(k + 1) && e.score < 2));
+  const mark = ['✗ missed', '~ on the second try, or partly', '✓ right'];
+  el.innerHTML = `<h4>Your answers</h4>${rows.length
+    ? `<div>${rows.filter(e => e.score === 2).length} of ${nq} right first time.</div><ul>${rows.map(e => `<li class="s${e.score}"><span>${mark[e.score]}</span> ${esc(e.q)}</li>`).join('')}</ul>`
+      + (weak.length ? `<div class="fb">Worth another look: ${weak.map(esc).join('; ')}.</div>` : '')
+    : '<div class="fb">Nothing yet. Answer a checkpoint and it shows up here.</div>'}
+    <div class="fb">Kept in this browser only. Save the file to let your next explainer and your review sessions use it.</div>
+    <div class="rate"><button class="btn primary" id="ressave" ${rows.length ? '' : 'disabled'}>Save results file</button><button class="btn" id="resclear" ${rows.length ? '' : 'disabled'}>Clear</button><button class="btn" id="resclose">Close</button></div>`;
+  $('resclose').onclick = () => toggleResults(false);
+  $('resclear').onclick = () => { sessionLog = { ...sessionLog, log: [] }; store.set('log.' + SLUG, JSON.stringify(sessionLog)); renderResults(); };
+  $('ressave').onclick = () => { const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(resultsFile(), null, 1)], { type: 'application/json' })); a.download = SLUG + '.mlx-results.json';
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); };
+}
+function resultsFile() { return { ...sessionLog, title: document.title, objectives: objectives(), checkpoints: BEATS.filter(b => b.predict).length }; }
+function toggleResults(show) {
+  const el = $('results'); if (!el) return; const open = show ?? el.classList.contains('hidden');
+  if (open) { setPlaying(false); renderResults(); } setOp(el, open ? 1 : 0); $('resbtn').classList.toggle('on', open);
+}
+if ($('results')) { setOp($('results'), 0); $('resbtn').onclick = () => toggleResults(); $('resend').onclick = () => toggleResults(true); }
+
+// captions, chapter label and code follow the beat
+const capEl = $('captext'), chapEl = $('chapname');
+function onBeatChange(i) {
+  const b = BEATS[i];
+  const put = () => { capEl.innerHTML = typeof b.cap === 'function' ? b.cap() : b.cap; capEl.classList.remove('fade'); };
+  if (lastBeat === -1 || REDUCED) put(); else { capEl.classList.add('fade'); setTimeout(put, 220); }
+  chapEl.textContent = i === 0 ? '' : `${b.ch + 1} · ${CHAPTERS[b.ch]}`;
+  // code walkthrough: CODE[key] = [title, source, { kind: 'library' | 'educational' | 'pseudo', note }?]
+  // a beat can highlight lines (lines: 4 or [4, 6], 1-based), show variables (vars: () => ({ name: value })) and open/close the panel (codeOpen)
+  const code = CODE[b.code || codeFor(i)];
+  if (code) {
+    const meta = code[2] || {}, KIND = { library: 'real library', educational: 'educational implementation', pseudo: 'pseudocode' };
+    $('codenote').innerHTML = (meta.kind ? `<span class="kind">${KIND[meta.kind] || meta.kind}</span>` : '') + code[0] + (meta.note ? `<br><span style="font-size:12px">${meta.note}</span>` : '');
+    const hot = b.lines == null ? [] : Array.isArray(b.lines) ? b.lines : [b.lines], lo = hot[0], hi = hot.length > 1 ? hot[1] : hot[0];
+    $('codepre').innerHTML = hl(code[1]).split('\n').map((l, n) => `<span class="ln${lo && n + 1 >= lo && n + 1 <= hi ? ' hot' : ''}">${l || ' '}</span>`).join('');
+    const v = b.vars ? b.vars() : null;
+    $('codevars').innerHTML = v ? Object.entries(v).map(([k, x]) => `<div><b>${k}</b> = ${String(x).replace(/</g, '&lt;')}</div>`).join('') : '';
+  }
+  if (b.codeOpen !== undefined && !codeByViewer && innerWidth >= 900) setCode(!!b.codeOpen);
+  if (b.predict) renderPredict(i);
+  if (b.tweak) { userAnimStart = performance.now(); if (typeof rerunUser === 'function') rerunUser(); }
+  segEls.forEach((s, c) => s.classList.toggle('cur', c === b.ch));
+  const tr = $('track'); tr.setAttribute('aria-valuemin', 0); tr.setAttribute('aria-valuemax', BEATS.length - 1); tr.setAttribute('aria-valuenow', i); tr.setAttribute('aria-valuetext', `${CHAPTERS[b.ch]}, step ${i + 1} of ${BEATS.length}`);
+}
+function codeFor(i) { for (let j = i; j >= 0; j--) if (BEATS[j].code) return BEATS[j].code; return Object.keys(CODE)[0]; }
+function hl(src) {
+  const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  return src.split('\n').map(line => {
+    const ci = line.indexOf('#'); let code = ci >= 0 ? line.slice(0, ci) : line, cm = ci >= 0 ? line.slice(ci) : '';
+    code = esc(code).replace(/\b(import|from|as|def|return|for|in|if|else|print|range|lambda|class|while|not|and|or)\b/g, '<span class="kw">$1</span>')
+                    .replace(/(?<![\w.])(-?\d+\.?\d*(?:e-?\d+)?)/g, '<span class="nu">$1</span>');
+    return code + (cm ? `<span class="cm">${esc(cm)}</span>` : '');
+  }).join('\n');
+}
+
+// concept map (role: 'connect'): drawn from TEACH.connects = { needs: [...], next: [...] }, items 'name' or { name, why }.
+// The topic shows it with state mapOp 0→1 (add mapOp: 0 to DEFAULTS). Centre label: TEACH.name, else the page title.
+const TEACH_ = typeof TEACH !== 'undefined' ? TEACH : null;
+if (TEACH_ && TEACH_.connects && $('cmap')) {
+  const item = x => typeof x === 'string' ? `<div class="cn">${x}</div>` : `<div class="cn">${x.name}${x.why ? `<small>${x.why}</small>` : ''}</div>`;
+  const K = TEACH_.connects;
+  $('cmap').innerHTML = `<h4>How it connects</h4><div class="cgrid"><div class="ccol"><span class="cl">builds on</span>${(K.needs || []).map(item).join('')}</div>
+    <div class="carrow">→</div><div class="ccol"><div class="cn ccenter">${TEACH_.name || document.title}</div></div><div class="carrow">→</div>
+    <div class="ccol"><span class="cl">leads to</span>${(K.next || []).map(item).join('')}</div></div>`;
+}
+
+// series: <link rel="next" href="02-....html" title="..."> in <head> shows a "Next episode" button on the last beat
+const nextLink = document.querySelector('link[rel=next]');
+if (nextLink) { $('nextep').href = nextLink.getAttribute('href'); $('nextep').textContent = `Next: ${nextLink.title || 'next episode'} ▸`; }
+
+// everything the engine draws itself: predict/tweak cards, chapter progress, clock, next-episode button
+const fmtClock = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+function applyChrome(S) {
+  const beat = BEATS[S.beat];
+  setOp($('predict'), beat.predict && S.local >= beat.T - 0.2 ? 1 : 0);
+  if ($('cmap')) setOp($('cmap'), TEACH_ && TEACH_.connects ? clamp(S.mapOp ?? 0, 0, 1) : 0);
+  if ($('tweak')) setOp($('tweak'), beat.tweak && S.local >= beat.T * 0.6 ? 1 : 0);
+  segEls.forEach((s, c) => { s.firstChild.style.width = (clamp((t - chStart[c]) / chDur[c], 0, 1) * 100) + '%'; });
+  $('time').textContent = `${fmtClock(t)} / ${fmtClock(TOTAL)}`;
+  if ($('resend')) $('resend').classList.toggle('show', S.beat === BEATS.length - 1 && S.local > beat.T && sessionLog.log.length > 0);
+  if (nextLink) $('nextep').classList.toggle('show', S.beat === BEATS.length - 1 && S.local > beat.T);
+}
+/* @end:player */
+/* =====================================================================
+   8. [TOPIC] experiments: the small "Try it" sliders, and the laboratory (tweak beat)
+   ===================================================================== */
+const U = { key: '', touched: false, v: {} };
+const EXP = {
+  weights: { init: { nw1: 3, nw2: -2 }, sl: [['nw1', 'weight of area <b class="cw">w₁</b>', -4, 4, 0.1], ['nw2', 'weight of distance <b class="cw2">w₂</b>', -4, 4, 0.1]],
+    out: v => { const dir = (w, nm) => Math.abs(w) < 0.05 ? `${nm} no longer matters` : `more ${nm} ${w > 0 ? 'raises' : 'lowers'} the price`; return `Price: <b>${euro(priceOf(v.nw1, v.nw2))}</b>. ${dir(v.nw1, 'area')[0].toUpperCase() + dir(v.nw1, 'area').slice(1)}, ${dir(v.nw2, 'distance')}.`; } },
+  lambda: { init: { lam: 0 }, sl: [['lam', 'strength <b class="cp">λ</b>', 0, 6, 0.05]], out: v => { const w = jMin('house', v.lam, 0); return `Weights: <b class="cw">${fmt(w[0])}</b>, <b class="cw2">${fmt(w[1])}</b>. Data loss <b class="cl">+${fmt(rise(PLANE.house, ...w))}</b> above its minimum.${v.lam === 0 ? ' No penalty at all.' : ''}`; } },
+  budget: { init: { rr: 2, pp: 1 }, seg: ['pp', [['L1 diamond', 1], ['L2 circle', 2]]], sl: [['rr', 'budget for the weights', 0.3, 5, 0.05]], out: v => { const w = bestInside(PLANE.house, v.rr, v.pp), z = w.filter(x => x === 0).length; return `Weights: <b class="cw">${fmt(w[0])}</b>, <b class="cw2">${fmt(w[1])}</b>. ${z ? '<b class="cb">One weight is exactly zero.</b>' : Math.min(...w.map(Math.abs)) < 0.25 ? 'Close to zero, but not zero.' : 'Both weights are in use.'}`; } },
+};
+function openExp(key) { U.key = key; U.touched = false; if (!key) return; const E = EXP[key]; U.v = { ...E.init };
+  $('expbody').innerHTML = (E.seg ? `<div class="segm">${E.seg[1].map(([n, v]) => `<button class="btn" data-v="${v}">${n}</button>`).join('')}</div>` : '') + E.sl.map(([k, n, a, b, s]) => `<label><span>${n}</span><b id="x-${k}"></b></label><input type="range" data-k="${k}" min="${a}" max="${b}" step="${s}" aria-label="${n.replace(/<[^>]+>/g, '')}">`).join('');
+  $('expbody').querySelectorAll('input').forEach(i => i.addEventListener('input', () => { U.v[i.dataset.k] = +i.value; touch(); }));
+  $('expbody').querySelectorAll('button').forEach(b => b.onclick = () => { U.v[E.seg[0]] = +b.dataset.v; touch(); }); showExp(); }
+function touch() { U.touched = true; setPlaying(false); showExp(); }                      // using a control pauses the video until "Continue"
+function showExp() { const E = EXP[U.key]; $('expbody').querySelectorAll('input').forEach(i => { i.value = U.v[i.dataset.k]; $('x-' + i.dataset.k).textContent = fmt(U.v[i.dataset.k], 2); }); if (E.seg) $('expbody').querySelectorAll('button').forEach(b => b.classList.toggle('on', +b.dataset.v === U.v[E.seg[0]])); $('expres').innerHTML = E.out(U.v); }
+$('expreset').onclick = () => { U.v = { ...EXP[U.key].init }; touch(); };
+$('expnext').onclick = () => { gotoBeat(beatAt(t) + 1); setPlaying(true); };
+
+const LAB0 = { kind: 'l2', l: 0, cmp: false }, LAB = { ...LAB0 }, lamIn = $('lamr');
+const toLam = s => s <= 0 ? 0 : 10 ** (-2 + 4 * (s - 1) / 99), toS = l => l <= 0 ? 0 : clamp(1 + (Math.log10(l) + 2) / 4 * 99, 1, 100);
+const labFit = () => fitAt(LAB.l ? LAB.kind : 'none', LAB.l ? Math.log10(LAB.l) : -3);
+function rerunUser() {
+  const f = labFit(), best = LAB.kind === 'none' ? null : BEST[LAB.kind]; lamIn.value = toS(LAB.l); lamIn.disabled = LAB.kind === 'none';
+  $('lamv').textContent = lamFmt(LAB.kind === 'none' ? 0 : LAB.l); $('tk').querySelectorAll('[data-k]').forEach(b => b.classList.toggle('on', b.dataset.k === LAB.kind)); $('tcmp').classList.toggle('on', LAB.cmp); $('tcmp').disabled = LAB.kind === 'none';
+  $('tp').querySelectorAll('.btn').forEach(b => { b.disabled = LAB.kind === 'none'; b.classList.toggle('on', Math.abs(+b.dataset.l - LAB.l) < 1e-9); });
+  const over = !best || LAB.l < best.l, near = best && f.va <= best.va * 1.15;
+  const verdict = near ? `<b class="cb">A good balance.</b>` : over ? `<b class="cl">Overfitting:</b> still chasing the blue dots.` : `<b class="cl">Underfitting:</b> too stiff to follow the pattern.`;
+  let s = `${verdict} Unseen loss <b class="cs">${fmt(f.va)}</b>, training loss <b class="cw">${fmt(f.tr)}</b>, ${f.nz} of ${KW} weights in use.`;
+  if (LAB.cmp && best && LAB.l) { const o = fitAt(LAB.kind === 'l1' ? 'l2' : 'l1', Math.log10(LAB.l)); s += `<br><span class="cp">${LAB.kind === 'l1' ? 'L2' : 'L1'} at the same λ:</span> unseen ${fmt(o.va)}, ${o.nz} in use.`; }
+  $('tres').innerHTML = s;
+}
+lamIn.addEventListener('input', () => { LAB.l = toLam(+lamIn.value); rerunUser(); });
+$('tk').querySelectorAll('[data-k]').forEach(b => b.onclick = () => { LAB.kind = b.dataset.k; if (LAB.kind === 'none') LAB.l = 0; rerunUser(); });
+$('tcmp').onclick = () => { LAB.cmp = !LAB.cmp; rerunUser(); };
+$('tp').querySelectorAll('.btn').forEach(b => b.onclick = () => { LAB.l = +b.dataset.l; rerunUser(); });
+$('trun').onclick = () => { Object.assign(LAB, LAB0); rerunUser(); };
+rerunUser();
+
+// show / hide the formulas (M)
+const mathBtn = document.createElement('button'); mathBtn.className = 'ib on'; mathBtn.id = 'mathbtn'; mathBtn.textContent = 'fx'; mathBtn.title = 'Show / hide formulas (M)'; mathBtn.setAttribute('aria-label', 'Show or hide formulas'); $('codebtn').before(mathBtn);
+mathBtn.onclick = () => { const off = document.body.classList.toggle('nomath'); mathBtn.classList.toggle('on', !off); mathBtn.setAttribute('aria-pressed', !off); mathBtn.blur(); };
+addEventListener('keydown', e => { if ((e.key === 'm' || e.key === 'M') && !e.ctrlKey && !e.metaKey && !e.altKey && !['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) mathBtn.click(); });
+
+// hover: exact values
+canvas.addEventListener('pointermove', e => {
+  if (e.buttons || !S_now) { hideTip(); return; } pick(e); const S = S_now; let h;
+  if (S.fitOp > 0.5) {
+    h = ray.intersectObjects([...trPts, ...vaPts].filter(o => o.visible))[0];
+    if (h) { const { set, i } = h.object.userData, tr = set === 'training', x = (tr ? DATA.X : DATA.XV)[i], y = (tr ? DATA.Y : DATA.YV)[i], p = curFit.f(x); showTip(`${set} house, ${areaOf(x).toFixed(0)} m²<br>sold for ${euro(y)}<br><span class="cw">predicted ${euro(p)}</span><br><span class="cl">squared miss ${fmt((p - y) ** 2)}</span>`, e.clientX, e.clientY); return; }
+    if (S.surfOp > 0.3 && (h = ray.intersectObject(SURF[S.sk].o)[0])) { const r = clamp(Math.round(-h.point.z / DEEP * 48), 0, 48), f = SWEEP[S.sk][r]; showTip(`<span class="cp">λ = ${lamFmt(f.l)}</span><br><span class="cw">training loss ${fmt(f.tr)}</span><br><span class="cs">unseen loss ${fmt(f.va)}</span><br>${f.nz} weights in use`, e.clientX, e.clientY); return; }
+  } else if (S.bowlOp > 0.5 && (h = ray.intersectObject(bowl)[0])) { const a = h.point.x + 1, b = -h.point.z - 0.5; showTip(`<span class="cw">w₁ = ${fmt(a)}</span>  <span class="cw2">w₂ = ${fmt(b)}</span><br><span class="cl">data loss +${fmt(rise(PLANE[S.plane], a, b))}</span><br><span class="cp">squares ${fmt(a * a + b * b)} · lengths ${fmt(Math.abs(a) + Math.abs(b))}</span>`, e.clientX, e.clientY); return; }
+  else if (S.barOp > 0.5) { h = ray.intersectObjects(barsM.map(b => b.v).filter(o => o.visible))[0]; if (h) { const q = h.object.userData; showTip(`${q.row}<br>${q.name}<br><span class="cw">w = ${fmt(q.v, 3)}</span>`, e.clientX, e.clientY); return; } }
+  hideTip();
+});
+canvas.addEventListener('pointerleave', hideTip);
+
+/* =====================================================================
+   9. [TOPIC] APPLY STATE → SCREEN
+   ===================================================================== */
+let lastExp = null, voKey = '';
+function setText(L, html) { if (L.txt !== html) { L.txt = html; L.el.innerHTML = html; } }
+function drawFit(S) {
+  fade(gFit, S.fitOp); if (!gFit.visible) return;
+  const user = S.fk === 'user', f = user ? labFit() : fitAt(S.fk, S.lu), lu = user ? (LAB.l ? Math.log10(LAB.l) : -3) : S.lu, z = -DEEP * S.depth * uOf(lu); drawLab(f); fitNow.position.z = z;
+  fitBack.visible = fitGrid.visible = S.depth < 0.5;
+  const op = v => v * S.fitOp; for (const k in SURF) { const s = SURF[k], o = S.sk === k ? op(S.surfOp) : 0; s.g.visible = o > 0.01; s.m.opacity = o; s.m.depthWrite = o > 0.95; s.lm.opacity = 0.3 * o; }
+  under.o.visible = S.draw > 0.01 && S.surfOp < 0.5 && !S.fin; under.set(i => { const x = i / (NC - 1); return [fx(x), Math.max(fy(f.f(x)), 0), -0.02, fx(x), 0, -0.02]; }); under.upto(S.draw);
+  cvMain.set(f.f, S.fin ? 0 : 1, S.draw); cvTrue.set(truth, S.truOp); const cmp = user && LAB.cmp && LAB.l && LAB.kind !== 'none';
+  cvGhost.set(FIT0.f, S.fin || (user && f.l ? 0.4 : 0)); cvB.set(cmp ? fitAt(LAB.kind === 'l1' ? 'l2' : 'l1', lu).f : BEST.l2.f, S.fin || (cmp ? 1 : 0)); cvC.set(BEST.l1.f, S.fin);
+  const pop = (a, n) => a.forEach((o, i) => { const k = clamp(n * (a.length + 4) - i, 0, 4) / 4; o.visible = k > 0.01 && S.surfOp < 0.9; o.scale.setScalar(0.125 * ease(Math.min(1, k)) + 1e-4); }); pop(trPts, S.ptN); pop(vaPts, S.valN);
+  mErr.userData.k = mErrL.userData.k = 1; errSq.forEach(({ q, l }, i) => { const on = S.errOp > 0.01; q.visible = l.visible = on; if (!on) return; const x = fx(DATA.XV[i]), y0 = fy(DATA.YV[i]), y1 = fy(f.f(DATA.XV[i])), h = (y1 - y0) * S.errOp, a = Math.abs(h) + 1e-4; q.scale.set(a, a, 1); q.position.set(x - a / 2, y0 + h / 2, 0.07); l.scale.set(0.035, a, 0.02); l.position.set(x, y0 + h / 2, 0.08); });
+  if (S.surfOp > 0.1) setText(lamTag, `<span class="cp">λ = ${lamFmt(f.l)}</span>`);
+}
+function drawNet(S) {
+  fade(gNet, S.netOp); if (!gNet.visible) return; const w1 = S.nw1, w2 = S.nw2, g = i => ease(clamp(S.net - i, 0, 1)), rad = w => 0.035 + 0.075 * Math.abs(w);
+  pA.set(v3(-4.3, 0.1, 0.9), NP.f1, 0.03); pB.set(v3(-5.3, 0.1, -1.2), NP.f2, 0.03); nF1.visible = nF2.visible = true;
+  pW1.mesh.visible = g(1) > 0.01; pW1.set(NP.f1, NP.f1.clone().lerp(NP.s, g(1)), rad(w1)); pW2.mesh.visible = g(2) > 0.01; pW2.set(NP.f2, NP.f2.clone().lerp(NP.s, g(2)), rad(w2));
+  nS.scale.setScalar(0.12 + 0.36 * Math.max(g(1), 0)); nS.visible = g(1) > 0.01; pO.mesh.visible = g(3) > 0.01; pO.set(NP.s, NP.s.clone().lerp(NP.t, g(3)), 0.06);
+  const c1 = w1 * HOUSE.x1, c2 = w2 * HOUSE.x2, lev = [0, HOUSE.b, HOUSE.b + c1, HOUSE.b + c1 + c2], seg = [[0, lev[1]], [lev[1], lev[2]], [lev[2], lev[3]], [0, lev[3]]];
+  tower.forEach((o, i) => { const k = g(3), [a, b] = seg[i], h = Math.abs(b - a) * PH * k; o.visible = k > 0.01; o.scale.set(0.8, Math.max(h, 0.02), 0.8); o.position.set(PX[i], (a + b) / 2 * PH * k, 0); towTop[i] = Math.max(a, b) * PH * k; });
+  setText(netW1, `<b class="cw">w₁ = ${fmt(w1, 1)}</b>`); setText(netW2, `<b class="cw2">w₂ = ${fmt(w2, 1)}</b>`); const sg = v => (v < 0 ? '−' : '+') + Math.abs(v).toFixed(1);
+  [`${TOWN[0]} · 20`, `${TOWN[1]} · ${sg(c1)}`, `${TOWN[2]} · ${sg(c2)}`, `<b class="cw">${euro(lev[3])}</b>`].forEach((s, i) => setText(towL[i], s));
+  pulses.forEach((o, i) => { const lane = i % 3, q = (S.flow + i / 9) % 1, on = [g(1), g(2), g(3)][lane] > 0.9 && S.flow % 6 > 0.001; o.visible = on; if (on) { const [a, b, r] = [[NP.f1, NP.s, rad(w1)], [NP.f2, NP.s, rad(w2)], [NP.s, NP.t, 0.06]][lane]; o.position.lerpVectors(a, b, q); o.scale.setScalar(r * 1.35); } });
+}
+function drawBowlWorld(S) {
+  fade(gBowl, S.bowlOp); if (!gBowl.visible) return; const pl = PLANE[S.plane]; drawBowl(S);
+  solNow = S.mode === 'w' ? [S.bw1, S.bw2] : S.mode === 'lam' ? jMin(S.plane, S.lam, S.pk > 0.5) : bestInside(pl, S.rr, S.pp, S.en);
+  const h = heightAt(S, ...solNow), P = (a, b, y) => [bx(a), y, bz(b)], O = S.bowlOp; ball.position.set(...P(...solNow, h + 0.13));
+  optR.visible = S.lossA > 0.5; optR.position.set(...P(...pl.w, heightAt(S, ...pl.w) + 0.05));
+  const rA = a => { const y = heightAt(S, a, 0) + 0.02; return [...P(a, 0.02, y), ...P(a, -0.02, y)]; }, rB = b => { const y = heightAt(S, 0, b) + 0.02; return [...P(0.02, b, y), ...P(-0.02, b, y)]; };
+  zA.set(i => rA(BD.a0 + 7 * i / 84)); zB.set(i => rB(BD.b0 + 7 * i / 84));
+  wallS.o.visible = edgeS.o.visible = S.wallOp > 0.01; mWall.opacity = 0.42 * S.wallOp * O; mEdge.opacity = S.wallOp * O;
+  if (S.wallOp > 0.01) { const at = i => { const th = i / (NW - 1) * 2 * Math.PI, r = edgeR(th, S.rr, S.pp, S.en), a = r * Math.cos(th), b = r * Math.sin(th); return [a, b, heightAt(S, clamp(a, BD.a0, BD.a1), clamp(b, BD.b0, BD.b1))]; };
+    wallS.set(i => { const [a, b, y] = at(i); return [...P(a, b, y + 0.02), ...P(a, b, y + 0.32)]; }); edgeS.set(i => { const [a, b, y] = at(i), n = Math.hypot(a, b) || 1, k = 0.05 / n; return [...P(a * (1 - k), b * (1 - k), y + 0.05), ...P(a * (1 + k), b * (1 + k), y + 0.05)]; }); }
+  const c = rise(pl, ...solNow), ro = S.mode === 'r' ? clamp((S.ringOp - 0.05) / 0.95, 0, 1) : 0; ringS.o.visible = ro > 0.01 && c > 1e-3; mRing.opacity = ro * O;
+  if (ringS.o.visible) { const G = pl.G, r12 = G[0][1], y = heightAt(S, ...solNow) + 0.035;   // the level set through the solution: L − L* = c
+    ringS.set(i => { const th = i / (NW - 1) * 2 * Math.PI, cs = Math.cos(th), sn = Math.sin(th), r = Math.sqrt(c / (G[0][0] * cs * cs + 2 * r12 * cs * sn + G[1][1] * sn * sn)), f = k => { const a = pl.w[0] + (r + k) * cs, b = pl.w[1] + (r + k) * sn; return a < BD.a0 || a > BD.a1 || b < BD.b0 || b > BD.b1 ? [NaN, NaN, NaN] : P(a, b, y); }; const A = f(-0.025), B = f(0.025); return isNaN(A[0]) || isNaN(B[0]) ? [...P(clamp(pl.w[0] + r * cs, BD.a0, BD.a1), clamp(pl.w[1] + r * sn, BD.b0, BD.b1), -0.3), ...P(clamp(pl.w[0] + r * cs, BD.a0, BD.a1), clamp(pl.w[1] + r * sn, BD.b0, BD.b1), -0.3)] : [...A, ...B]; }); }
+  const tOn = S.mode === 'r' && S.wallOp > 0.6 && (S.pp < 1.001 || S.pp > 1.999) && S.en < 0.01, tl = S.mode === 'lam' && S.lam > 0.05;
+  trail.forEach((o, i) => { const q = (i + 0.5) / trail.length; let w = null; if (tOn) w = bestInside(pl, lerp(S.rr, 4.4, q), S.pp); else if (tl) w = jMin(S.plane, S.lam * q, S.pk > 0.5); o.visible = !!w; if (w) { o.scale.setScalar(0.04); o.position.set(...P(...w, heightAt(S, ...w) + 0.05)); } });
+  const zero = solNow.some(v => v === 0) && S.mode === 'r';
+  setText(solTag, S.lossA < 0.1 ? `<span class="cp">penalty ${fmt(solNow[0] ** 2 + solNow[1] ** 2, 1)}</span>` : `<b class="cw">${fmt(solNow[0])}</b>, <b class="cw2">${solNow[1] === 0 ? 'exactly 0' : fmt(solNow[1])}</b>`); mBall.color.set(zero ? COL.good : 0xffffff); mBall.emissive.set(zero ? COL.good : 0xffffff);
+}
+function drawBlocks(S) {
+  fade(gBlk, S.blkOp); if (!gBlk.visible) return; const f = ease(S.flat), U1 = 1.1, org = { 1: [-3.3, -1.1], 2: [1.65, -1.1] };
+  BL.forEach((q, i) => { const n = q.o === 1 ? 3 : 2, k = q.o === 1 ? S.b1 : S.b2, ord = (q.r * n + q.c) / (n * n), a = ease(clamp(k * 1.8 - ord * 0.8, 0, 1)); let s = a, y = 0; const front = q.r === n - 1; if (!front) { s *= 1 - f; y += f * 1.5; }
+    if (q.o === 1 && (q.c === 2 || q.r === 0)) { s *= 1 - 0.999 * ease(S.cut); y += 2.4 * ease(S.cut); } q.m.visible = s > 0.01; q.m.scale.setScalar(Math.max(s, 1e-3)); q.m.position.set(org[q.o][0] + q.c * U1, 0.52 + y, org[q.o][1] + (q.r - (n - 3)) * U1 * 1 + (q.o === 2 ? 0 : 0)); });
+  const L1w = 3 - S.cut, put = (o, x0, n, k) => { o.visible = k > 0.01; const w = n * U1 * ease(k); o.scale.set(Math.max(w, 0.01), 0.16, 0.16); o.position.set(x0 - U1 / 2 + w / 2, 0.1, 1.95); }; put(bar1, org[1][0], L1w, S.b1); put(bar2, org[2][0], 2, S.b2);
+  const n1 = f > 0.5 ? `|w₁| = ${fmt(L1w, 0)}` : `w₁ = ${fmt(L1w, 0)} costs ${fmt(L1w * L1w, 0)}`, n2 = f > 0.5 ? '|w₂| = 2' : 'w₂ = −2 costs 4'; setText(blkL[0], `<b class="cw">${n1}</b>`); setText(blkL[1], `<b class="cw2">${n2}</b>`);
+}
+function drawTrough(S) {
+  fade(gTr, S.trOp); if (!gTr.visible) return;
+  [S.twA, S.twB].forEach((w, k) => { const x = TX[k] + w * TSX, y = trY(k, w), pull = k && w === 0 ? (S.tug > 0 ? TUG * S.tug : 0) : tpull[k](w); tBall[k].position.set(x, y + 0.2, 1.3); aPull[k].set(x - 0.22, x - 0.22 - Math.abs(pull) * 0.75, y + 0.55, 1.35); aTug[k].set(x + 0.22, x + 0.22 + TUG * 0.75 * S.tug, y + 0.55, 1.35);
+    setText(twL[k], `w = ${fmt(w)}${k && w === 0 ? ' exactly' : ''}<br><span class="cp">${k && w < 0.005 ? 'pull up to 1.00' : `pull ${fmt(tpull[k](w))}`}</span>`); });
+}
+function drawBars(S) {
+  fade(gBar, S.barOp); if (!gBar.visible) { barInfo = []; return; } const B = BSET[S.barSet], R = B.rows.length, n = clamp(S.barN, 0, STEPS), k0 = Math.floor(n), fr = n - k0; barInfo = [];
+  const p = B.rows[0][1](0).length, dx = p > 6 ? 0.46 : 1.9, bw = p > 6 ? 0.34 : 0.95, dz = R > 1 ? 1.95 : 0, bd = R > 1 ? 0.8 : 1.1; barFront = (R - 1) / 2 * dz; let q = 0;
+  B.rows.forEach(([row, get], r) => { const a = get(k0), b = get(Math.min(k0 + 1, STEPS)), z = (r - (R - 1) / 2) * dz; setText(barR[r], row);
+    a.forEach((va, j) => { const v = va + (b[j] - va) * fr, o = barsM[q++], x = (j - (p - 1) / 2) * dx + (p > 6 ? 0.25 : 0.3), h = v * HS, from = B.from ? B.from[j] : v, zero = v === 0, truly = row === 'true weights';
+      o.v.visible = !zero; o.v.scale.set(bw, Math.max(Math.abs(h), 0.012), bd); o.v.position.set(x, h / 2, z); Object.assign(o.v.userData, { row, name: p === 4 ? FN[j] : `feature ${j + 1}`, v });
+      const gh = (from - v) * HS; o.g.visible = Math.abs(gh) > 0.01 && Math.sign(from) === Math.sign(gh); o.g.scale.set(bw * 0.96, Math.abs(gh), bd * 0.96); o.g.position.set(x, (from + v) / 2 * HS, z);
+      o.z.visible = zero && !truly; const zs = (p > 6 ? 0.13 : 0.3) * (1 + 0.5 * S.zeroHi * Math.sin(performance.now() / 260) * (REDUCED ? 0 : 0.4) + 0.3 * S.zeroHi); o.z.scale.setScalar(zs); o.z.position.set(x, 0.05, z);
+      const i = barInfo.length; if (p < 6 && i < barV.length) setText(barV[i], zero ? '<b class="cb" style="font-size:15px">0</b>' : `<b style="color:#e6e8eb;font-size:13px">${fmt(v)}</b>`); barInfo.push({ r, j, p, x, z, top: v3(x, (Math.max(h, from * HS, 0)) + 0.28, z) }); }); });
+  for (; q < POOLB; q++) barsM[q].v.visible = barsM[q].g.visible = barsM[q].z.visible = false;
+}
+function apply(S) {
+  const beat = BEATS[S.beat], exp = beat.exp || null; if (exp !== lastExp) { lastExp = exp; openExp(exp); } if (exp && U.touched) Object.assign(S, U.v);
+  setOp($('title'), S.titleOp); setOp($('recap'), S.recapOp);
+  const asking = !!beat.predict && S.local >= beat.T - 0.2, show = (id, op) => { setOp($(id), op); $(id).classList.toggle('gone', op < 0.01); };
+  drawCard(S); show('eqJ', asking || document.body.classList.contains('nomath') ? 0 : S.eqOp); if ($('eqnote')) $('eqnote').style.opacity = S.morph; show('card', asking || !S.card || (exp && !wide()) ? 0 : S.cardOp);
+  show('lab', asking || (beat.tweak && innerHeight < 700) ? 0 : S.labOp * S.fitOp); show('exp', exp ? clamp(S.local / 0.6, 0, 1) : 0);
+  // the picture sits in the space the right-hand column leaves free (phones: below the card)
+  const W = canvas.clientWidth || innerWidth, H = innerHeight, side = wide() && !document.body.classList.contains('codeopen') && S.titleOp < 0.5 && S.recapOp < 0.5 && S.mapOp < 0.5, ox = side ? Math.round(W * 0.135) : 0, oy = wide() ? Math.round(H * 0.045) : Math.round(-H * 0.035), key = [W, H, ox, oy].join(); if (key !== voKey) { voKey = key; camera.setViewOffset(W, H, ox, oy, W, H); }
+  if (innerWidth < innerHeight) S.cam = { ...S.cam, dist: S.cam.dist * 1.3 };
+  drawFit(S); drawNet(S); drawBowlWorld(S); drawBlocks(S); drawTrough(S); drawBars(S);
+}
+const TEST = { M4, M2, BEST, FIT0, SWEEP, wL1, wL2, T20, wMix, LAB, U, get sol() { return solNow; }, get fit() { return curFit; } };
+/* @engine:formula */
+/* ml-explainer engine: MATH FORMULA, the dedicated lab a central equation is taken apart in (references/math-formula-lab.md).
+   Optional. Inert unless the topic declares FORMULA (before this block) and its DEFAULTS hold fl, flFocus, flStep, flPad.
+   FORMULA = { sub, tex, terms: { id: { color, what, why? } }, steps: [ { tex, op, why } ], pad?(S, svg, f) }
+     tex/steps[].tex may use  \term{id}{…}  (a symbol linked to terms[id]),  \ev{…}  (the part being evaluated, yellow)
+     and  \res{…}  (the result just produced, orange). Every step needs `why`: the rule that makes the step valid.
+   Optional: sets: { name: steps } for variations (phase F: change the input, solve again); state flSet picks one ('' = steps).
+             terms[id].unit (units, dimensions or shape) and .effect (what changing it does), shown in the term's note.
+             mistakes: [ { tex, why, fix? } ] common wrong readings or calculations; state flMistake = k (1-based) shows the k-th:
+             the wrong line struck through, why it is wrong, and the corrected line.
+   State:  flEq 0→1 the formula itself (default 1; 0 lets phase A open on intuition, before any notation) ·
+           fl 0→1 enter, 1→0 exit (a wipe; the stage is hidden while fl = 1) · flFocus 'q' or 'q,k' (others dim) ·
+           flStep 0…steps.length (rows of the worked example; fractional = the row arriving) · flPad 0→1 the intuition pad.
+   Edit here, then run scripts/sync-engine.mjs. */
+const FL = typeof FORMULA !== 'undefined' && document.getElementById('mlab') ? FORMULA : null;
+const flTex = s => s.replace(/\\term\{(\w+)\}\{/g, '\\htmlClass{ft ft-$1}{').replace(/\\ev\{/g, '\\htmlClass{fev}{').replace(/\\res\{/g, '\\htmlClass{fres}{');
+const flRender = s => window.katex ? katex.renderToString(flTex(s), { throwOnError: false, trust: true, strict: 'ignore', displayMode: true }) : s;
+let flFocusNow = null, flRowsNow = -1, flSetNow = null, flMistakeNow = -1;
+if (FL) {
+  $('mlabsub').textContent = FL.sub || '';
+  $('mlabeq').innerHTML = flRender(FL.tex);
+  for (const id in FL.terms) document.querySelectorAll(`#mlab .ft-${id}`).forEach(e => e.style.setProperty('--tc', FL.terms[id].color || 'var(--grad)'));
+  renderFlSteps('');
+}
+function renderFlSteps(name) {
+  flSetNow = name; flRowsNow = -1;
+  const steps = (name && FL.sets && FL.sets[name]) || FL.steps || [];
+  $('mlabsteps').innerHTML = steps.map((s, k) =>
+    `<li data-k="${k}"><span class="n">${k + 1}</span><div class="ex">${flRender(typeof s.tex === 'function' ? s.tex() : s.tex)}</div><div class="op">${s.op || ''}</div><div class="why">${s.why || ''}</div></li>`).join('');
+  // the steps' own \term{} symbols keep their colours too
+  for (const id in FL.terms) document.querySelectorAll(`#mlabsteps .ft-${id}`).forEach(e => e.style.setProperty('--tc', FL.terms[id].color || 'var(--grad)'));
+}
+function applyFormula(S) {
+  if (!FL) return;
+  const el = $('mlab'), f = clamp(S.fl ?? 0, 0, 1), e = ease(f);
+  setOp(el, f > 0.001 ? 1 : 0);
+  // entering is a door: the lab wipes open from the centre line, then its contents settle
+  el.style.clipPath = `inset(${(1 - e) * 50}% 0 ${(1 - e) * 50}% 0)`;
+  el.style.setProperty('--in', clamp((f - 0.5) * 2, 0, 1));
+  if ((S.flSet || '') !== flSetNow) renderFlSteps(S.flSet || '');
+  $('mlabeq').style.visibility = (S.flEq ?? 1) > 0.01 ? '' : 'hidden'; $('mlabeq').style.opacity = clamp(S.flEq ?? 1, 0, 1) * clamp((f - 0.5) * 2, 0, 1);
+  const focus = S.flFocus || '';
+  if (focus !== flFocusNow) {
+    flFocusNow = focus; const on = new Set(focus.split(',').map(s => s.trim()).filter(Boolean));
+    el.classList.toggle('focusing', on.size > 0);
+    el.querySelectorAll('#mlabeq .ft').forEach(t => t.classList.toggle('on', [...on].some(id => t.classList.contains('ft-' + id))));
+    const notes = [...on].map(id => FL.terms[id]).filter(Boolean);
+    $('mlabnote').innerHTML = notes.map(n => `<div style="--tc:${n.color || 'var(--grad)'}"><b>${n.name ? flRender(n.name).replace('katex-display', 'katex-inline') : ''}</b>${n.what || ''}${n.unit ? ` <u>${n.unit}</u>` : ''}${n.why ? `<i>${n.why}</i>` : ''}${n.effect ? `<i><em>Change it:</em> ${n.effect}</i>` : ''}</div>`).join('');
+    setOp($('mlabnote'), notes.length ? 1 : 0);
+  }
+  // a common mistake: the wrong line, struck through, with the reason and the fix (it takes the notes' place under the formula)
+  const wr = $('mlabwrong'), mk = Math.round(S.flMistake ?? 0), M = wr && FL.mistakes && FL.mistakes[mk - 1];
+  if (wr) {
+    if (mk !== flMistakeNow) { flMistakeNow = mk;
+      wr.innerHTML = M ? `<h4>Common mistake</h4><div class="bad">${flRender(val(M.tex))}</div><p>${val(M.why)}</p>${M.fix ? `<div class="good">${flRender(val(M.fix))}</div>` : ''}` : ''; }
+    setOp(wr, M ? clamp((f - 0.5) * 2, 0, 1) : 0); if (M) setOp($('mlabnote'), 0);
+  }
+  // worked example: earlier rows stay up (dimmed) so every intermediate value is still visible; the newest row is lit
+  const st = clamp(S.flStep ?? 0, 0, $('mlabsteps').children.length), rows = $('mlabsteps').children, cur = Math.ceil(st - 0.001) - 1;
+  for (let k = 0; k < rows.length; k++) {
+    const o = clamp(st - k, 0, 1), r = rows[k];
+    r.style.opacity = o < 0.01 ? 0 : (k === cur ? o : 0.5);
+    r.style.transform = `translateY(${(1 - ease(o)) * 14}px)`;
+    if (rows.length !== flRowsNow || r.classList.contains('cur') !== (k === cur)) r.classList.toggle('cur', k === cur);
+  }
+  flRowsNow = rows.length;
+  $('mlabboard').classList.toggle('empty', st < 0.01);
+  const pad = $('mlabpad'), po = clamp(S.flPad ?? 0, 0, 1);
+  pad.style.opacity = po;
+  if (po > 0.001 && typeof FL.pad === 'function') FL.pad(S, pad, f);
+}
+/* @end:formula */
+/* @engine:loop */
+/* ml-explainer engine: FRAME LOOP + test hook. Must be the last block of the main script.
+   Needs from the topic: apply(S). Optional: scriptedCam(S) → camera to use instead of S.cam (e.g. a portrait layout),
+   TEST = { ... } extra data exposed on window.__gd for probe checks,
+   TEACH = { ... } the teaching map (instructional-design.md § 1), read by scripts/teach.mjs; the player itself ignores it. applyFormula(S) comes from the optional formula region.
+   Edit here, then run scripts/sync-engine.mjs. */
+addEventListener('resize', stageResize); stageResize();
+let prevNow = performance.now();
+function frame(now) {
+  const dt = Math.min(0.1, (now - prevNow) / 1000); prevNow = now;
+  if (playing) {
+    const i = beatAt(t), b = BEATS[i], pauseAt = starts[i] + b.T;
+    // while a narration clip is playing it is the clock: slow frames then drop pictures instead of stalling the voice
+    const vc = typeof voiceClock === 'function' ? voiceClock(i) : null;
+    const nt = vc !== null && vc > t && vc - t < 5 ? vc : t + dt * speed;
+    // the video waits at pause-and-predict and tweak beats
+    if (((b.predict && !answered.has(i)) || b.tweak) && t < pauseAt && nt >= pauseAt) { t = pauseAt; setPlaying(false); holdVoice = true; }
+    else t = nt;
+    if (t >= TOTAL - 0.01) { t = TOTAL - 0.01; setPlaying(false); }
+  }
+  const S = stateAt(t); S_now = S;
+  if (S.beat !== lastBeat) { onBeatChange(S.beat); lastBeat = S.beat; }
+  apply(S);
+  applyCam(typeof scriptedCam === 'function' ? scriptedCam(S) : { ...S.cam });
+  updateLabels(S);
+  if (typeof applyFormula === 'function') applyFormula(S);   // the Math Formula lab, when the file has it
+  applyChrome(S);
+  voiceTick(S);
+  stageRender();
+  requestAnimationFrame(frame);
+}
+window.__gd = { stateAt, BEATS, CHAPTERS, DEFAULTS, CODE, starts, TOTAL, answered, seek: v => seek(v), gotoBeat,
+  get t() { return t; }, setPlaying, VOICE, get voice() { return { on: voiceOn, paused: audio.paused, time: audio.currentTime, beat: audioBeat, hold: holdVoice }; }, setVoice,
+  FORMULA: typeof FORMULA !== 'undefined' ? FORMULA : null, TEACH: typeof TEACH !== 'undefined' ? TEACH : null, ...(typeof TEST !== 'undefined' ? TEST : {}) };
+requestAnimationFrame(frame);
+if (!REDUCED) setPlaying(true);   // with reduced motion the viewer starts it
+/* @end:loop */
+</script>
+<script>
+addEventListener('error', e => { if (window.__noWebGL) return; const el = document.getElementById('err'); el.style.display = 'block'; el.textContent = 'Error: ' + e.message; });
+</script>
+</body>
+</html>
