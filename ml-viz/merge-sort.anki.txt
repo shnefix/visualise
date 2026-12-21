@@ -1,0 +1,19 @@
+#separator:Tab
+#html:true
+#notetype:Basic
+#deck:ML explainers::Merge sort
+#tags:ml-explainer merge-sort algorithms
+#columns:Front	Back
+Why can two sorted lists of total length n be merged in at most n − 1 comparisons?	Each comparison of the two fronts places one item; the last item needs no comparison.
+Where is the smallest item when two lists are each sorted?	At the front of one of the two lists. One comparison of the fronts finds it.
+State the worst-case recurrence for merge sort.	\(T(n) = 2\,T(n/2) + (n-1),\ T(1) = 0\): sort both halves, then merge.
+Why is it \(2T(n/2)\) and not \(T(n/2)\)?	Both halves must be sorted before merging. With one \(T(n/2)\) you get \(T(8) = 11\), below the lower bound of 16.
+Unroll \(T(8)\).	\(T(2) = 1,\ T(4) = 2\cdot1 + 3 = 5,\ T(8) = 2\cdot5 + 7 = 17\).
+Why does merge sort take about \(n \log_2 n\) comparisons?	Each round of merges touches every item once (under \(n\) comparisons) and halving reaches piles of one after \(\log_2 n\) rounds.
+Closed form of \(T(n)\) for \(n\) a power of two?	\(T(n) = n\log_2 n - n + 1\). For \(n = 8\): \(24 - 8 + 1 = 17\).
+Selection sort comparisons for \(n\) items?	\(n(n-1)/2\), whatever the input order: 28 for 8 items.
+Merge sort on already-sorted input of 8 items: how many comparisons?	12: every merge stops when the left pile runs out, 4 per round over 3 rounds.
+Lower bound for comparison sorting of \(n\) items?	\(\lceil \log_2 n! \rceil\) in the worst case, since each comparison at best halves the possible orders. For \(n = 8\): 16.
+What does merge sort cost besides comparisons?	A buffer of \(n\) extra slots to merge into.
+What does Python's sorted() use, and what does it add to merge sort?	Timsort: it finds runs already in order, extends short runs with insertion sort, then merges runs. It is stable.
+Why does merging with <code>&lt;=</code> (take from the left on ties) make merge sort stable?	Equal items from the left pile, which came earlier in the input, are placed first, so equal keys keep their input order.

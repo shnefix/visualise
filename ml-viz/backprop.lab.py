@@ -109,6 +109,18 @@ for j in range(2):
 for name, mine in [("W1", gW1), ("b1", gb1), ("w2", gw2), ("b2", gb2)]:
     assert np.allclose(mine, FD[name], atol=1e-8), name     # every hand gradient = the naive nudge result
 
+# the Math Formula room: the common mistake (forgetting sigma') and the variation (target 0 instead of 1)
+check("x_no_sigma_prime_ratio", gh[1] / delta1[1], 1)  # skip sigma' and neuron 1's delta is ~4x too big
+delta2_t0 = y_hat - 0.0
+check("x_delta2_t0", delta2_t0)
+check("x_delta1_1_t0", delta2_t0 * w2[1] * h[1] * (1 - h[1]))   # same rule, the sign flips through
+assert np.sign(delta2_t0 * w2[1]) == -np.sign(gh[1])
+# the mastery check: a new input x = (0, 1). Every first-layer slope fed by x_0 = 0 is exactly zero
+x_new = np.array([0.0, 1.0])
+z_n = W1 @ x_new + b1; h_n = 1 / (1 + np.exp(-z_n)); yh_n = w2 @ h_n + b2
+gW1_new = np.outer((yh_n - y) * w2 * h_n * (1 - h_n), x_new)
+assert np.all(gW1_new[:, 0] == 0) and np.all(gW1_new[:, 1] != 0)
+
 # the multivariable chain rule: x_0 reaches L through BOTH hidden units, so its gradient is a SUM over the two paths
 paths = [delta1[j] * W1[j, 0] for j in range(2)]
 check("x_path_via_h0", paths[0]); check("x_path_via_h1", paths[1])
