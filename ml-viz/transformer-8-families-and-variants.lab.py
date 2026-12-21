@@ -75,8 +75,8 @@ import math
 BOS = tf.ID['<bos>']
 L, NSRC = 7, 3                                     # "the cat sleeps <bos> le chat dort"
 i = np.arange(L)[:, None]; j = np.arange(L)[None, :]
-bert = np.ones((L, L), bool)                       # encoder-only: everyone sees everyone
-gpt = j <= i                                       # decoder-only: causal over the whole stream
+bert = np.ones((L, L), bool)                       # encoder-only: everyone sees everyone  #? encoder-only: who may see whom? (L×L, True = may look)
+gpt = j <= i                                       # decoder-only: causal over the whole stream  #? decoder-only: row i may see column j when…
 encdec = np.where(i < NSRC, j < NSRC, (j < NSRC) | (j <= i))   # source sees source; target sees source + own past
 check("x_allowed_encdec", encdec.sum(), 0); check("x_allowed_gpt", gpt.sum(), 0); check("x_allowed_bert", bert.sum(), 0)
 # bidirectional: in the encoder, "the" changes when a LATER word changes
@@ -116,7 +116,7 @@ S = tr[0]['self']['heads'][0]['scaled']
 
 
 def alibi(m):
-    bias = -m * (i[:4, :4] - j[:, :4])
+    bias = -m * (i[:4, :4] - j[:, :4])  #? ALiBi: a penalty that grows with the distance between query i and key j, slope m
     return tf.softmax(np.where(j[:, :4] > i[:4, :4], -np.inf, S + bias))
 
 

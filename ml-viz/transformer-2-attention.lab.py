@@ -91,29 +91,29 @@ for j in range(4):
 prods = X[1] * Wq[:, 0]
 for j in range(4):
     check(f"prod_{j}", prods[j])
-Q, K, V = X @ Wq, X @ Wk, X @ Wv                   # (3, 2) each
+Q, K, V = X @ Wq, X @ Wk, X @ Wv                   # (3, 2) each  #? three projections of the same X
 check("Q_cat_0", Q[1, 0]); check("Q_cat_1", Q[1, 1])
 check("K_cat_0", K[1, 0]); check("K_cat_1", K[1, 1])
 check("V_cat_0", V[1, 0]); check("V_cat_1", V[1, 1])
 pq = Q[0] * K[1]
 check("qk_prod_0", pq[0]); check("qk_prod_1", pq[1])
-S = Q @ K.T                                        # (3, 3), not symmetric
+S = Q @ K.T                                        # (3, 3), not symmetric  #? every query against every key
 for j in range(3):
     check(f"S0_{j}", S[0, j])
 check("S_cat_the", S[1, 0])
 assert not np.allclose(S, S.T)
 check("sqrt_dk", np.sqrt(2))
-Ssc = S / np.sqrt(2)
+Ssc = S / np.sqrt(2)  #? scale the scores (d_k = 2)
 ex = np.exp(Ssc[0])
 for j in range(3):
     check(f"exp0_{j}", ex[j], 3)                   # (0.012, 0.483, 0.040)
-A = tf.softmax(Ssc)
+A = tf.softmax(Ssc)  #? turn each row into weights that add to 1
 for j in range(3):
     check(f"A0_{j}", A[0, j], 3)                   # (0.023, 0.902, 0.075)
 for i in range(3):
     check(f"A_to_cat_{i}", A[i, 1])                # every row looks mostly at cat: 0.90, 0.75, 0.82
 assert np.allclose(A.sum(-1), 1)
-O = A @ V
+O = A @ V  #? mix the values with those weights
 check("O0_0", O[0, 0], 3); check("O0_1", O[0, 1], 3)
 tr = {}
 tf.mha(X, X, att, np.ones((3, 3), bool), tr)       # the model's own code gives the same head

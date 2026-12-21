@@ -93,12 +93,12 @@ assert np.isclose(chain, FD["W1"][0, 0], atol=1e-8)    # ...equals the end-to-en
 assert np.isclose((Lb - L) / d, chain, rtol=0.02)      # and the 0.01 nudge already agrees within 2%
 
 # ---------------------------------------------------------------- backward pass, node by node (what the player animates)
-delta2 = y_hat - y                                     # dL/dy_hat                                   scalar
-gw2 = delta2 * h                                       # dL/dw2_j = delta2 * h_j                      (2,)
+delta2 = y_hat - y                                     # dL/dy_hat                                   scalar  #? how much the loss moves per unit of the output y_hat
+gw2 = delta2 * h                                       # dL/dw2_j = delta2 * h_j                      (2,)  #? slopes of the output weights: the delta they feed × the input they carried
 gb2 = delta2                                           # dL/db2
-gh = delta2 * w2                                       # dL/dh_j = delta2 * w2_j                      (2,)
-delta1 = gh * h * (1 - h)                              # dL/dz1_j = dL/dh_j * sigma'(z1_j)            (2,)
-gW1 = np.outer(delta1, x)                              # dL/dW1_jk = delta1_j * x_k                   (2,2) = shape of W1
+gh = delta2 * w2                                       # dL/dh_j = delta2 * w2_j                      (2,)  #? send delta2 back through the output weights w2
+delta1 = gh * h * (1 - h)                              # dL/dz1_j = dL/dh_j * sigma'(z1_j)            (2,)  #? now go through the sigmoid: multiply by its local slope, written with h
+gW1 = np.outer(delta1, x)                              # dL/dW1_jk = delta1_j * x_k                   (2,2) = shape of W1  #? one slope per first-layer weight: every delta1 with every input
 gb1 = delta1                                           # dL/db1_j                                     (2,)
 check("delta2", delta2)
 for j in range(2):
@@ -166,7 +166,7 @@ else:
 
 # ---------------------------------------------------------------- Part 3: experiments
 # one gradient-descent step with these gradients lowers the loss
-W1n, b1n, w2n, b2n = W1 - lr * gW1, b1 - lr * gb1, w2 - lr * gw2, b2 - lr * gb2
+W1n, b1n, w2n, b2n = W1 - lr * gW1, b1 - lr * gb1, w2 - lr * gw2, b2 - lr * gb2  #? one update of W1, b1, w2, b2 with step lr
 L_after = forward(W1n, b1n, w2n, b2n)[3]
 check("lr", lr, 1)
 check("L_after", L_after)                     # 0.158 -> lower, from one backward pass

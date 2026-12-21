@@ -78,15 +78,15 @@ allk = np.ones((3, 3), bool)
 a = tf.mha(X, X, p['att'], allk)
 for j in range(4):
     check(f"att_the_{j}", a[0, j]); check(f"att_cat_{j}", a[1, j])    # nearly identical rows
-h = X + a                                          # the residual connection
+h = X + a                                          # the residual connection  #? the residual connection
 for j in range(4):
     check(f"res_cat_{j}", h[1, j])                 # (1.11, 1.02, -0.03, -0.12)
 
 
 def ln_parts(x, q):
-    mu = x.mean(-1, keepdims=True)
-    var = ((x - mu) ** 2).mean(-1, keepdims=True)  # biased (divide by d), like PyTorch
-    hat = (x - mu) / np.sqrt(var + tf.EPS)
+    mu = x.mean(-1, keepdims=True)  #? the mean of each row (keep the axis)
+    var = ((x - mu) ** 2).mean(-1, keepdims=True)  # biased (divide by d), like PyTorch  #? the variance of each row, dividing by d (keep the axis)
+    hat = (x - mu) / np.sqrt(var + tf.EPS)  #? normalise each row; tf.EPS goes inside the root
     return mu[:, 0], var[:, 0], x - mu, hat, q['g'] * hat + q['b']
 
 
@@ -100,15 +100,15 @@ assert np.allclose(hat.mean(-1), 0) and np.allclose(hat.var(-1), 1, atol=1e-3)
 assert np.allclose(ln1, tf.layernorm(h, p['ln1']))
 
 f = p['ffn']
-pre = ln1 @ f['W1'] + f['b1']                      # (3, 16): 4x wider
-hid = np.maximum(pre, 0)
+pre = ln1 @ f['W1'] + f['b1']                      # (3, 16): 4x wider  #? first layer of the feed-forward net, on ln1
+hid = np.maximum(pre, 0)  #? ReLU
 off = (hid == 0).sum(-1)
 for i in range(3):
     check(f"relu_off_{i}", off[i], 0)              # 13, 11, 9 of 16
 fo = hid @ f['W2'] + f['b2']
 for j in range(4):
     check(f"ffn_cat_{j}", fo[1, j])                # (-0.33, 0.59, 0.36, 0.05)
-out0 = tf.layernorm(ln1 + fo, p['ln2'])
+out0 = tf.layernorm(ln1 + fo, p['ln2'])  #? add and norm around the feed-forward output fo (weights p["ln2"])
 for j in range(4):
     check(f"layer0_cat_{j}", out0[1, j])           # (-0.31, 1.17, -0.32, -0.92)
 # FFN is position-wise: one row alone gives the same output

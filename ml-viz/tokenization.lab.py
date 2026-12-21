@@ -74,14 +74,14 @@ def bpe(piece, K=float("inf"), trace=None, skip=-1):
         cands = [(RANK[(a, b)], i) for i, (a, b) in enumerate(zip(p, p[1:])) if (a, b) in RANK and RANK[(a, b)] < K and RANK[(a, b)] != skip]
         if not cands:
             return p
-        r, i = min(cands)
+        r, i = min(cands)  #? which candidate merges first?
         if trace is not None:
             trace.append(r)
         p[i:i + 2] = [p[i] + p[i + 1]]
 
 
 def encode(text, K=float("inf")):
-    return [VOCAB[t] for c in PRE.findall(text) for t in bpe(to_b(c), K)]
+    return [VOCAB[t] for c in PRE.findall(text) for t in bpe(to_b(c), K)]  #? every chunk of the text, through bpe, to its vocabulary ID
 
 
 trace = []
@@ -161,7 +161,7 @@ for _ in range(4):
     for w in words:
         for pr in zip(w, w[1:]):
             cnt[pr] = cnt.get(pr, 0) + 1
-    best = max(cnt, key=cnt.get)                          # dict keeps first-seen order, so ties go to the first pair
+    best = max(cnt, key=cnt.get)                          # dict keeps first-seen order, so ties go to the first pair  #? training: which pair becomes the next merge?
     toy.append((best, cnt[best]))
     a, b = best
     def merge(w):

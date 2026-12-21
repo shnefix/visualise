@@ -98,7 +98,7 @@ def generate(src_ids, W=tf.Wt, temp=None, seed=1, max_len=6):
         if R:
             u = R(); nx = int(np.searchsorted(np.cumsum(p), u)); nx = min(nx, len(p) - 1)
         else:
-            nx = int(lg.argmax())
+            nx = int(lg.argmax())  #? greedy decoding: which token comes next?
         steps.append((lg, p, nx)); out.append(nx)
         if nx == EOS: break
     return ' '.join(tf.VOCAB[t] for t in out[1:] if t != EOS), out[1:], steps
@@ -131,13 +131,13 @@ check("x_T_low", 0.3, 1); check("x_T_high", 2.5, 1)   # the tweak values quoted 
 # ---------------------------------------------------------------- training: the loss and its gradient
 din = [BOS] + tf.ids('le chat dort'); dout = tf.ids('le chat dort') + [EOS]
 logits, _ = tf.decode(din, mem, src)
-P = tf.softmax(logits)
+P = tf.softmax(logits)  #? from logits to probabilities
 p2 = P[2]
 t = tf.ID['dort']
 check("target_id", t, 0)                           # 11
 check("p_dort", p2[t], 3)                          # 0.899
 check("loss_row2", -np.log(p2[t]), 3)              # 0.106
-grad = p2 - np.eye(13)[t]                          # dL/dz = p - y
+grad = p2 - np.eye(13)[t]                          # dL/dz = p - y  #? the gradient of cross-entropy with respect to the logits of row 2 (right token: t)
 check("grad_dort", grad[t], 3)                     # -0.101
 assert np.all(np.delete(grad, t) > 0)
 check("loss_mean", -np.log(P[np.arange(4), dout]).mean(), 3)   # 0.104

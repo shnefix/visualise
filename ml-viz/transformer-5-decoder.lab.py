@@ -77,7 +77,7 @@ mem = tf.encode(src)                               # (L_src, d_model) = (3, 4)
 for j in range(4):
     check(f"mem_cat_{j}", mem[1, j])               # (-1.24, 1.07, 0.12, 0.05)
 tgt = tf.ids('le chat dort')
-din, dout = [tf.ID['<bos>']] + tgt, tgt + [tf.ID['<eos>']]
+din, dout = [tf.ID['<bos>']] + tgt, tgt + [tf.ID['<eos>']]  #? teacher forcing: what the decoder reads, and what it must predict, one step apart
 check("tgt_0", tgt[0], 0); check("tgt_1", tgt[1], 0); check("tgt_2", tgt[2], 0)   # 8, 9, 11
 trace = []
 logits, y = tf.decode(din, mem, src, trace=trace)
@@ -101,8 +101,8 @@ prod = y[2] * E[tf.ID['dort']]
 for j in range(4):
     check(f"dot_dort_{j}", prod[j])                # (0.08, 0.89, 1.51, 2.92)
 check("logit_chat_dort", logits[2, tf.ID['dort']])  # 5.40
-P = tf.softmax(logits)
-pt = P[np.arange(4), dout]
+P = tf.softmax(logits)  #? from logits to probabilities
+pt = P[np.arange(4), dout]  #? the probability given to the right word at each of the 4 positions
 for i in range(4):
     check(f"p_target_{i}", pt[i], 3)               # 0.918, 0.892, 0.899, 0.896
 assert list(P.argmax(-1)) == dout                  # le chat dort <eos>

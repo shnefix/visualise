@@ -74,6 +74,9 @@ button{font:inherit;color:inherit}
 .btn{background:rgba(255,255,255,.07);border:1px solid var(--line);border-radius:8px;padding:7px 12px;cursor:pointer}
 .btn:hover{background:rgba(255,255,255,.13)}
 .btn.primary{border-color:var(--grad);color:var(--grad)}
+.rate{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.btn:disabled{opacity:.4;cursor:default}
+.opt:focus-visible,.btn:focus-visible,.ib:focus-visible{outline:2px solid var(--grad);outline-offset:2px}
 #tweak{width:340px}
 #tweak label{display:flex;justify-content:space-between;font-size:13px;color:var(--dim)}
 #tweak input[type=range]{width:100%;accent-color:var(--step)}
@@ -96,7 +99,7 @@ body.nocap #caption{opacity:0}
 #bar{transition:transform .3s,opacity .3s}
 body.nobar #bar{transform:translateY(100%);opacity:0;pointer-events:none}
 body.nobar #caption{bottom:20px}
-body.nobar #nextep{bottom:24px}
+body.nobar #nextep,body.nobar #resend{bottom:24px}
 body.nobar #code{bottom:24px}
 body.nobar #hint{opacity:0}
 #barshow{position:absolute;right:12px;bottom:12px;z-index:6;display:none;opacity:.35;transition:opacity .2s}
@@ -123,6 +126,11 @@ body.nobar #barshow{display:flex}
 /* series: next-episode button on the last beat */
 #nextep{position:absolute;right:16px;bottom:84px;z-index:4;text-decoration:none;color:var(--grad);display:none}
 #nextep.show{display:inline-block}
+/* saved answers: the card (P) and its button on the last beat */
+#results{left:50%;top:46%;transform:translate(-50%,-50%);width:min(560px,calc(100vw - 32px));max-width:none;max-height:calc(100vh - 190px);overflow:auto;z-index:7;background:#0f1217}
+#results ul{list-style:none;margin:10px 0 0;padding:0} #results li{padding:6px 0;border-top:1px solid var(--line);font-size:14px}
+#results li span{display:block;font-size:12px;color:var(--dim)} #results .s2 span{color:var(--b,#83C167)} #results .s0 span{color:var(--loss)}
+#resend{position:absolute;left:16px;bottom:100px;z-index:4;display:none} #resend.show{display:inline-block}
 
 /* code panel */
 #code{position:absolute;top:16px;right:16px;bottom:84px;width:min(460px,calc(100vw - 32px));z-index:5;
@@ -158,6 +166,8 @@ body.nobar #barshow{display:flex}
   #tweak{width:calc(100vw - 20px)}
   #bar{gap:6px;padding:0 10px}
   #hint{display:none}
+  #resend,body.nobar #resend{bottom:188px}
+  #resbtn{display:none}   /* phones: the last beat has the button */
   #recap{padding:14px 16px} #recap li{font-size:14px;margin:5px 0}
 }
 @media (prefers-reduced-motion:reduce){
@@ -290,10 +300,12 @@ b.cl,b.cg,b.cs{font-weight:600}
 <!-- @end:formula-html -->
 <!-- @engine:chrome -->
   <!-- ml-explainer engine HTML: caption, code panel, control bar. Edit here, then run scripts/sync-engine.mjs. -->
-  <div id="predict" class="card"></div>
+  <div id="predict" class="card" role="group" aria-label="Checkpoint"></div>
   <div id="cmap" class="card" aria-label="Concept map" style="opacity:0"></div>
   <aside id="code" aria-label="Code for this scene"><h4>The code for this scene</h4><p id="codenote"></p><pre id="codepre"></pre><div id="codevars" aria-label="Variables at this step"></div></aside>
   <div id="caption" aria-live="polite"><div id="chapname"></div><div id="captext"></div></div>
+  <div id="results" class="card hidden" role="dialog" aria-label="Your answers"></div>
+  <button id="resend" class="btn">Your answers ▸</button>
   <a id="nextep" class="btn primary" href="#">Next episode ▸</a>
   <div id="err"></div>
   <button id="voicestart" class="btn primary">▶ Play with narration</button>
@@ -307,6 +319,7 @@ b.cl,b.cg,b.cs{font-weight:600}
     <button class="ib" id="voicebtn" title="Turn on narration (V)" aria-label="Narration" aria-pressed="false"><svg viewBox="0 0 16 16" id="voiceicon"></svg></button>
     <button class="ib on" id="capbtn" title="Hide transcript (T)" aria-label="Transcript" aria-pressed="true"><svg viewBox="0 0 16 16"><path d="M2 3h12a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H2a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zm.5 1.5v7h11v-7zM7 6.6l-.9.6A1.2 1.2 0 0 0 5 6.6a1.4 1.4 0 0 0 0 2.8 1.2 1.2 0 0 0 1.1-.6l.9.6A2.3 2.3 0 0 1 5 10.5a2.5 2.5 0 0 1 0-5 2.3 2.3 0 0 1 2 1.1zm5 0l-.9.6a1.2 1.2 0 0 0-1.1-.6 1.4 1.4 0 0 0 0 2.8 1.2 1.2 0 0 0 1.1-.6l.9.6a2.3 2.3 0 0 1-2 1.1 2.5 2.5 0 0 1 0-5 2.3 2.3 0 0 1 2 1.1z"/></svg></button>
     <button class="ib" id="codebtn" title="Show code (C)" aria-label="Show code"><svg viewBox="0 0 16 16"><path d="M5.5 3.5L1 8l4.5 4.5 1.1-1.1L2.2 8l3.4-3.4zM10.5 3.5L9.4 4.6 12.8 8l-3.4 3.4 1.1 1.1L15 8z"/></svg></button>
+    <button class="ib" id="resbtn" title="Your answers (P)" aria-label="Your answers"><svg viewBox="0 0 16 16"><path d="M6 11.2L2.8 8l-1.2 1.2L6 13.6 14.4 5.2 13.2 4z"/></svg></button>
     <button class="ib" id="viewbtn" title="Reset view to the script (R)" aria-label="Reset view"><svg viewBox="0 0 16 16"><path d="M8 2a6 6 0 1 0 6 6h-2a4 4 0 1 1-1.2-2.8L8.5 7.5H14V2l-1.8 1.8A6 6 0 0 0 8 2z"/></svg></button>
     <button class="ib" id="barbtn" title="Hide controls (H)" aria-label="Hide controls"><svg viewBox="0 0 16 16"><path d="M8 3C4.4 3 1.7 5.4.6 8c1.1 2.6 3.8 5 7.4 5s6.3-2.4 7.4-5C14.3 5.4 11.6 3 8 3zm0 8.2A3.2 3.2 0 1 1 8 4.8a3.2 3.2 0 0 1 0 6.4zM8 6.4a1.6 1.6 0 1 0 0 3.2 1.6 1.6 0 0 0 0-3.2z"/></svg></button>
   </div>
@@ -456,7 +469,7 @@ const BEATS = [
     cap: `Training is over; the list is frozen. Every time text is tokenized (inference), nothing is counted any more. The tokenizer only looks up ranks in Qwen's real list.` },
   { ch: 4, T: 2, set: { rankOp: 1, listOp: 0, cam: CAM.ish }, lines: [4, 5],
     cap: `The rule at inference: take every neighbouring pair (the candidates), look up each one's rank, merge the lowest. All seven pairs in ${tk('ĠIshmael')} are in the list.`,
-    predict: { q: 'Which pair in " Ishmael" merges first?', options: ['␣ + I, the start of the word', 'e + l, near the end', 's + h'], correct: 1, retry: true,
+    tests: [1], predict: { q: 'Which pair in " Ishmael" merges first?', options: ['␣ + I, the start of the word', 'e + l, near the end', 's + h'], correct: 1, retry: true,
       whys: [() => `BPE doesn't read left to right: ␣ + I has rank ${ISH_R[1]}, not the lowest`, () => `rank ${ISH_R[0]}, the smallest label of the seven`, () => `rank ${ISH_R[2]}: common, but e + l (${ISH_R[0]}) is more common`],
       explain: `e + l has rank ${ISH_R[0]}, the lowest of all seven candidates, so it merges first though it sits at the end. Position never matters, only rank.` } },
   { ch: 4, T: 2, set: { mergeN: 1, cam: { cx: 1300, cy: 280, z: 2.2 } }, codeOpen: true, lines: 7, vars: () => ishVars(1),
@@ -468,7 +481,7 @@ const BEATS = [
   { ch: 4, T: 2, set: { mergeN: 4, cam: { cx: 1290, cy: 290, z: 2.2 } }, lines: 7, vars: () => ishVars(4),
     cap: () => `${tk('m')} + ${tk('a')}, ${int(ISH_R[3])}, beats ${tk('a')} + ${tk('el')} (${int(rk('a', 'el'))}). The rare ${tk('sh')} + ${tk('m')} (${int(rk('sh', 'm'))}) would win only if nothing better were left.` },
   { ch: 4, T: 1.5, set: {}, cap: () => `Now only one candidate is still in the list: ${tk('ĠI')} + ${tk('sh')}, with rank ${int(ISH_R[4])}.`,
-    predict: { kind: 'concept', q: () => `␣I + sh is the only candidate in the list, but its rank is ${int(ISH_R[4])}: a merge learned very late. Does it merge?`,
+    tests: [1], predict: { kind: 'concept', q: () => `␣I + sh is the only candidate in the list, but its rank is ${int(ISH_R[4])}: a merge learned very late. Does it merge?`,
       options: ['No: a rank that high is too rare to use', 'Yes: "lowest" only compares the pairs present', 'Only after every other word is tokenized'], correct: 1, retry: true,
       whys: ['There is no threshold: any pair in the list can win. Only ∞ (not in the list) never wins.',
              'Right: argmin compares the candidates in front of it, and every other one is ∞.',
@@ -500,7 +513,7 @@ const BEATS = [
   { ch: 4, set: { flStep: 4 },
     cap: `Five merges later the candidates are ${tk('ĠIsh')} + ${tk('ma')} and ${tk('ma')} + ${tk('el')}, both ∞. A minimum over nothing but ∞ means no merge exists: stop.` },
   { ch: 4, set: {}, cap: `One tempting shortcut gets this rule wrong.`,
-    predict: { kind: 'error', q: 'A homemade tokenizer merges, at each step, the pair that occurs most often in the text it is tokenizing. What is wrong?',
+    tests: [2], predict: { kind: 'error', q: 'A homemade tokenizer merges, at each step, the pair that occurs most often in the text it is tokenizing. What is wrong?',
       options: ['Nothing: frequent pairs should merge first', 'Counting belongs to training; at inference only the frozen ranks decide', 'It should merge from left to right instead'], correct: 1, retry: true,
       whys: ['Frequent pairs do merge first, but "frequent" was measured once, on the training corpus. That measurement is the rank.',
              'Right: the counting happened once, at training. The text being tokenized is never counted; its pairs are only looked up.',
@@ -522,7 +535,7 @@ const BEATS = [
   { ch: 5, T: 2, set: { arithOp: 1 },
     cap: () => `And the ID isn't arbitrary. The first 256 IDs are the single bytes. After those, a merged token's ID is 256 plus its merge rank: ${tk('ĠIsh')} = 256 + ${int(ISH_R[4])}.` },
   { ch: 5, T: 1.5, set: { idT: 0, arithOp: 0 }, cap: `Use that rule once yourself: the IDs are hidden for a moment.`,
-    predict: { kind: 'numeric', q: () => `The merge e + l was the first one on the bench, with rank ${SENT_IDS[4] - 256}. Which token ID does the piece el get?`,
+    tests: [3], predict: { kind: 'numeric', q: () => `The merge e + l was the first one on the bench, with rank ${SENT_IDS[4] - 256}. Which token ID does the piece el get?`,
       answer: () => SENT_IDS[4], tol: 0.5, hint: 'Merged tokens come after the 256 single bytes: 256 + rank.',
       explain: () => `256 + ${SENT_IDS[4] - 256} = ${SENT_IDS[4]}: the last of ${tk('ĠIshmael')}'s three IDs, [${SENT_IDS.slice(2, 5).map(int).join(', ')}].` } },
   { ch: 5, T: 3, set: { idT: 1, arithOp: 0, vocT: 1, pageOp: 1, cam: CAM.wide },
@@ -539,7 +552,7 @@ const BEATS = [
 
   { ch: 6, T: 2.5, set: { pageTokOp: 0, listOp: 0, pageOp: 0, altKey: 'some', altOp: 1, cam: CAM.ids }, code: 'some',
     cap: `The next sentence starts with ${tk('ĠSome')}. Now imagine the same word at the start of a line, with no space in front.`,
-    predict: { q: '"Some" at the start of a text, and " Some" after a space: same token ID?',
+    tests: [4], predict: { q: '"Some" at the start of a text, and " Some" after a space: same token ID?',
       options: ['Yes, it is the same word', 'No, they are different tokens'], correct: 1,
       whys: [`the tokenizer never sees words: it sees byte chunks, and here the space byte is part of the chunk`, () => `${SOME_START.id} vs ${SOME_MID.id}: two different rows`],
       explain: `Different: ${tk('Some')} is ${SOME_START.id} and ${tk('ĠSome')} is ${SOME_MID.id}. The space is part of the token, exactly as with ␣Ishmael.` } },
@@ -549,7 +562,7 @@ const BEATS = [
     cap: () => `Now a year: ${tk('in 1851.')} This tokenizer's cutting rule splits numbers into single digits, so ${tk('1851')} is ${NUM_TOK.filter(x => /\d/.test(x.txt)).length} tokens. Other tokenizers group digits differently.` },
   { ch: 6, T: 2, set: { altKey: 'count' }, role: 'limit',
     cap: () => `And a known weak spot: ask a model how many e's are in "Ishmael". It never saw letters, only ${int(SENT_IDS[2])}, ${SENT_IDS[3]} and ${SENT_IDS[4]}. Spelling is something it has to infer.` },
-  { ch: 6, T: 2, set: { altOp: 0, cam: CAM.bench }, code: 'budget', tweak: true,
+  { ch: 6, T: 2, set: { altOp: 0, cam: CAM.bench }, code: 'budget', tests: [4], tweak: true,
     cap: () => `Your turn: allow only the first K merges. That's the vocabulary size, chosen at training time and fixed in a real model. With none: bytes. The line needs ${int(K_SENT)} for 6 tokens.` },
 
   { ch: 7, T: 4, set: { pageTokOp: 1, pageTokT: 1, countOp: 1, pageOp: 1, cam: CAM.page }, code: 'page', role: 'apply',
@@ -559,7 +572,7 @@ const BEATS = [
 
   { ch: 8, T: 2, set: { pageOp: 0, pageTokOp: 0, countOp: 0, colT: 0, idT: 0, altKey: 'qq0', altOp: 1, cam: CAMX.alt }, code: 'bpe', role: 'transfer',
     cap: `A new word, not seen in this video: ${tk('ĠQueequeg')}, the harpooneer. Nine bytes. Run the rule in your head: candidates, ranks, lowest first, stop at ✗.`,
-    predict: { kind: 'apply', q: '" Queequeg" (a rare name) goes through the same tokenizer. What comes out?',
+    tests: [4], predict: { kind: 'apply', q: '" Queequeg" (a rare name) goes through the same tokenizer. What comes out?',
       options: ['[UNK]: the name is too rare', 'One token: names are stored whole', 'A few pieces built from common pairs', 'Nine single bytes'], correct: 2, retry: true,
       whys: ['byte-level BPE can always fall back to bytes, so nothing is ever unknown', 'only strings frequent in training get a row of their own, and this name wasn\'t', () => `${QQ.map(x => show(x.t)).join(' | ')}: u + e (${rk('u', 'e')}) and q + u (${rk('q', 'u')}) are common pairs`, () => `common pairs such as u + e (rank ${rk('u', 'e')}) are in the list, so merges happen`],
       explain: `${QQ.length} pieces: ${QQ.map(x => tk(x.t)).join(' ')}. Common pairs merge first, and it stops where no candidate is in the list.` } },
@@ -567,7 +580,7 @@ const BEATS = [
     cap: () => `${QQ.map(x => tk(x.t)).join(' ')} → [${QQ.map(x => int(x.id)).join(', ')}]. Same rule, new word: frequent pairs merge, and it stops where the list has no entry. No [UNK], no guessing.` },
   { ch: 8, T: 2, set: { altKey: 'ish3' }, role: 'check',
     cap: () => `The real test. Imagine the list without one row, ${tk('ĠI')} + ${tk('sh')} (rank ${int(ISH_R[4])}). Every other merge is still there.`,
-    predict: { kind: 'apply', q: () => `Without the merge ␣I + sh (rank ${int(ISH_R[4])}), what does " Ishmael" become?`,
+    tests: [1], predict: { kind: 'apply', q: () => `Without the merge ␣I + sh (rank ${int(ISH_R[4])}), what does " Ishmael" become?`,
       options: ['[UNK]', '␣I | sh | ma | el', '␣I | s | h | ma | el', 'Eight single bytes'], correct: 1, retry: true,
       whys: ['removing a merge never makes text unknown: the bytes are always there', 'every earlier merge still fires; only the last one is gone, and no other candidate is in the list', () => `s + h (rank ${ISH_R[2]}) is still in the list, so sh still forms`, 'only one row is missing; the other four merges still happen'],
       explain: `${DEL.map(x => tk(x.t)).join(' ')}: el, ␣I, sh and ma still merge in rank order; then ␣I + sh is missing, sh + ma and ma + el never existed, so it stops.` } },
@@ -1087,7 +1100,20 @@ function addLabel(html, cls, pos, op, extra = {}) {
 const morphLab = (src, color, val, pos, target, op) =>
   addLabel(`<span style="color:${color}">${tex(src)}</span>${val ? `<small style="color:${color}">${val}</small>` : ''}`, 'big', pos, op, { target });
 let morphTerms = [];   // set by the topic: the equation elements (\htmlId) that appear when the morph lands
+// a label never sits half off the screen, under the control bar or under an open question/tweak card: a boxed tag is nudged
+// back inside; a plain one (an axis tick) hides
+function fitLabel(L, x, y, blocks) {
+  const w = L.el.offsetWidth / 2, h = L.el.offsetHeight / 2, W = innerWidth, H = innerHeight - (document.body.classList.contains('nobar') ? 0 : 68);
+  if (x < 0 || y < 0 || x > W || y > H) return null;
+  if (x - w < 2 || x + w > W - 2 || y - h < 2 || y + h > H) {
+    if (!L.el.classList.contains('tag') || 2 * w > W - 8) return null;
+    x = clamp(x, w + 4, W - w - 4); y = clamp(y, h + 4, H - h - 2);
+  }
+  for (const r of blocks) if (x + w > r.left && x - w < r.right && y + h > r.top && y - h < r.bottom) return null;
+  return { x, y };
+}
 function updateLabels(S) {
+  const blocks = ['predict', 'tweak'].map($).filter(e => e && !e.classList.contains('hidden') && +e.style.opacity > 0.3).map(e => e.getBoundingClientRect());
   const m = ease(clamp(S.morph ?? 0, 0, 1));
   for (const L of labels) {
     let op = clamp(L.op(S), 0, 1);
@@ -1101,6 +1127,7 @@ function updateLabels(S) {
       if (el) { const r = el.getBoundingClientRect(); sx = lerp(sx, r.left + r.width / 2, m); sy = lerp(sy, r.top + r.height / 2, m); }
       const sm = L.el.querySelector('small'); if (sm) sm.style.opacity = 1 - m;
     }
+    if (!(L.target && m > 0)) { const f = fitLabel(L, sx, sy, blocks); if (!f) { L.el.style.opacity = 0; continue; } sx = f.x; sy = f.y; }
     L.el.style.opacity = op;
     L.el.style.transform = `translate(${sx}px, ${sy}px) translate(-50%,-50%)`;
   }
@@ -1167,7 +1194,11 @@ function setPlaying(p) {
   $('play').setAttribute('aria-label', p ? 'Pause' : 'Play');
 }
 function gotoBeat(i) { i = clamp(i, 0, BEATS.length - 1); seek(starts[i] + 0.001); }
-$('play').onclick = () => { if (t >= TOTAL - 0.05) seek(0); setPlaying(!playing); };
+// waiting at an unanswered checkpoint: play / space goes to the question instead of running past it (→ still skips it)
+function atOpenQuestion() { const i = beatAt(t), b = BEATS[i]; return !!b.predict && !answered.has(i) && t >= starts[i] + b.T - 0.05; }
+$('play').onclick = () => {
+  if (!playing && atOpenQuestion()) { const f = $('predict').querySelector('.opt:not([disabled]), input:not([disabled]), textarea, button'); if (f) f.focus(); return; }
+  if (t >= TOTAL - 0.05) seek(0); setPlaying(!playing); };
 $('next').onclick = () => gotoBeat(beatAt(t) + 1);
 $('prev').onclick = () => { const i = beatAt(t); gotoBeat(t - starts[i] > 1.5 ? i : i - 1); };
 $('speed').onchange = e => speed = +e.target.value;
@@ -1234,6 +1265,8 @@ function voiceTick(S) {
 }
 addEventListener('keydown', e => {
   if (['INPUT', 'SELECT', 'TEXTAREA'].includes(e.target.tagName)) return;
+  if (e.ctrlKey || e.metaKey || e.altKey) return;                               // leave browser shortcuts alone
+  if (e.code === 'Space' && e.target.closest && e.target.closest('button, a')) return;   // a focused button or answer option is pressed, not the video
   if (e.code === 'Space') { e.preventDefault(); $('play').click(); }
   else if (e.code === 'ArrowRight') $('next').click();
   else if (e.code === 'ArrowLeft') $('prev').click();
@@ -1242,12 +1275,17 @@ addEventListener('keydown', e => {
   else if (e.key === 't' || e.key === 'T') $('capbtn').click();
   else if (e.key === 'v' || e.key === 'V') $('voicebtn').click();
   else if (e.key === 'h' || e.key === 'H') toggleBar();
+  else if (e.key === 'p' || e.key === 'P') toggleResults();
+  else if (e.key === 'Escape') toggleResults(false);
 });
+// a mouse click on the bar doesn't keep the focus, so space afterwards still means play / pause
+$('bar').addEventListener('click', e => { if (e.detail && document.activeElement && document.activeElement.tagName === 'BUTTON') document.activeElement.blur(); });
 // hide / show the control bar (H): the caption drops into the freed space; remembered per viewer
 function toggleBar(hide = !document.body.classList.contains('nobar')) {
+  const inBar = document.activeElement && document.activeElement.closest && document.activeElement.closest('#bar, #barshow');
   document.body.classList.toggle('nobar', hide);
   try { localStorage.setItem('mlx-nobar', hide ? '1' : '0'); } catch (_) {}
-  (hide ? $('barshow') : $('barbtn')).focus({ preventScroll: true });
+  if (inBar) (hide ? $('barshow') : $('barbtn')).focus({ preventScroll: true });   // keyboard focus follows the button; the H key leaves it alone
 }
 $('barbtn').onclick = () => toggleBar(true);
 $('barshow').onclick = () => toggleBar(false);
@@ -1260,10 +1298,22 @@ if ($('tnext')) $('tnext').onclick = () => { gotoBeat(beatAt(t) + 1); setPlaying
 //       whys: each option's own reason (a wrong option names the misconception it holds); shown for the picked option, all on reveal
 //       retry: a first wrong pick shows its why and lets the learner think again before the answer is revealed
 //   'numeric'   the learner computes a value: { answer, tol?, unit?, hint?, show? }. One retry (with the hint), then the answer
-//   'explain'   the learner says it in their own words: { points: [what a good answer contains] }. Nothing is graded or stored
+//       options are shown in a random order (the answer's place in the source gives nothing away); order: 'fixed' keeps a natural scale in order
+//   'explain'   the learner says it in their own words: { points: [what a good answer contains] }, then rates it. The text itself is never stored
+// tests: [1, 3] on the beat names the TEACH.objectives (1-based) the question tests; the saved results use it to find weak spots
 const tried = new Map();         // beat index → wrong answers already given (retry)
 const val = x => typeof x === 'function' ? x() : x;
 const KIND_LABEL = { predict: 'Predict', concept: 'Check the idea', apply: 'Apply it', error: 'Find the mistake', numeric: 'Work it out', explain: 'In your own words' };
+const orders = new Map();        // beat index → the order its options are shown in (stable until the page reloads)
+function optionOrder(i) {
+  if (orders.has(i)) return orders.get(i);
+  const p = BEATS[i].predict, o = p.options.map((_, j) => j);
+  if (p.order !== 'fixed') {
+    const last = o.length - 1, pin = /^(both|neither|none of|all (of|two|three|four))\b/i.test(plain(p.options[last]));   // "Both" reads right only at the end
+    for (let k = pin ? last - 1 : last; k > 0; k--) { const r = Math.floor(Math.random() * (k + 1)); [o[k], o[r]] = [o[r], o[k]]; }
+  }
+  orders.set(i, o); return o;
+}
 function renderPredict(i) {
   const b = BEATS[i], p = b.predict, el = $('predict'), ans = answered.get(i), wrong = tried.get(i) || [], done = ans !== undefined;
   const kind = p.kind || 'predict', head = `<div class="kind">${KIND_LABEL[kind] || kind}</div><div class="q">${val(p.q)}</div>`;
@@ -1276,18 +1326,21 @@ function renderPredict(i) {
         : wrong.length ? 'Not quite. ' + (p.hint ? val(p.hint) : 'Go through it once more, then check again.') : 'Work it out, type it, press Enter. The video waits for you.'}</div>${done ? cont : ''}`;
     const inp = $('pnum'), check = () => {
       const v = parseFloat(inp.value.replace(',', '.').replace(/[−–]/g, '-')); if (!isFinite(v)) return;
-      if (good(v) || wrong.length >= 1) answered.set(i, v); else tried.set(i, [v]);
+      if (good(v) || wrong.length >= 1) { answered.set(i, v); logAnswer(i, good(v) ? (wrong.length ? 1 : 2) : 0, String(v)); } else tried.set(i, [v]);
       renderPredict(i); };
     if (!done) { $('pchk').onclick = check; inp.addEventListener('keydown', e => { if (e.key === 'Enter') check(); }); }
   } else if (kind === 'explain') {
     el.innerHTML = head + (done
-      ? `<div class="fb">Compare with what you said. A good answer has:</div><ul class="pts">${(p.points || []).map(x => `<li>${val(x)}</li>`).join('')}</ul>${p.explain ? `<div class="fb">${val(p.explain)}</div>` : ''}${cont}`
-      : `<textarea id="ptxt" rows="3" aria-label="Your explanation" placeholder="Say it out loud, or type it here. Nothing is saved or graded."></textarea>
+      ? `<div class="fb">Compare with what you said. A good answer has:</div><ul class="pts">${(p.points || []).map(x => `<li>${val(x)}</li>`).join('')}</ul>${p.explain ? `<div class="fb">${val(p.explain)}</div>` : ''}
+         <div class="fb">How close were you?</div><div class="rate"><button class="btn" data-r="2">I had it</button><button class="btn" data-r="1">Partly</button><button class="btn" data-r="0">I missed it</button></div>${cont}`
+      : `<textarea id="ptxt" rows="3" aria-label="Your explanation" placeholder="Say it out loud, or type it here. Your text is not saved."></textarea>
          <div class="fb">Answer before you look. The video waits for you.</div><div style="margin-top:10px"><button class="btn primary" id="pshow">I've answered. Compare ▸</button></div>`);
     if (!done) $('pshow').onclick = () => { answered.set(i, 'said'); renderPredict(i); };
+    else el.querySelectorAll('.rate .btn').forEach(btn => { btn.classList.toggle('primary', rated.get(i) === +btn.dataset.r);
+      btn.onclick = () => { rated.set(i, +btn.dataset.r); logAnswer(i, +btn.dataset.r, 'self-rated'); renderPredict(i); }; });
   } else {
     const whys = p.whys ? p.whys.map(val) : null;
-    el.innerHTML = `${head}<div class="opts">${p.options.map((o, j) => {
+    el.innerHTML = `${head}<div class="opts">${optionOrder(i).map(j => { const o = p.options[j];
         const cls = done ? (j === p.correct ? 'right' : (j === ans || wrong.includes(j) ? 'wrong' : '')) : (wrong.includes(j) ? 'wrong' : '');
         const why = whys && (done || wrong.includes(j)) ? `<span class="why">${whys[j]}</span>` : '';
         return `<button class="opt ${cls}" data-j="${j}" ${done || wrong.includes(j) ? 'disabled' : ''}>${val(o)}${why}</button>`; }).join('')}</div>
@@ -1296,10 +1349,49 @@ function renderPredict(i) {
     el.querySelectorAll('.opt:not([disabled])').forEach(btn => btn.onclick = () => {
       const j = +btn.dataset.j;
       if (j !== p.correct && p.retry && wrong.length === 0 && p.options.length > 2) { tried.set(i, [j]); renderPredict(i); return; }
-      answered.set(i, j); renderPredict(i); });
+      answered.set(i, j); logAnswer(i, j === p.correct ? (wrong.length ? 1 : 2) : 0, plain(p.options[j])); renderPredict(i); });
   }
   const pc = $('pcont'); if (pc) pc.onclick = () => { gotoBeat(i + 1); setPlaying(true); };
 }
+
+// results: every answer is kept in this browser (localStorage), so weak spots survive a reload. "Save results file" downloads
+// <slug>.mlx-results.json, which scripts/review.mjs imports. Score: 2 = right first time, 1 = after a retry / partly, 0 = missed.
+const rated = new Map();
+const SLUG = decodeURIComponent(location.pathname.split('/').pop() || 'explainer').replace(/(\.offline)?\.html?$/, '');
+const objectives = () => (typeof TEACH !== 'undefined' && TEACH && TEACH.objectives) || [];
+function readLog() { try { const L = JSON.parse(store.get('log.' + SLUG)); if (L && Array.isArray(L.log)) return L; } catch {} return { v: 1, slug: SLUG, title: document.title, log: [] }; }
+let sessionLog = readLog();      // also works when storage is blocked: then it lasts until the page closes
+const sitting = new Date().toISOString();
+function logAnswer(i, score, picked) {
+  const b = BEATS[i], entry = { at: new Date().toISOString(), sitting, beat: i, kind: b.predict.kind || 'predict', q: plain(b.predict.q), picked, score, tests: [].concat(b.tests || []) };
+  sessionLog.log = sessionLog.log.filter(e => !(e.sitting === sitting && e.beat === i)).concat(entry).slice(-300);
+  store.set('log.' + SLUG, JSON.stringify(sessionLog)); renderResults();
+}
+function renderResults() {
+  const el = $('results'); if (!el) return;
+  const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  const latest = new Map(); for (const e of sessionLog.log) latest.set(e.q, e);
+  const rows = [...latest.values()].sort((a, b) => a.beat - b.beat), O = objectives(), nq = BEATS.filter(b => b.predict).length;
+  const weak = O.filter((_, k) => rows.some(e => e.tests.includes(k + 1) && e.score < 2));
+  const mark = ['✗ missed', '~ on the second try, or partly', '✓ right'];
+  el.innerHTML = `<h4>Your answers</h4>${rows.length
+    ? `<div>${rows.filter(e => e.score === 2).length} of ${nq} right first time.</div><ul>${rows.map(e => `<li class="s${e.score}"><span>${mark[e.score]}</span> ${esc(e.q)}</li>`).join('')}</ul>`
+      + (weak.length ? `<div class="fb">Worth another look: ${weak.map(esc).join('; ')}.</div>` : '')
+    : '<div class="fb">Nothing yet. Answer a checkpoint and it shows up here.</div>'}
+    <div class="fb">Kept in this browser only. Save the file to let your next explainer and your review sessions use it.</div>
+    <div class="rate"><button class="btn primary" id="ressave" ${rows.length ? '' : 'disabled'}>Save results file</button><button class="btn" id="resclear" ${rows.length ? '' : 'disabled'}>Clear</button><button class="btn" id="resclose">Close</button></div>`;
+  $('resclose').onclick = () => toggleResults(false);
+  $('resclear').onclick = () => { sessionLog = { ...sessionLog, log: [] }; store.set('log.' + SLUG, JSON.stringify(sessionLog)); renderResults(); };
+  $('ressave').onclick = () => { const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(resultsFile(), null, 1)], { type: 'application/json' })); a.download = SLUG + '.mlx-results.json';
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); };
+}
+function resultsFile() { return { ...sessionLog, title: document.title, objectives: objectives(), checkpoints: BEATS.filter(b => b.predict).length }; }
+function toggleResults(show) {
+  const el = $('results'); if (!el) return; const open = show ?? el.classList.contains('hidden');
+  if (open) { setPlaying(false); renderResults(); } setOp(el, open ? 1 : 0); $('resbtn').classList.toggle('on', open);
+}
+if ($('results')) { setOp($('results'), 0); $('resbtn').onclick = () => toggleResults(); $('resend').onclick = () => toggleResults(true); }
 
 // captions, chapter label and code follow the beat
 const capEl = $('captext'), chapEl = $('chapname');
@@ -1323,6 +1415,7 @@ function onBeatChange(i) {
   if (b.predict) renderPredict(i);
   if (b.tweak) { userAnimStart = performance.now(); if (typeof rerunUser === 'function') rerunUser(); }
   segEls.forEach((s, c) => s.classList.toggle('cur', c === b.ch));
+  const tr = $('track'); tr.setAttribute('aria-valuemin', 0); tr.setAttribute('aria-valuemax', BEATS.length - 1); tr.setAttribute('aria-valuenow', i); tr.setAttribute('aria-valuetext', `${CHAPTERS[b.ch]}, step ${i + 1} of ${BEATS.length}`);
 }
 function codeFor(i) { for (let j = i; j >= 0; j--) if (BEATS[j].code) return BEATS[j].code; return Object.keys(CODE)[0]; }
 function hl(src) {
@@ -1359,6 +1452,7 @@ function applyChrome(S) {
   if ($('tweak')) setOp($('tweak'), beat.tweak && S.local >= beat.T * 0.6 ? 1 : 0);
   segEls.forEach((s, c) => { s.firstChild.style.width = (clamp((t - chStart[c]) / chDur[c], 0, 1) * 100) + '%'; });
   $('time').textContent = `${fmtClock(t)} / ${fmtClock(TOTAL)}`;
+  if ($('resend')) $('resend').classList.toggle('show', S.beat === BEATS.length - 1 && S.local > beat.T && sessionLog.log.length > 0);
   if (nextLink) $('nextep').classList.toggle('show', S.beat === BEATS.length - 1 && S.local > beat.T);
 }
 /* @end:player */

@@ -115,7 +115,7 @@ check("x_leak_m0", fill_leak(0), 2)                # m = 0 is not neutral: the p
 # causal mask: decoder self-attention, layer 0, teacher forcing
 din = tf.ids('<bos> le chat dort'); din2 = tf.ids('<bos> le chat mange')
 Y, Y2 = tf.embed(din), tf.embed(din2)
-causal = np.tril(np.ones((4, 4), bool))
+causal = np.tril(np.ones((4, 4), bool))  #? a 4×4 table, True where a word may look: itself and the past
 trC, trCN = {}, {}
 cm = tf.mha(Y, Y, SELF0, causal, trC); cm2 = tf.mha(Y2, Y2, SELF0, causal)
 cn = tf.mha(Y, Y, SELF0, np.ones((4, 4), bool), trCN); cn2 = tf.mha(Y2, Y2, SELF0, np.ones((4, 4), bool))
@@ -138,10 +138,10 @@ for j in range(4):
     check(f"cat_row_the_{j}", tr['cat'][0, j])     # (0.46, -0.44, 0.08, -0.63)
     check(f"mha_out_the_{j}", out[0, j])           # (0.04, 0.26, -0.01, -0.11)
 # the reshape trick computes both heads at once, and matches the loop
-Q = (X @ L0['Wq']).reshape(3, 2, 2).transpose(1, 0, 2)
+Q = (X @ L0['Wq']).reshape(3, 2, 2).transpose(1, 0, 2)  #? project X with Wq, then split into 2 heads of size 2: shape (2, 3, 2)
 K = (X @ L0['Wk']).reshape(3, 2, 2).transpose(1, 0, 2)
 V = (X @ L0['Wv']).reshape(3, 2, 2).transpose(1, 0, 2)
-heads = tf.softmax(Q @ K.transpose(0, 2, 1) / np.sqrt(2)) @ V
+heads = tf.softmax(Q @ K.transpose(0, 2, 1) / np.sqrt(2)) @ V  #? scaled dot-product attention, for both heads at once
 assert np.allclose(heads.transpose(1, 0, 2).reshape(3, 4) @ L0['Wo'], out)
 check("x_params_qkv", 3 * L0['Wq'].size, 0)        # 48 either way: h heads split d_model, they add no parameters
 

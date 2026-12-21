@@ -49,9 +49,27 @@ svg .mono{font-family:"JetBrains Mono",monospace}
 #title h1{font-size:clamp(30px,5vw,54px);margin:0;font-weight:700;letter-spacing:-.02em}
 #title p{color:var(--dim);font-size:clamp(15px,2vw,19px);margin:10px 0 0}
 
+/* concept map (TEACH.connects, state mapOp) */
+#cmap{left:50%;top:42%;transform:translate(-50%,-50%);max-width:min(880px,calc(100vw - 32px));width:max-content;padding:18px 22px}
+#cmap .cgrid{display:flex;align-items:center;gap:14px}
+#cmap .ccol{display:flex;flex-direction:column;gap:8px;min-width:0}
+#cmap .cl{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--dim)}
+#cmap .cn{border:1px solid var(--line);background:rgba(255,255,255,.04);border-radius:8px;padding:7px 11px;font-size:15px;min-width:150px;max-width:240px}
+#cmap .cn small{display:block;color:var(--dim);font-size:12.5px;margin-top:2px;line-height:1.35}
+#cmap .ccenter{border-color:var(--grad);color:var(--grad);font-weight:700;font-size:18px;padding:12px 16px;box-shadow:0 0 24px rgba(244,211,69,.18)}
+#cmap .carrow{color:var(--dim);font-size:22px}
+@media (max-width:760px){ #cmap{top:40%;width:calc(100vw - 32px);padding:12px 14px} #cmap .cgrid{flex-direction:column;gap:6px;align-items:stretch}
+  #cmap .carrow{transform:rotate(90deg);text-align:center;line-height:1} #cmap .cn{max-width:none;font-size:13.5px;padding:5px 9px} #cmap .cn small{font-size:11.5px} }
+
 /* predict + tweak */
 #predict{width:100%;max-width:min(540px,calc(100vw - 32px))}
 #predict .q{font-weight:600;margin-bottom:10px}
+#predict .kind{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--grad);font-weight:600;margin-bottom:6px}
+#predict .num{display:flex;gap:8px;align-items:center}
+#pnum{width:120px;background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:8px;padding:8px 10px;color:inherit;font:600 16px "JetBrains Mono",monospace}
+#ptxt{width:100%;box-sizing:border-box;background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:8px;padding:8px 10px;color:inherit;font:inherit;resize:vertical}
+#pnum:focus,#ptxt:focus{outline:none;border-color:var(--grad)}
+#predict .pts{margin:6px 0 0;padding-left:20px} #predict .pts li{margin:4px 0}
 .opts{display:flex;flex-direction:column;gap:8px}
 button{font:inherit;color:inherit}
 .opt{background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:8px;padding:9px 12px;text-align:left;cursor:pointer}
@@ -59,10 +77,14 @@ button{font:inherit;color:inherit}
 .opt.right{border-color:#83C167;background:rgba(131,193,103,.12)}
 .opt.wrong{border-color:var(--loss);background:rgba(252,98,85,.10)}
 .opt:disabled{cursor:default}
+.opt .why{display:block;margin-top:5px;font-size:13px;color:var(--dim);line-height:1.4}
 .fb{margin-top:10px;color:var(--dim);min-height:1em}
 .btn{background:rgba(255,255,255,.07);border:1px solid var(--line);border-radius:8px;padding:7px 12px;cursor:pointer}
 .btn:hover{background:rgba(255,255,255,.13)}
 .btn.primary{border-color:var(--grad);color:var(--grad)}
+.rate{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.btn:disabled{opacity:.4;cursor:default}
+.opt:focus-visible,.btn:focus-visible,.ib:focus-visible{outline:2px solid var(--grad);outline-offset:2px}
 #tweak{width:340px}
 #tweak label{display:flex;justify-content:space-between;font-size:13px;color:var(--dim)}
 #tweak input[type=range]{width:100%;accent-color:var(--step)}
@@ -85,7 +107,7 @@ body.nocap #caption{opacity:0}
 #bar{transition:transform .3s,opacity .3s}
 body.nobar #bar{transform:translateY(100%);opacity:0;pointer-events:none}
 body.nobar #caption{bottom:20px}
-body.nobar #nextep{bottom:24px}
+body.nobar #nextep,body.nobar #resend{bottom:24px}
 body.nobar #code{bottom:24px}
 body.nobar #hint{opacity:0}
 #barshow{position:absolute;right:12px;bottom:12px;z-index:6;display:none;opacity:.35;transition:opacity .2s}
@@ -112,15 +134,30 @@ body.nobar #barshow{display:flex}
 /* series: next-episode button on the last beat */
 #nextep{position:absolute;right:16px;bottom:84px;z-index:4;text-decoration:none;color:var(--grad);display:none}
 #nextep.show{display:inline-block}
+/* saved answers: the card (P) and its button on the last beat */
+#results{left:50%;top:46%;transform:translate(-50%,-50%);width:min(560px,calc(100vw - 32px));max-width:none;max-height:calc(100vh - 190px);overflow:auto;z-index:7;background:#0f1217}
+#results ul{list-style:none;margin:10px 0 0;padding:0} #results li{padding:6px 0;border-top:1px solid var(--line);font-size:14px}
+#results li span{display:block;font-size:12px;color:var(--dim)} #results .s2 span{color:var(--b,#83C167)} #results .s0 span{color:var(--loss)}
+#resend{position:absolute;left:16px;bottom:100px;z-index:4;display:none} #resend.show{display:inline-block}
 
 /* code panel */
 #code{position:absolute;top:16px;right:16px;bottom:84px;width:min(460px,calc(100vw - 32px));z-index:5;
   background:rgba(10,12,16,.95);border:1px solid var(--line);border-radius:12px;padding:16px;
   transform:translateX(calc(100% + 24px));transition:transform .35s ease;overflow:auto}
 #code.open{transform:none}
+@media (min-width:900px){ #code{width:min(460px,calc(40vw - 32px))}
+  body.codeopen #stage{width:calc(100% - min(492px,40vw)) !important}
+  body.codeopen #caption{left:calc((100% - min(492px,40vw)) / 2);width:min(880px,calc(100% - min(492px,40vw) - 32px))}
+  body.codeopen .card:not(#predict):not(#cmap){max-width:min(420px,calc(100vw - min(492px,40vw) - 32px))} }
 #code h4{margin:0 0 4px;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--dim)}
 #code p{color:var(--dim);font-size:13px;margin:0 0 10px}
 #code pre{margin:0;font:13px/1.6 "JetBrains Mono",monospace;white-space:pre;color:#d7dae0}
+#code .ln{display:block;padding:0 6px;margin:0 -6px;border-radius:4px}
+#code .ln.hot{background:rgba(244,211,69,.13);box-shadow:inset 3px 0 0 var(--grad)}
+#code .kind{display:inline-block;font-size:10px;letter-spacing:.08em;text-transform:uppercase;border:1px solid var(--line);border-radius:4px;padding:1px 6px;margin-right:6px;color:var(--fg)}
+#codevars{margin-top:12px;border-top:1px solid var(--line);padding-top:8px;font:12.5px/1.6 "JetBrains Mono",monospace}
+#codevars:empty{display:none}
+#codevars b{color:var(--grad);font-weight:500}
 #code .cm{color:#6b7480} #code .kw{color:#c792ea} #code .nu{color:#f78c6c}
 
 #tooltip{position:fixed;pointer-events:none;background:rgba(10,12,16,.95);border:1px solid var(--line);border-radius:8px;
@@ -137,6 +174,8 @@ body.nobar #barshow{display:flex}
   #tweak{width:calc(100vw - 20px)}
   #bar{gap:6px;padding:0 10px}
   #hint{display:none}
+  #resend,body.nobar #resend{bottom:188px}
+  #resbtn{display:none}   /* phones: the last beat has the button */
   #recap{padding:14px 16px} #recap li{font-size:14px;margin:5px 0}
 }
 @media (prefers-reduced-motion:reduce){
@@ -218,9 +257,12 @@ b.cl,b.cg,b.cd,b.ca,b.cq{font-weight:600}
   <div id="hint">drag to orbit · scroll / pinch to zoom · right-drag to pan · hover any pillar</div>
 <!-- @engine:chrome -->
   <!-- ml-explainer engine HTML: caption, code panel, control bar. Edit here, then run scripts/sync-engine.mjs. -->
-  <div id="predict" class="card"></div>
-  <aside id="code" aria-label="Code for this scene"><h4>The code for this scene</h4><p id="codenote"></p><pre id="codepre"></pre></aside>
+  <div id="predict" class="card" role="group" aria-label="Checkpoint"></div>
+  <div id="cmap" class="card" aria-label="Concept map" style="opacity:0"></div>
+  <aside id="code" aria-label="Code for this scene"><h4>The code for this scene</h4><p id="codenote"></p><pre id="codepre"></pre><div id="codevars" aria-label="Variables at this step"></div></aside>
   <div id="caption" aria-live="polite"><div id="chapname"></div><div id="captext"></div></div>
+  <div id="results" class="card hidden" role="dialog" aria-label="Your answers"></div>
+  <button id="resend" class="btn">Your answers ▸</button>
   <a id="nextep" class="btn primary" href="#">Next episode ▸</a>
   <div id="err"></div>
   <button id="voicestart" class="btn primary">▶ Play with narration</button>
@@ -234,6 +276,7 @@ b.cl,b.cg,b.cd,b.ca,b.cq{font-weight:600}
     <button class="ib" id="voicebtn" title="Turn on narration (V)" aria-label="Narration" aria-pressed="false"><svg viewBox="0 0 16 16" id="voiceicon"></svg></button>
     <button class="ib on" id="capbtn" title="Hide transcript (T)" aria-label="Transcript" aria-pressed="true"><svg viewBox="0 0 16 16"><path d="M2 3h12a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H2a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zm.5 1.5v7h11v-7zM7 6.6l-.9.6A1.2 1.2 0 0 0 5 6.6a1.4 1.4 0 0 0 0 2.8 1.2 1.2 0 0 0 1.1-.6l.9.6A2.3 2.3 0 0 1 5 10.5a2.5 2.5 0 0 1 0-5 2.3 2.3 0 0 1 2 1.1zm5 0l-.9.6a1.2 1.2 0 0 0-1.1-.6 1.4 1.4 0 0 0 0 2.8 1.2 1.2 0 0 0 1.1-.6l.9.6a2.3 2.3 0 0 1-2 1.1 2.5 2.5 0 0 1 0-5 2.3 2.3 0 0 1 2 1.1z"/></svg></button>
     <button class="ib" id="codebtn" title="Show code (C)" aria-label="Show code"><svg viewBox="0 0 16 16"><path d="M5.5 3.5L1 8l4.5 4.5 1.1-1.1L2.2 8l3.4-3.4zM10.5 3.5L9.4 4.6 12.8 8l-3.4 3.4 1.1 1.1L15 8z"/></svg></button>
+    <button class="ib" id="resbtn" title="Your answers (P)" aria-label="Your answers"><svg viewBox="0 0 16 16"><path d="M6 11.2L2.8 8l-1.2 1.2L6 13.6 14.4 5.2 13.2 4z"/></svg></button>
     <button class="ib" id="viewbtn" title="Reset view to the script (R)" aria-label="Reset view"><svg viewBox="0 0 16 16"><path d="M8 2a6 6 0 1 0 6 6h-2a4 4 0 1 1-1.2-2.8L8.5 7.5H14V2l-1.8 1.8A6 6 0 0 0 8 2z"/></svg></button>
     <button class="ib" id="barbtn" title="Hide controls (H)" aria-label="Hide controls"><svg viewBox="0 0 16 16"><path d="M8 3C4.4 3 1.7 5.4.6 8c1.1 2.6 3.8 5 7.4 5s6.3-2.4 7.4-5C14.3 5.4 11.6 3 8 3zm0 8.2A3.2 3.2 0 1 1 8 4.8a3.2 3.2 0 0 1 0 6.4zM8 6.4a1.6 1.6 0 1 0 0 3.2 1.6 1.6 0 0 0 0-3.2z"/></svg></button>
   </div>
@@ -810,7 +853,8 @@ const projV = new THREE.Vector3();
 function labelScreen(p) {
   projV.copy(p).project(camera);
   if (projV.z > 1) return null;
-  return { x: (projV.x + 1) / 2 * innerWidth, y: (1 - projV.y) / 2 * innerHeight };
+  const w = canvas.clientWidth || innerWidth;   // the canvas narrows while the code panel is open
+  return { x: (projV.x + 1) / 2 * w, y: (1 - projV.y) / 2 * innerHeight };
 }
 
 /* picking: ray from a pointer event */
@@ -821,7 +865,7 @@ function pick(e) {
 }
 
 function stageResize() {
-  const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h;
+  const w = canvas.clientWidth || innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h;
   camera.fov = w < h ? 58 : 42; camera.updateProjectionMatrix();
 }
 function stageRender() { renderer.render(scene, camera); }
@@ -1034,7 +1078,20 @@ function addLabel(html, cls, pos, op, extra = {}) {
 const morphLab = (src, color, val, pos, target, op) =>
   addLabel(`<span style="color:${color}">${tex(src)}</span>${val ? `<small style="color:${color}">${val}</small>` : ''}`, 'big', pos, op, { target });
 let morphTerms = [];   // set by the topic: the equation elements (\htmlId) that appear when the morph lands
+// a label never sits half off the screen, under the control bar or under an open question/tweak card: a boxed tag is nudged
+// back inside; a plain one (an axis tick) hides
+function fitLabel(L, x, y, blocks) {
+  const w = L.el.offsetWidth / 2, h = L.el.offsetHeight / 2, W = innerWidth, H = innerHeight - (document.body.classList.contains('nobar') ? 0 : 68);
+  if (x < 0 || y < 0 || x > W || y > H) return null;
+  if (x - w < 2 || x + w > W - 2 || y - h < 2 || y + h > H) {
+    if (!L.el.classList.contains('tag') || 2 * w > W - 8) return null;
+    x = clamp(x, w + 4, W - w - 4); y = clamp(y, h + 4, H - h - 2);
+  }
+  for (const r of blocks) if (x + w > r.left && x - w < r.right && y + h > r.top && y - h < r.bottom) return null;
+  return { x, y };
+}
 function updateLabels(S) {
+  const blocks = ['predict', 'tweak'].map($).filter(e => e && !e.classList.contains('hidden') && +e.style.opacity > 0.3).map(e => e.getBoundingClientRect());
   const m = ease(clamp(S.morph ?? 0, 0, 1));
   for (const L of labels) {
     let op = clamp(L.op(S), 0, 1);
@@ -1048,6 +1105,7 @@ function updateLabels(S) {
       if (el) { const r = el.getBoundingClientRect(); sx = lerp(sx, r.left + r.width / 2, m); sy = lerp(sy, r.top + r.height / 2, m); }
       const sm = L.el.querySelector('small'); if (sm) sm.style.opacity = 1 - m;
     }
+    if (!(L.target && m > 0)) { const f = fitLabel(L, sx, sy, blocks); if (!f) { L.el.style.opacity = 0; continue; } sx = f.x; sy = f.y; }
     L.el.style.opacity = op;
     L.el.style.transform = `translate(${sx}px, ${sy}px) translate(-50%,-50%)`;
   }
@@ -1183,7 +1241,7 @@ function drawLoss(S) {
    Needs from the topic: BEATS, CHAPTERS, CODE. Optional (function declaration): rerunUser() for the tweak beat.
    Edit here, then run scripts/sync-engine.mjs. */
 let t = 0, playing = false, speed = 1, lastBeat = -1, S_now = null;
-const answered = new Map();      // beat index → chosen option
+const answered = new Map();      // beat index → the learner's answer (option index, number, or 'said')
 let userAnimStart = performance.now();   // the tweak beat's own clock (the viewer's run animates while paused)
 
 // chapter map: one segment per chapter sized by duration, a tick per beat; click or drag to scrub
@@ -1214,11 +1272,18 @@ function setPlaying(p) {
   $('play').setAttribute('aria-label', p ? 'Pause' : 'Play');
 }
 function gotoBeat(i) { i = clamp(i, 0, BEATS.length - 1); seek(starts[i] + 0.001); }
-$('play').onclick = () => { if (t >= TOTAL - 0.05) seek(0); setPlaying(!playing); };
+// waiting at an unanswered checkpoint: play / space goes to the question instead of running past it (→ still skips it)
+function atOpenQuestion() { const i = beatAt(t), b = BEATS[i]; return !!b.predict && !answered.has(i) && t >= starts[i] + b.T - 0.05; }
+$('play').onclick = () => {
+  if (!playing && atOpenQuestion()) { const f = $('predict').querySelector('.opt:not([disabled]), input:not([disabled]), textarea, button'); if (f) f.focus(); return; }
+  if (t >= TOTAL - 0.05) seek(0); setPlaying(!playing); };
 $('next').onclick = () => gotoBeat(beatAt(t) + 1);
 $('prev').onclick = () => { const i = beatAt(t); gotoBeat(t - starts[i] > 1.5 ? i : i - 1); };
 $('speed').onchange = e => speed = +e.target.value;
-$('codebtn').onclick = () => { $('code').classList.toggle('open'); $('codebtn').classList.toggle('on'); };
+// the code panel never covers the scene: on wide screens the stage narrows to the space beside it (phones: it overlays)
+function setCode(o) { $('code').classList.toggle('open', o); $('codebtn').classList.toggle('on', o); document.body.classList.toggle('codeopen', o); stageResize(); }
+let codeByViewer = false;   // once the viewer toggles the panel, beats stop opening/closing it
+$('codebtn').onclick = () => { codeByViewer = true; setCode(!$('code').classList.contains('open')); };
 $('viewbtn').onclick = () => resetView();
 // transcript on/off: remembered per viewer (storage can be blocked: then it just resets on reload)
 const store = { get(k) { try { return localStorage.getItem('mlx.' + k); } catch { return null; } }, set(k, v) { try { localStorage.setItem('mlx.' + k, v); } catch {} } };
@@ -1277,7 +1342,9 @@ function voiceTick(S) {
   } else if (!holdVoice && !audio.paused) audio.pause();
 }
 addEventListener('keydown', e => {
-  if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+  if (['INPUT', 'SELECT', 'TEXTAREA'].includes(e.target.tagName)) return;
+  if (e.ctrlKey || e.metaKey || e.altKey) return;                               // leave browser shortcuts alone
+  if (e.code === 'Space' && e.target.closest && e.target.closest('button, a')) return;   // a focused button or answer option is pressed, not the video
   if (e.code === 'Space') { e.preventDefault(); $('play').click(); }
   else if (e.code === 'ArrowRight') $('next').click();
   else if (e.code === 'ArrowLeft') $('prev').click();
@@ -1286,28 +1353,123 @@ addEventListener('keydown', e => {
   else if (e.key === 't' || e.key === 'T') $('capbtn').click();
   else if (e.key === 'v' || e.key === 'V') $('voicebtn').click();
   else if (e.key === 'h' || e.key === 'H') toggleBar();
+  else if (e.key === 'p' || e.key === 'P') toggleResults();
+  else if (e.key === 'Escape') toggleResults(false);
 });
+// a mouse click on the bar doesn't keep the focus, so space afterwards still means play / pause
+$('bar').addEventListener('click', e => { if (e.detail && document.activeElement && document.activeElement.tagName === 'BUTTON') document.activeElement.blur(); });
 // hide / show the control bar (H): the caption drops into the freed space; remembered per viewer
 function toggleBar(hide = !document.body.classList.contains('nobar')) {
+  const inBar = document.activeElement && document.activeElement.closest && document.activeElement.closest('#bar, #barshow');
   document.body.classList.toggle('nobar', hide);
   try { localStorage.setItem('mlx-nobar', hide ? '1' : '0'); } catch (_) {}
-  (hide ? $('barshow') : $('barbtn')).focus({ preventScroll: true });
+  if (inBar) (hide ? $('barshow') : $('barbtn')).focus({ preventScroll: true });   // keyboard focus follows the button; the H key leaves it alone
 }
 $('barbtn').onclick = () => toggleBar(true);
 $('barshow').onclick = () => toggleBar(false);
 try { if (localStorage.getItem('mlx-nobar') === '1') document.body.classList.add('nobar'); } catch (_) {}
 if ($('tnext')) $('tnext').onclick = () => { gotoBeat(beatAt(t) + 1); setPlaying(true); };
 
-// pause-and-predict: the beat with `predict` asks; the next beat answers
+// checkpoints (pause-and-predict): the beat with `predict` asks and the video waits; the next beat answers on the stage.
+// predict = { kind?, q, explain, … }. kind picks the question type (instructional-design.md § 8):
+//   'predict' (default) | 'concept' | 'apply' | 'error'   multiple choice: { options, correct, whys: [why per option], retry?: true }
+//       whys: each option's own reason (a wrong option names the misconception it holds); shown for the picked option, all on reveal
+//       retry: a first wrong pick shows its why and lets the learner think again before the answer is revealed
+//   'numeric'   the learner computes a value: { answer, tol?, unit?, hint?, show? }. One retry (with the hint), then the answer
+//       options are shown in a random order (the answer's place in the source gives nothing away); order: 'fixed' keeps a natural scale in order
+//   'explain'   the learner says it in their own words: { points: [what a good answer contains] }, then rates it. The text itself is never stored
+// tests: [1, 3] on the beat names the TEACH.objectives (1-based) the question tests; the saved results use it to find weak spots
+const tried = new Map();         // beat index → wrong answers already given (retry)
+const val = x => typeof x === 'function' ? x() : x;
+const KIND_LABEL = { predict: 'Predict', concept: 'Check the idea', apply: 'Apply it', error: 'Find the mistake', numeric: 'Work it out', explain: 'In your own words' };
+const orders = new Map();        // beat index → the order its options are shown in (stable until the page reloads)
+function optionOrder(i) {
+  if (orders.has(i)) return orders.get(i);
+  const p = BEATS[i].predict, o = p.options.map((_, j) => j);
+  if (p.order !== 'fixed') {
+    const last = o.length - 1, pin = /^(both|neither|none of|all (of|two|three|four))\b/i.test(plain(p.options[last]));   // "Both" reads right only at the end
+    for (let k = pin ? last - 1 : last; k > 0; k--) { const r = Math.floor(Math.random() * (k + 1)); [o[k], o[r]] = [o[r], o[k]]; }
+  }
+  orders.set(i, o); return o;
+}
 function renderPredict(i) {
-  const b = BEATS[i], p = b.predict, el = $('predict'), ans = answered.get(i);
-  el.innerHTML = `<div class="q">${p.q}</div><div class="opts">${p.options.map((o, j) =>
-    `<button class="opt ${ans !== undefined ? (j === p.correct ? 'right' : (j === ans ? 'wrong' : '')) : ''}" data-j="${j}" ${ans !== undefined ? 'disabled' : ''}>${o}</button>`).join('')}</div>
-    <div class="fb">${ans !== undefined ? (ans === p.correct ? '✓ ' : 'Not quite. ') + p.explain : 'Pick one. The video waits for you.'}</div>
-    ${ans !== undefined ? '<div style="margin-top:10px"><button class="btn primary" id="pcont">Show me ▸</button></div>' : ''}`;
-  el.querySelectorAll('.opt').forEach(btn => btn.onclick = () => { answered.set(i, +btn.dataset.j); renderPredict(i); });
+  const b = BEATS[i], p = b.predict, el = $('predict'), ans = answered.get(i), wrong = tried.get(i) || [], done = ans !== undefined;
+  const kind = p.kind || 'predict', head = `<div class="kind">${KIND_LABEL[kind] || kind}</div><div class="q">${val(p.q)}</div>`;
+  const cont = '<div style="margin-top:10px"><button class="btn primary" id="pcont">Show me ▸</button></div>';
+  if (kind === 'numeric') {
+    const target = +val(p.answer), tol = p.tol ?? 0.01, good = v => Math.abs(v - target) <= tol + 1e-9;
+    el.innerHTML = `${head}<div class="num"><input id="pnum" type="text" inputmode="decimal" autocomplete="off" aria-label="Your answer" ${done ? 'disabled' : ''} value="${done ? ans : wrong.length ? wrong[wrong.length - 1] : ''}">
+      ${p.unit ? `<span>${val(p.unit)}</span>` : ''}${done ? '' : '<button class="btn" id="pchk">Check</button>'}</div>
+      <div class="fb">${done ? (good(+ans) ? '✓ ' : `The answer is <b>${p.show ? val(p.show) : target}</b>. `) + val(p.explain)
+        : wrong.length ? 'Not quite. ' + (p.hint ? val(p.hint) : 'Go through it once more, then check again.') : 'Work it out, type it, press Enter. The video waits for you.'}</div>${done ? cont : ''}`;
+    const inp = $('pnum'), check = () => {
+      const v = parseFloat(inp.value.replace(',', '.').replace(/[−–]/g, '-')); if (!isFinite(v)) return;
+      if (good(v) || wrong.length >= 1) { answered.set(i, v); logAnswer(i, good(v) ? (wrong.length ? 1 : 2) : 0, String(v)); } else tried.set(i, [v]);
+      renderPredict(i); };
+    if (!done) { $('pchk').onclick = check; inp.addEventListener('keydown', e => { if (e.key === 'Enter') check(); }); }
+  } else if (kind === 'explain') {
+    el.innerHTML = head + (done
+      ? `<div class="fb">Compare with what you said. A good answer has:</div><ul class="pts">${(p.points || []).map(x => `<li>${val(x)}</li>`).join('')}</ul>${p.explain ? `<div class="fb">${val(p.explain)}</div>` : ''}
+         <div class="fb">How close were you?</div><div class="rate"><button class="btn" data-r="2">I had it</button><button class="btn" data-r="1">Partly</button><button class="btn" data-r="0">I missed it</button></div>${cont}`
+      : `<textarea id="ptxt" rows="3" aria-label="Your explanation" placeholder="Say it out loud, or type it here. Your text is not saved."></textarea>
+         <div class="fb">Answer before you look. The video waits for you.</div><div style="margin-top:10px"><button class="btn primary" id="pshow">I've answered. Compare ▸</button></div>`);
+    if (!done) $('pshow').onclick = () => { answered.set(i, 'said'); renderPredict(i); };
+    else el.querySelectorAll('.rate .btn').forEach(btn => { btn.classList.toggle('primary', rated.get(i) === +btn.dataset.r);
+      btn.onclick = () => { rated.set(i, +btn.dataset.r); logAnswer(i, +btn.dataset.r, 'self-rated'); renderPredict(i); }; });
+  } else {
+    const whys = p.whys ? p.whys.map(val) : null;
+    el.innerHTML = `${head}<div class="opts">${optionOrder(i).map(j => { const o = p.options[j];
+        const cls = done ? (j === p.correct ? 'right' : (j === ans || wrong.includes(j) ? 'wrong' : '')) : (wrong.includes(j) ? 'wrong' : '');
+        const why = whys && (done || wrong.includes(j)) ? `<span class="why">${whys[j]}</span>` : '';
+        return `<button class="opt ${cls}" data-j="${j}" ${done || wrong.includes(j) ? 'disabled' : ''}>${val(o)}${why}</button>`; }).join('')}</div>
+      <div class="fb">${done ? (ans === p.correct ? '✓ ' : 'The answer: ') + val(p.explain)
+        : wrong.length ? 'Not quite. Read why, then pick again.' : 'Pick one. The video waits for you.'}</div>${done ? cont : ''}`;
+    el.querySelectorAll('.opt:not([disabled])').forEach(btn => btn.onclick = () => {
+      const j = +btn.dataset.j;
+      if (j !== p.correct && p.retry && wrong.length === 0 && p.options.length > 2) { tried.set(i, [j]); renderPredict(i); return; }
+      answered.set(i, j); logAnswer(i, j === p.correct ? (wrong.length ? 1 : 2) : 0, plain(p.options[j])); renderPredict(i); });
+  }
   const pc = $('pcont'); if (pc) pc.onclick = () => { gotoBeat(i + 1); setPlaying(true); };
 }
+
+// results: every answer is kept in this browser (localStorage), so weak spots survive a reload. "Save results file" downloads
+// <slug>.mlx-results.json, which scripts/review.mjs imports. Score: 2 = right first time, 1 = after a retry / partly, 0 = missed.
+const rated = new Map();
+const SLUG = decodeURIComponent(location.pathname.split('/').pop() || 'explainer').replace(/(\.offline)?\.html?$/, '');
+const objectives = () => (typeof TEACH !== 'undefined' && TEACH && TEACH.objectives) || [];
+function readLog() { try { const L = JSON.parse(store.get('log.' + SLUG)); if (L && Array.isArray(L.log)) return L; } catch {} return { v: 1, slug: SLUG, title: document.title, log: [] }; }
+let sessionLog = readLog();      // also works when storage is blocked: then it lasts until the page closes
+const sitting = new Date().toISOString();
+function logAnswer(i, score, picked) {
+  const b = BEATS[i], entry = { at: new Date().toISOString(), sitting, beat: i, kind: b.predict.kind || 'predict', q: plain(b.predict.q), picked, score, tests: [].concat(b.tests || []) };
+  sessionLog.log = sessionLog.log.filter(e => !(e.sitting === sitting && e.beat === i)).concat(entry).slice(-300);
+  store.set('log.' + SLUG, JSON.stringify(sessionLog)); renderResults();
+}
+function renderResults() {
+  const el = $('results'); if (!el) return;
+  const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  const latest = new Map(); for (const e of sessionLog.log) latest.set(e.q, e);
+  const rows = [...latest.values()].sort((a, b) => a.beat - b.beat), O = objectives(), nq = BEATS.filter(b => b.predict).length;
+  const weak = O.filter((_, k) => rows.some(e => e.tests.includes(k + 1) && e.score < 2));
+  const mark = ['✗ missed', '~ on the second try, or partly', '✓ right'];
+  el.innerHTML = `<h4>Your answers</h4>${rows.length
+    ? `<div>${rows.filter(e => e.score === 2).length} of ${nq} right first time.</div><ul>${rows.map(e => `<li class="s${e.score}"><span>${mark[e.score]}</span> ${esc(e.q)}</li>`).join('')}</ul>`
+      + (weak.length ? `<div class="fb">Worth another look: ${weak.map(esc).join('; ')}.</div>` : '')
+    : '<div class="fb">Nothing yet. Answer a checkpoint and it shows up here.</div>'}
+    <div class="fb">Kept in this browser only. Save the file to let your next explainer and your review sessions use it.</div>
+    <div class="rate"><button class="btn primary" id="ressave" ${rows.length ? '' : 'disabled'}>Save results file</button><button class="btn" id="resclear" ${rows.length ? '' : 'disabled'}>Clear</button><button class="btn" id="resclose">Close</button></div>`;
+  $('resclose').onclick = () => toggleResults(false);
+  $('resclear').onclick = () => { sessionLog = { ...sessionLog, log: [] }; store.set('log.' + SLUG, JSON.stringify(sessionLog)); renderResults(); };
+  $('ressave').onclick = () => { const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(resultsFile(), null, 1)], { type: 'application/json' })); a.download = SLUG + '.mlx-results.json';
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); };
+}
+function resultsFile() { return { ...sessionLog, title: document.title, objectives: objectives(), checkpoints: BEATS.filter(b => b.predict).length }; }
+function toggleResults(show) {
+  const el = $('results'); if (!el) return; const open = show ?? el.classList.contains('hidden');
+  if (open) { setPlaying(false); renderResults(); } setOp(el, open ? 1 : 0); $('resbtn').classList.toggle('on', open);
+}
+if ($('results')) { setOp($('results'), 0); $('resbtn').onclick = () => toggleResults(); $('resend').onclick = () => toggleResults(true); }
 
 // captions, chapter label and code follow the beat
 const capEl = $('captext'), chapEl = $('chapname');
@@ -1316,11 +1478,22 @@ function onBeatChange(i) {
   const put = () => { capEl.innerHTML = typeof b.cap === 'function' ? b.cap() : b.cap; capEl.classList.remove('fade'); };
   if (lastBeat === -1 || REDUCED) put(); else { capEl.classList.add('fade'); setTimeout(put, 220); }
   chapEl.textContent = i === 0 ? '' : `${b.ch + 1} · ${CHAPTERS[b.ch]}`;
+  // code walkthrough: CODE[key] = [title, source, { kind: 'library' | 'educational' | 'pseudo', note }?]
+  // a beat can highlight lines (lines: 4 or [4, 6], 1-based), show variables (vars: () => ({ name: value })) and open/close the panel (codeOpen)
   const code = CODE[b.code || codeFor(i)];
-  if (code) { $('codenote').textContent = code[0]; $('codepre').innerHTML = hl(code[1]); }
+  if (code) {
+    const meta = code[2] || {}, KIND = { library: 'real library', educational: 'educational implementation', pseudo: 'pseudocode' };
+    $('codenote').innerHTML = (meta.kind ? `<span class="kind">${KIND[meta.kind] || meta.kind}</span>` : '') + code[0] + (meta.note ? `<br><span style="font-size:12px">${meta.note}</span>` : '');
+    const hot = b.lines == null ? [] : Array.isArray(b.lines) ? b.lines : [b.lines], lo = hot[0], hi = hot.length > 1 ? hot[1] : hot[0];
+    $('codepre').innerHTML = hl(code[1]).split('\n').map((l, n) => `<span class="ln${lo && n + 1 >= lo && n + 1 <= hi ? ' hot' : ''}">${l || ' '}</span>`).join('');
+    const v = b.vars ? b.vars() : null;
+    $('codevars').innerHTML = v ? Object.entries(v).map(([k, x]) => `<div><b>${k}</b> = ${String(x).replace(/</g, '&lt;')}</div>`).join('') : '';
+  }
+  if (b.codeOpen !== undefined && !codeByViewer && innerWidth >= 900) setCode(!!b.codeOpen);
   if (b.predict) renderPredict(i);
   if (b.tweak) { userAnimStart = performance.now(); if (typeof rerunUser === 'function') rerunUser(); }
   segEls.forEach((s, c) => s.classList.toggle('cur', c === b.ch));
+  const tr = $('track'); tr.setAttribute('aria-valuemin', 0); tr.setAttribute('aria-valuemax', BEATS.length - 1); tr.setAttribute('aria-valuenow', i); tr.setAttribute('aria-valuetext', `${CHAPTERS[b.ch]}, step ${i + 1} of ${BEATS.length}`);
 }
 function codeFor(i) { for (let j = i; j >= 0; j--) if (BEATS[j].code) return BEATS[j].code; return Object.keys(CODE)[0]; }
 function hl(src) {
@@ -1333,6 +1506,17 @@ function hl(src) {
   }).join('\n');
 }
 
+// concept map (role: 'connect'): drawn from TEACH.connects = { needs: [...], next: [...] }, items 'name' or { name, why }.
+// The topic shows it with state mapOp 0→1 (add mapOp: 0 to DEFAULTS). Centre label: TEACH.name, else the page title.
+const TEACH_ = typeof TEACH !== 'undefined' ? TEACH : null;
+if (TEACH_ && TEACH_.connects && $('cmap')) {
+  const item = x => typeof x === 'string' ? `<div class="cn">${x}</div>` : `<div class="cn">${x.name}${x.why ? `<small>${x.why}</small>` : ''}</div>`;
+  const K = TEACH_.connects;
+  $('cmap').innerHTML = `<h4>How it connects</h4><div class="cgrid"><div class="ccol"><span class="cl">builds on</span>${(K.needs || []).map(item).join('')}</div>
+    <div class="carrow">→</div><div class="ccol"><div class="cn ccenter">${TEACH_.name || document.title}</div></div><div class="carrow">→</div>
+    <div class="ccol"><span class="cl">leads to</span>${(K.next || []).map(item).join('')}</div></div>`;
+}
+
 // series: <link rel="next" href="02-....html" title="..."> in <head> shows a "Next episode" button on the last beat
 const nextLink = document.querySelector('link[rel=next]');
 if (nextLink) { $('nextep').href = nextLink.getAttribute('href'); $('nextep').textContent = `Next: ${nextLink.title || 'next episode'} ▸`; }
@@ -1342,9 +1526,11 @@ const fmtClock = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padSta
 function applyChrome(S) {
   const beat = BEATS[S.beat];
   setOp($('predict'), beat.predict && S.local >= beat.T - 0.2 ? 1 : 0);
+  if ($('cmap')) setOp($('cmap'), TEACH_ && TEACH_.connects ? clamp(S.mapOp ?? 0, 0, 1) : 0);
   if ($('tweak')) setOp($('tweak'), beat.tweak && S.local >= beat.T * 0.6 ? 1 : 0);
   segEls.forEach((s, c) => { s.firstChild.style.width = (clamp((t - chStart[c]) / chDur[c], 0, 1) * 100) + '%'; });
   $('time').textContent = `${fmtClock(t)} / ${fmtClock(TOTAL)}`;
+  if ($('resend')) $('resend').classList.toggle('show', S.beat === BEATS.length - 1 && S.local > beat.T && sessionLog.log.length > 0);
   if (nextLink) $('nextep').classList.toggle('show', S.beat === BEATS.length - 1 && S.local > beat.T);
 }
 /* @end:player */
@@ -1407,7 +1593,8 @@ const TEST = { SR, LABELS, TRAIN, triage, rerunUser: () => rerunUser() };
 /* @engine:loop */
 /* ml-explainer engine: FRAME LOOP + test hook. Must be the last block of the main script.
    Needs from the topic: apply(S). Optional: scriptedCam(S) → camera to use instead of S.cam (e.g. a portrait layout),
-   TEST = { ... } extra data exposed on window.__gd for probe checks.
+   TEST = { ... } extra data exposed on window.__gd for probe checks,
+   TEACH = { ... } the teaching map (instructional-design.md § 1), read by scripts/teach.mjs; the player itself ignores it. applyFormula(S) comes from the optional formula region.
    Edit here, then run scripts/sync-engine.mjs. */
 addEventListener('resize', stageResize); stageResize();
 let prevNow = performance.now();
@@ -1428,13 +1615,15 @@ function frame(now) {
   apply(S);
   applyCam(typeof scriptedCam === 'function' ? scriptedCam(S) : { ...S.cam });
   updateLabels(S);
+  if (typeof applyFormula === 'function') applyFormula(S);   // the Math Formula lab, when the file has it
   applyChrome(S);
   voiceTick(S);
   stageRender();
   requestAnimationFrame(frame);
 }
 window.__gd = { stateAt, BEATS, CHAPTERS, DEFAULTS, CODE, starts, TOTAL, answered, seek: v => seek(v), gotoBeat,
-  get t() { return t; }, setPlaying, VOICE, get voice() { return { on: voiceOn, paused: audio.paused, time: audio.currentTime, beat: audioBeat, hold: holdVoice }; }, setVoice, ...(typeof TEST !== 'undefined' ? TEST : {}) };
+  get t() { return t; }, setPlaying, VOICE, get voice() { return { on: voiceOn, paused: audio.paused, time: audio.currentTime, beat: audioBeat, hold: holdVoice }; }, setVoice,
+  FORMULA: typeof FORMULA !== 'undefined' ? FORMULA : null, TEACH: typeof TEACH !== 'undefined' ? TEACH : null, ...(typeof TEST !== 'undefined' ? TEST : {}) };
 requestAnimationFrame(frame);
 if (!REDUCED) setPlaying(true);   // with reduced motion the viewer starts it
 /* @end:loop */

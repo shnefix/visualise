@@ -36,7 +36,7 @@ n, d = R.shape
 assert (n, d) == (6, 3)
 
 mu = R.mean(axis=0)                          # [65, 65, 60]
-X = R - mu                                   # centred: every column averages 0
+X = R - mu                                   # centred: every column averages 0  #? centre every column
 assert np.allclose(X.mean(axis=0), 0)
 
 var = (X ** 2).mean(axis=0)                  # per-subject variance (divide by n)
@@ -51,13 +51,13 @@ check("keep_naive_pct", 100 * keep_naive, 1) # 72.3
 # shadows on a unit direction u: s_i = x_i . u ; their spread = mean(s^2) (the mean of s is 0)
 def spread(u):
     s = X @ u
-    return np.mean(s ** 2)
+    return np.mean(s ** 2)  #? the spread: the mean of the squared shadows (the data is centred)
 
 e_maths = np.array([1., 0., 0.])
 check("x_spread_maths", spread(e_maths), 1)  # 291.7, the rod along Maths
 
 # the covariance matrix and the identity spread(u) = u^T Sigma u
-Sigma = X.T @ X / n                          # (3,6) @ (6,3) -> (3,3)
+Sigma = X.T @ X / n                          # (3,6) @ (6,3) -> (3,3)  #? the covariance table, from X alone
 assert Sigma.shape == (3, 3)
 check("cov_mp", Sigma[0, 1], 1)              # 216.7, Maths x Physics
 check("x_cov_ma", Sigma[0, 2], 1)            # -25.0, Maths x Art
@@ -100,9 +100,9 @@ check("turn_maths_deg", turn, 0)             # 37 degrees
 
 # keep two components
 W = V[:, :2]                                 # (3, 2)
-Z = X @ W                                    # (6, 2): two numbers per student
-X_back = Z @ W.T                             # (6, 3): back onto the plane
-keep2 = lam[:2].sum() / lam.sum()
+Z = X @ W                                    # (6, 2): two numbers per student  #? two scores per student: project onto the kept directions W
+X_back = Z @ W.T                             # (6, 3): back onto the plane  #? rebuild three marks from two scores
+keep2 = lam[:2].sum() / lam.sum()  #? the share of the total spread the first two directions keep
 check("keep2_pct", 100 * keep2, 1)           # 97.5
 lost = np.mean(np.sum((X - X_back) ** 2, axis=1))
 assert np.isclose(lost, lam[2])              # the mean squared rebuild error = the dropped eigenvalue
@@ -154,7 +154,7 @@ assert np.allclose(corr(0.1), corr(3.0))
 # (b) transfer: a new student through the trained pipeline (training mean, training PCs)
 g_raw = np.array([75., 80., 90.])
 g = g_raw - mu
-z = g @ W
+z = g @ W  #? project the new student (already centred as g) onto the components
 g_back = z @ W.T
 check("gil_z1", z[0], 1)                     # 15.1
 check("gil_z2", z[1], 1)                     # 31.5

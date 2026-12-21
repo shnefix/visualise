@@ -165,9 +165,9 @@ def run_mc(fam="poly", d=1, lam=0.0, k=1, depth=99, n=N0, sigma=SIG0, T=T0, base
         train[r] = np.mean((fx - y) ** 2)
         y_new = f(GRID) + sigma * fresh_noise(base, r)
         direct[r] = np.mean((y_new - P[r]) ** 2)              # error on fresh noisy points
-    mean = P.mean(0)                                           # the average model, E_D[f_hat(x)]
-    var = P.var(0)                                             # spread across training sets (1/T)
-    b2 = np.mean((mean - f(GRID)) ** 2)                        # squared bias, averaged over x
+    mean = P.mean(0)                                           # the average model, E_D[f_hat(x)]  #? the average model: average the predictions over the training sets (axis 0)
+    var = P.var(0)                                             # spread across training sets (1/T)  #? the spread of the predictions across training sets, at each x
+    b2 = np.mean((mean - f(GRID)) ** 2)                        # squared bias, averaged over x  #? squared bias: how far the average model is from the true f, averaged over x
     return dict(P=P, mean=mean, var=var, b2=b2, variance=var.mean(), noise=sigma ** 2,
                 test=b2 + var.mean() + sigma ** 2, direct=direct.mean(), train=train.mean(), sigma=sigma, base=base)
 

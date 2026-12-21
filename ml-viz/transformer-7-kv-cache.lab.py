@@ -117,10 +117,10 @@ def cached_run(seq, mem, src, W=tf.Wt):
             hs = []
             for h in range(tf.H):
                 s = slice(h * tf.DK, (h + 1) * tf.DK)
-                w = tf.softmax(q[:, s] @ K[:, s].T / np.sqrt(tf.DK))           # (1, t): no mask needed
+                w = tf.softmax(q[:, s] @ K[:, s].T / np.sqrt(tf.DK))           # (1, t): no mask needed  #? one new query against every cached key of this head (tf.DK is d_k)
                 if li == 0 and h == 0: weights.append(w[0])
                 hs.append(w @ V[:, s])
-            y = tf.layernorm(y + np.concatenate(hs, -1) @ a['Wo'], p['ln1'])
+            y = tf.layernorm(y + np.concatenate(hs, -1) @ a['Wo'], p['ln1'])  #? concatenate the heads, mix with Wo, then residual and layer norm
             y = tf.layernorm(y + tf.mha(y, mem, p['cross'], skeep), p['ln2'])
             y = tf.layernorm(y + tf.ffn(y, p['ffn']), p['ln3'])
         logits.append((y @ E.T)[0])
@@ -155,7 +155,7 @@ check("per_token", 2 * len(tf.Wt['dec']) * tf.D, 0)   # 16 numbers per token
 
 
 def kv_bytes(n_layers, n_kv_heads, d_head, seq_len, bytes_=2):
-    return 2 * n_layers * n_kv_heads * d_head * bytes_ * seq_len
+    return 2 * n_layers * n_kv_heads * d_head * bytes_ * seq_len  #? bytes in the cache: keys and values, for every layer, head, dimension and position
 
 
 check("llama7b_kib", kv_bytes(32, 32, 128, 1) / 1024, 0)        # 512 KiB per token

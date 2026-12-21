@@ -44,17 +44,17 @@ def merge(left, right):
             out.append(left[i]); i += 1
         else:
             out.append(right[j]); j += 1
-    return out + left[i:] + right[j:], c          # one pile is empty: the rest is free
+    return out + left[i:] + right[j:], c          # one pile is empty: the rest is free  #? one pile is empty: what goes at the end, and what is the count?
 
 
 def merge_sort(a):
     if len(a) <= 1:
         return a, 0
-    mid = len(a) // 2
+    mid = len(a) // 2  #? where to split
     left, c1 = merge_sort(a[:mid])
     right, c2 = merge_sort(a[mid:])
-    out, c3 = merge(left, right)
-    return out, c1 + c2 + c3
+    out, c3 = merge(left, right)  #? both halves are sorted: combine them and count
+    return out, c1 + c2 + c3  #? the sorted list, and the comparisons of all three calls
 
 
 def rounds(a):
@@ -120,7 +120,7 @@ check("x_mean_any_order", sum(counts) / len(counts), 2)
 
 # the recurrence, its closed form, and the mistake
 def T(m):
-    return 0 if m <= 1 else 2 * T(m // 2) + m - 1
+    return 0 if m <= 1 else 2 * T(m // 2) + m - 1  #? the recurrence: two halves plus one merge, and 0 for a single item
 
 def wrong(m):
     return 0 if m <= 1 else wrong(m // 2) + m - 1

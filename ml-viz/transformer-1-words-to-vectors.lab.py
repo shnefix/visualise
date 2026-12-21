@@ -78,19 +78,19 @@ ids = [tf.ID[t] for t in toks]
 assert ids == [3, 4, 6] and E.shape == (13, 4)
 check("id_the", ids[0], 0); check("id_cat", ids[1], 0); check("id_sleeps", ids[2], 0)
 
-onehot = np.eye(13)[ids]                          # (3, 13)
+onehot = np.eye(13)[ids]                          # (3, 13)  #? one row per token, with a single 1 in the column of its ID (13 words)
 check("onehot_dist", np.linalg.norm(onehot[0] - onehot[1]))          # sqrt 2 for any pair
 assert np.allclose(onehot @ E, E[ids])            # one-hot times E = row lookup
 for j in range(4):
     check(f"E_cat_{j}", E[4, j], 1)               # (0.1, 0.1, 0.0, -0.5)
-Xtok = E[ids] * np.sqrt(tf.D)
+Xtok = E[ids] * np.sqrt(tf.D)  #? look up the rows of E, then scale by the square root of d_model (tf.D)
 for j in range(4):
     check(f"Etok_cat_{j}", Xtok[1, j], 1)         # x sqrt(4) = 2: (0.2, 0.2, 0.0, -1.0)
 
 P = tf.pe(3)
 for j in range(4):
     check(f"pe1_{j}", P[1, j])                    # sin 1, cos 1, sin 0.01, cos 0.01
-X = Xtok + P
+X = Xtok + P  #? combine meaning and position
 for j in range(4):
     check(f"X_cat_{j}", X[1, j])                  # (1.04, 0.74, 0.01, 0.00)
 
